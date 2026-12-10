@@ -555,13 +555,13 @@ function deleteTemplate(id) {
 }
 
 function restoreTemplates() {
-  if (!window.confirm('추가한 POP 틀을 모두 지우고 기본 8종만 남길까요?')) return;
+  if (!window.confirm('추가한 POP 틀을 모두 지우고 기본 10종만 남길까요?')) return;
   saveCustomTemplates([]);
   editingId = '';
-  log('CODE', 'POP 틀 추가분 전체 삭제 · 기본 8종 복원');
+  log('CODE', 'POP 틀 추가분 전체 삭제 · 기본 10종 복원');
   renderTemplates();
   markTree($('adminRoot'));
-  toast('기본 8종으로 되돌렸습니다.');
+  toast('기본 10종으로 되돌렸습니다.');
 }
 
 
