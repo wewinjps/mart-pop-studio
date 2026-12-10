@@ -743,7 +743,8 @@ async function bulkCatalog() {
     F.linkKey = key();
     $('linkInput').value = link;
     $('linkNote').innerHTML = `${list.length}개 상품 · 길이 ${link.length}자 · 서버 저장 없이 <b>0원</b>으로 열리는 모바일 카탈로그입니다.`
-      + (link.length > 1200 ? ' 길어서 QR에는 담기 어렵습니다. 링크를 복사해 카톡·채널 게시물에 붙여 주세요.' : '');
+      + (link.length > 1200 ? ' 길어서 QR에는 담기 어렵습니다.' : '')
+      + (link.length > 2000 ? ' 일부 문자·앱은 2,000자가 넘는 주소를 잘라 버립니다. <b>카톡채널 게시물</b>에 붙이거나 링크 버튼으로 열어 주세요.' : ' 카톡·채널 게시물에 붙여 주세요.');
     $('linkSheet').classList.add('on');
     $('btnQrSave').hidden = true;
     if (link.length <= 1200) {
