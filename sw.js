@@ -1,7 +1,8 @@
 /* 마트연합회 POP 스튜디오 서비스워커 */
-const VERSION = 'mps-v1.1.0';
+const VERSION = 'mps-v1.2.0';
 const SHELL = [
-  './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'data.js', 'store.js', 'ai.js', 'admin.js',
+  './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
+  'ai.js', 'admin.js', 'registry.js', 'images.js', 'bulk.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json',
   'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 const PHOTOS = [

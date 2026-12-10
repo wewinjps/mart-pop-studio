@@ -11,6 +11,7 @@ import { aiCopy, suggestTemplate } from './ai.js';
 import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, aiImageUrl, loadRemote, googleImagesUrl } from './images.js';
 import * as bulk from './bulk.js';
 import { initAdmin } from './admin.js';
+import { initFlyer, openFlyer } from './flyerui.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -24,6 +25,7 @@ const state = {
   mode: null,
   name: '',
   brn: '',
+  lastScreen: 'studio',
   pop: null,
   photo: { img: null, url: '', kind: 'bundled', label: '' },
   encoded: null,
@@ -34,8 +36,9 @@ const state = {
 const canvas = $('popCanvas');
 
 /* ───────── 화면 ───────── */
-const SCREENS = { login: 'screenLogin', studio: 'screenStudio', upgrade: 'screenUpgrade', bulk: 'screenBulk', help: 'screenHelp' };
+const SCREENS = { login: 'screenLogin', studio: 'screenStudio', flyer: 'screenFlyer', upgrade: 'screenUpgrade', bulk: 'screenBulk', help: 'screenHelp' };
 function showScreen(name) {
+  if (name !== 'help') state.lastScreen = name;
   state.screen = name;
   Object.entries(SCREENS).forEach(([k, id]) => $(id).classList.toggle('on', k === name));
   window.scrollTo(0, 0);
@@ -62,7 +65,7 @@ const loginClear = () => setMsg($('loginMsg'), '', '');
 function renderTopRight() {
   const el = $('topRight');
   el.innerHTML = '';
-  if (state.screen === 'studio' && state.mode) {
+  if (state.screen === 'studio' || state.screen === 'flyer') {
     const chip = document.createElement('span');
     chip.className = 'chip' + (state.mode === 'trial' ? ' trial' : '');
     chip.innerHTML = '<i class="dot"></i>' + (state.mode === 'member' ? `${state.name} · 정회원`
@@ -100,6 +103,39 @@ function makeDefaultPop(name) {
   };
 }
 
+/* ───────── 트랙 이동 ───────── */
+function modeChipText(mode) {
+  return mode === 'member' ? '연합회 정회원 · 평생 무료'
+    : mode === 'admin' ? '관리자 세션' : '비회원 체험';
+}
+
+function goFlyer() {
+  if (!state.name) { toast('마트 이름을 먼저 등록해 주세요.'); showScreen('login'); return; }
+  $('flyerMartLabel').textContent = state.name;
+  const meta = $('flyerMeta');
+  meta.innerHTML = '';
+  const chip = document.createElement('span');
+  chip.className = 'chip' + (state.mode === 'trial' ? ' trial' : '');
+  chip.innerHTML = '<i class="dot"></i>' + modeChipText(state.mode);
+  meta.appendChild(chip);
+  const note = $('flyerShareNote');
+  if (state.mode === 'trial') {
+    const t = trialState();
+    note.innerHTML = t.used >= 1
+      ? '<b>체험 1회를 사용했습니다.</b> 저장·공유를 누르면 이용권 안내로 이동합니다. 회원 마트는 계속 0원입니다.'
+      : '<b>비회원 체험 중</b> · 저장·공유는 1회까지 가능합니다. 회원 마트는 무제한입니다.';
+  } else {
+    note.innerHTML = '휴대폰에서 <b>공유</b>를 누르면 카카오톡이 바로 열립니다. 컴퓨터에서는 공유 창이 없으니 저장한 뒤 카카오톡에 사진과 문구를 붙여넣으세요.';
+  }
+  showScreen('flyer');
+  openFlyer();
+}
+
+function goPop() {
+  showScreen('studio');
+  if (state.pop) renderPreview();
+}
+
 /* ───────── 스튜디오 진입 ───────── */
 async function enterStudio(mode, name, brn) {
   state.mode = mode;
@@ -112,8 +148,7 @@ async function enterStudio(mode, name, brn) {
   meta.innerHTML = '';
   const planChip = document.createElement('span');
   planChip.className = 'chip' + (mode === 'trial' ? ' trial' : '');
-  planChip.innerHTML = '<i class="dot"></i>' + (mode === 'member' ? '연합회 정회원 · 평생 무료'
-    : mode === 'admin' ? '관리자 세션' : '비회원 체험');
+  planChip.innerHTML = '<i class="dot"></i>' + modeChipText(mode);
   meta.appendChild(planChip);
 
   if (mode === 'trial') {
@@ -207,13 +242,20 @@ function bindOnce() {
   $('btnSampleXlsx').addEventListener('click', () => bulk.downloadSampleXLSX().catch(() => toast('XLSX 샘플은 인터넷 연결이 필요합니다.')));
   $('btnBulkRun').addEventListener('click', bulkRun);
   $('btnZip').addEventListener('click', bulkZip);
-  $('btnHelpBack').addEventListener('click', () => showScreen(state.pop ? 'studio' : 'login'));
+  $('btnHelpBack').addEventListener('click', () => showScreen(state.lastScreen || (state.pop ? 'studio' : 'login')));
   $('btnSubmitHelp').addEventListener('click', submitComplaint);
   $('btnHelpMail').addEventListener('click', helpMail);
   $('btnHelpIssue').addEventListener('click', helpIssue);
   $('btnHelpCopy').addEventListener('click', helpCopy);
   $('btnHelp').addEventListener('click', openHelp);
+  $('btnFlyerHelp').addEventListener('click', openHelp);
   $('btnHelpFromLogin').addEventListener('click', openHelp);
+  document.querySelectorAll('[data-track]').forEach((b) => {
+    b.addEventListener('click', () => {
+      if (b.dataset.track === 'pop') goPop();
+      else goFlyer();
+    });
+  });
 
   window.addEventListener('mps:templates', () => {
     bulkTplReady = false;
@@ -1040,6 +1082,25 @@ async function boot() {
   }
 
   admin.handleQuery();
+
+  initFlyer({
+    getMart: () => state.name || '우리마트',
+    getMode: () => state.mode,
+    canUse: () => !(state.mode === 'trial' && trialState().used >= 1),
+    onBlocked: () => showUpgrade('blocked'),
+    consumeTrial: () => {
+      if (state.mode !== 'trial') return;
+      trialConsume(state.name);
+      rememberMart({ name: state.name, brn: '', mode: 'trial' });
+      setTimeout(() => showUpgrade('used'), 1400);
+    },
+    toast,
+    log,
+  });
+
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => { if (state.screen === 'flyer') openFlyer(); });
+  }
 
   if ('serviceWorker' in navigator) {
     const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});

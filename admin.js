@@ -78,6 +78,8 @@ function openGate() {
   const locked = refreshGateLock();
   if (!locked) setTimeout(() => $('gateInput').focus(), 60);
   clearInterval(gateTimer);
+  gateTimer = null;
+  if (!locked) return;
   gateTimer = setInterval(() => {
     const a = authState();
     if (!a.lockUntil || a.lockUntil <= Date.now()) {

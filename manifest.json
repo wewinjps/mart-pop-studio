@@ -1,7 +1,7 @@
 {
   "name": "마트연합회 POP 스튜디오",
   "short_name": "POP 스튜디오",
-  "description": "마트연합회 회원 마트 전용 무료 POP 제작. 마트 이름과 사업자등록번호로 로그인하면 1MB 이하 초고화질 특가 POP를 바로 만들고 저장합니다.",
+  "description": "마트연합회 회원 마트 전용 무료 2트랙 스튜디오. 매장 POP와 카톡 전단지(4·6·9칸)를 1MB 이하 JPEG로 만들어 카톡·단톡방에 0원으로 보냅니다.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
