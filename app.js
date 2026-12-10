@@ -777,15 +777,24 @@ async function loadFont(id) {
   if (!f || !f.css) return;
   if (!fontLinks.has(id)) {
     fontLinks.add(id);
-    const link = document.createElement('link');
-    link.rel = 'stylesheet';
-    link.href = f.css;
-    link.id = `fontcss-${id}`;
-    document.head.appendChild(link);
+    // CSS가 실제로 적용된 뒤에 폰트를 요청해야 캔버스에 바로 반영된다
+    await new Promise((resolve) => {
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = f.css;
+      link.id = `fontcss-${id}`;
+      link.onload = () => resolve();
+      link.onerror = () => resolve();
+      document.head.appendChild(link);
+      setTimeout(resolve, 2600);
+    });
+  } else {
+    await new Promise((r) => setTimeout(r, 30));
   }
   try {
-    await document.fonts.load(`800 64px ${f.family}`);
     await document.fonts.load(`400 64px ${f.family}`);
+    await document.fonts.load(`700 64px ${f.family}`);
+    await document.fonts.load(`800 64px ${f.family}`);
   } catch (e) { /* 폰트 서버 불통 → 기본 폴백 */ }
 }
 
@@ -1545,6 +1554,11 @@ async function boot() {
 
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { if (state.screen === 'flyer') openFlyer(); });
+    if (document.fonts.addEventListener) {
+      document.fonts.addEventListener('loadingdone', () => {
+        if (state.screen === 'studio' && state.pop) { renderPreview(); refreshThumbs(); }
+      });
+    }
   }
 
   syncEnhanceBtn();
