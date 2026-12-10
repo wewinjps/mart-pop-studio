@@ -342,17 +342,19 @@
     </div>
 
     <section class="panel comp-panel" id="compPanel">
-      <h3>⚖️ 0원 합법 전송 &amp; 컴플라이언스 가이드 <span class="count">소송·과태료 0건 설계</span></h3>
+      <h3>⚖️ 0원 합법 전송 &amp; 컴플라이언스 <span class="count">카카오 비즈니스 · 정보통신망법 기준</span></h3>
       <div class="notice on night-warn" id="nightWarn" hidden>
-        <span class="grow"><b>지금은 야간 시간대(21:00~08:00)입니다.</b> 광고성 정보는 별도 동의를 받은 경우가 아니면 야간 전송이 금지됩니다(정보통신망법 제50조). 내일 08시 이후에 보내세요.</span>
+        <span class="grow"><b>지금은 발송 제한 시간(20:50~익일 08:00)입니다.</b> 광고성 정보는 별도 동의를 받은 경우가 아니면 이 시간에 보낼 수 없습니다(정보통신망법 제50조). <b>발송 가능 08:00~20:50</b> — 내일 08시 이후에 보내세요.</span>
       </div>
+      <div class="notice on item-warn" id="itemWarn" hidden></div>
       <div class="comp-grid">
         <div class="comp-box">
-          <h4>① 0원 합법 루트 3종</h4>
+          <h4>① 0원 합법 · 유료 경계</h4>
           <ul>
-            <li><b>카카오톡 채널 게시물</b> — 발행 수수료 0원. 전단지를 올려두면 채널 친구에게 계속 노출됩니다.</li>
-            <li><b>단골 오픈채팅·단톡방 공유</b> — <b>📤 모바일 바로 공유</b>로 사진과 문구가 그대로 전송됩니다(0원).</li>
-            <li><b>매장 입구·계산대 QR</b> — <b>🔗 웹 전단 링크·QR</b>을 붙여 두면 손님이 직접 열어 봅니다(서버 비용 0원).</li>
+            <li><b>0원</b> · 카카오톡 채널 <b>「소식」(포스트)</b> — 이미지 최대 40장 · 링크 1개 · 본문 2,200자 · 카카오맵 동시 발행. <b>푸시 알림은 가지 않습니다.</b></li>
+            <li><b>0원</b> · 매장 QR·계산대 전단, 단골 고객의 <b>자발적 공유</b>(단톡방·오픈채팅)</li>
+            <li><b>유료</b> · 채널 메시지(일반 <b>건당 약 15원~</b>) / 브랜드 메시지(구 친구톡은 2025-12-31 종료 후 통합). 이때도 <b>미니홈피 링크 1줄</b>만 실으면 이미지 과금 없음</li>
+            <li><b>절대 금지</b> · 개인 카톡 자동 매크로 대량 전송 → 카카오 운영정책 위반, <b>계정 영구 정지</b></li>
           </ul>
           <div class="photo-row">
             <button class="btn btn-sm btn-ghost" id="compShare" type="button">📤 공유 열기</button>
@@ -361,12 +363,14 @@
           </div>
         </div>
         <div class="comp-box">
-          <h4>② 발송 전 자동 체크 (정보통신망법)</h4>
-          <label class="comp-check"><input type="checkbox" id="compAd" checked> 문구 맨 앞에 <b>(광고)</b> 표기</label>
-          <label class="comp-check"><input type="checkbox" id="compBiz" checked> 보낸 사람 <b>상호·연락처</b> 표시</label>
-          <label class="comp-check"><input type="checkbox" id="compOptout" checked> <b>무료 수신거부</b> 안내 문구</label>
-          <label class="comp-check"><input type="checkbox" id="compConsent" checked> <b>수신동의 고객에게만</b> 발송 (POS 연락처 추출에서 동의자만 골라내기)</label>
-          <p class="save-note">위 4개를 켜면 홍보 문구·문자 템플릿에 자동으로 반영됩니다. 야간(21:00~08:00)에는 경고가 뜨고, 동의 없는 번호로 보내면 과태료 대상입니다.</p>
+          <h4>② 광고성 메시지 필수 틀 (정보통신망법)</h4>
+          <label class="comp-check"><input type="checkbox" id="compAd" checked> 맨 앞 <b>(광고) + 마트명</b></label>
+          <label class="comp-check"><input type="checkbox" id="compBiz" checked> 상단에 <b>전송자 명칭 · 전화번호(또는 주소)</b></label>
+          <label class="comp-check"><input type="checkbox" id="compOptout" checked> <b>무료 수신거부 방법</b> 본문 표기</label>
+          <div class="mini" style="margin:2px 0 6px"><label for="compTel">수신거부 번호 (비친구 발송은 080 필수)</label><input id="compTel" type="tel" maxlength="20" placeholder="예: 080-123-4567"></div>
+          <label class="comp-check"><input type="checkbox" id="compConsent" checked> <b>수신동의 고객에게만</b> 발송 (고객관리공간에서 동의자만 추출)</label>
+          <label class="comp-check"><input type="checkbox" id="compAi"> <b>AI 제작 이미지 포함</b> 안내 문구 표시</label>
+          <p class="save-note">발송 가능 시간은 <b>08:00~20:50</b>입니다. 비친구 고객에게 보낼 때는 080 수신거부 번호가 필수이고, 수신거부는 <b>로그인 없이</b> 할 수 있어야 합니다.</p>
         </div>
         <div class="comp-box">
           <h4>③ 지금 쓰는 문자에 링크만 얹기 (+0원)</h4>
@@ -376,7 +380,7 @@
           <button class="btn btn-sm btn-ghost" id="compContacts" type="button">📱 수신동의 고객만 추출하기</button>
         </div>
       </div>
-      <p class="fineprint">근거: 정보통신망법 제50조(영리목적 광고성 정보 전송 제한) — 사전 동의, 명시 사항 표시, 야간(21:00~08:00) 전송 제한, 수신거부 처리. 여기서는 매크로 자동 대량발송을 제공하지 않습니다(카카오 약관 위반).</p>
+      <p class="fineprint">근거: 정보통신망법 제50조(영리목적 광고성 정보 전송 제한) — 사전 동의, 명시 사항 표시, 야간(20:50~08:00) 전송 제한, 수신거부 처리. 카카오 비즈니스 운영정책상 개인 카톡 자동 대량발송은 금지이며, 이 사이트는 어떤 자동 발송 기능도 제공하지 않습니다.</p>
     </section>
 
     <section class="panel cost-card">
@@ -387,7 +391,7 @@
           <span class="tier-tag">0원</span>
           <h4>발송 자체를 0원으로</h4>
           <ul>
-            <li><b>카카오톡 채널 게시물</b> — 발행 수수료 0원, 횟수 제한 없음. 전단지를 올려두면 채널 친구 피드에 계속 노출됩니다.</li>
+            <li><b>카카오톡 채널 「소식」</b> — 발행 수수료 0원, 이미지 40장·링크 1개·본문 2,200자까지. 푸시는 없지만 채널 프로필에 계속 남습니다.</li>
             <li><b>단골 단톡방 · 오픈채팅</b> — 📤 모바일 공유로 사진과 문구가 그대로 전송됩니다. 30~50명 규모는 이게 가장 빠릅니다.</li>
             <li><b>매장 계산대 · 입구 QR 웹전단</b> — 🔗 웹 전단 링크·QR을 만들어 두면 손님이 직접 열어 봅니다. 서버·발송 비용 0원.</li>
           </ul>

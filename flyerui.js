@@ -32,7 +32,8 @@ const F = {
   bannerImg: null,
   bannerUrl: '',
   bannerItem: null,
-  comp: { ad: true, biz: true, optout: true, consent: true },
+  comp: { ad: true, biz: true, optout: true, consent: true, ai: false, tel: '' },
+  aiTouched: false,
   items: [],
   encoded: null,
   key: '',
@@ -123,10 +124,11 @@ function saveKakao() {
 }
 function kakaoPostText() {
   const d = data();
-  const base = promoText({ ...d, link: F.link || '' });
-  const out = [`💬 ${d.mart || '마트'} 카톡채널 새 소식`, '', base];
-  if (d.kakao) out.push('', `▶ 채널 추가하고 소식 받기: ${d.kakao}`);
-  else out.push('', '· [행사 정보]에 카톡채널 주소를 넣으면 이 자리에 자동으로 붙습니다.');
+  // 채널 「소식」은 이미지 40장·링크 1개·본문 2,200자까지 (푸시 없음)
+  const out = [promoText({ ...d, link: F.link || '' })];
+  out.push('');
+  if (d.kakao) out.push(`💬 채널 추가하고 새 소식 받기: ${d.kakao}`);
+  else out.push('· [행사 정보]에 카톡채널 주소를 넣으면 이 자리에 자동으로 붙습니다.');
   return out.join('\n');
 }
 
@@ -172,7 +174,45 @@ function render() {
   raf = requestAnimationFrame(() => {
     drawFlyer(canvas, data(), F.items.slice(0, F.cells).map((i) => i.img));
     scheduleSize();
+    syncProductWarn();
+    syncAiFlag();
   });
+}
+
+/* 금지·주의 품목 자동 감지 */
+const BANNED = [
+  { re: /(담배|궐련|전자담배|아이코스|릴하이브리드|니코틴)/, label: '담배' },
+  { re: /(의약품|처방약|타이레놀|감기약|소염진통제|항생제|안약|파스(?!타))/, label: '의약품' },
+  { re: /(소주|맥주|막걸리|탁주|와인|위스키|사케|청주|하이볼|양주|주류)/, label: '주류' },
+];
+function scanProducts() {
+  const names = [];
+  for (let i = 0; i < F.cells; i++) if (F.items[i] && F.items[i].name) names.push(F.items[i].name);
+  bulkRows.forEach((r) => { if (r && r.item) names.push(r.item); });
+  const hits = { '담배': [], '의약품': [], '주류': [] };
+  names.forEach((n) => BANNED.forEach((b) => {
+    if (b.re.test(n) && !hits[b.label].includes(n)) hits[b.label].push(n);
+  }));
+  return hits;
+}
+function syncProductWarn() {
+  const el = $('itemWarn');
+  if (!el) return;
+  const hits = scanProducts();
+  const parts = Object.entries(hits).filter(([, v]) => v.length)
+    .map(([k, v]) => `<b>${k}</b> — ${v.slice(0, 3).join(', ')}${v.length > 3 ? ` 외 ${v.length - 3}` : ''}`);
+  if (!parts.length) { el.hidden = true; el.innerHTML = ''; return; }
+  el.hidden = false;
+  el.innerHTML = `<span class="grow"><b>금지·주의 품목이 포함되어 있습니다.</b> ${parts.join(' · ')}<br>
+    담배·의약품은 카카오 광고가 금지되고, 주류는 성인(연령인증) 채널만 예외입니다. 해당 상품을 빼고 발행하세요.</span>`;
+}
+function syncAiFlag() {
+  const el = $('compAi');
+  if (!el) return;
+  const used = F.items.slice(0, F.cells).some((i) => i && i.src === 'ai');
+  if (used && !F.aiTouched) { F.comp.ai = true; }
+  if (!used && !F.aiTouched) { F.comp.ai = false; }
+  el.checked = !!F.comp.ai;
 }
 function scheduleSize() {
   clearTimeout(tmr);
@@ -769,19 +809,24 @@ async function bulkCatalog() {
   }
 }
 
-/* ── 야간(21:00~08:00) 경고 ── */
-function seoulHour() {
+/* ── 야간(20:50~08:00) 경고 ── */
+function seoulMinutes() {
   try {
-    return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).format(new Date()));
+    const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', minute: '2-digit', hour12: false }).formatToParts(new Date());
+    const h = Number((parts.find((p) => p.type === 'hour') || {}).value || 0);
+    const m = Number((parts.find((p) => p.type === 'minute') || {}).value || 0);
+    return h * 60 + m;
   } catch (e) {
-    return new Date().getHours();
+    const d = new Date();
+    return d.getHours() * 60 + d.getMinutes();
   }
 }
 function syncNightWarn() {
   const el = $('nightWarn');
   if (!el) return;
-  const h = seoulHour();
-  el.hidden = !(h >= 21 || h < 8);
+  const t = seoulMinutes();
+  // 광고성 정보 발송 가능 08:00 ~ 20:50
+  el.hidden = !(t >= 20 * 60 + 50 || t < 8 * 60);
 }
 
 /* ── 시즌 타이틀 배너 ── */
@@ -1065,6 +1110,14 @@ export function initFlyer(apiRef) {
     el.checked = F.comp[key] !== false;
     el.addEventListener('change', () => { F.comp[key] = el.checked; render(); });
   });
+  if ($('compAi')) {
+    $('compAi').checked = !!F.comp.ai;
+    $('compAi').addEventListener('change', () => { F.comp.ai = $('compAi').checked; F.aiTouched = true; render(); });
+  }
+  if ($('compTel')) {
+    $('compTel').value = F.comp.tel || '';
+    $('compTel').addEventListener('input', () => { F.comp.tel = $('compTel').value.trim(); });
+  }
   bind('btnKakaoPost', 'click', () => {
     if (!F.link) api.toast('먼저 [🔗 마트 미니홈피 링크·QR]을 눌러 링크를 만들어 주세요. 링크 없이도 글은 복사됩니다.');
     copyText(kakaoPostText(), '카톡채널 게시물 글');

@@ -354,6 +354,15 @@ export function drawFlyer(canvas, s, imgs) {
     ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 마트', W - PAD, 1488);
     ctx.textAlign = 'left';
   }
+
+  // AI 제작 이미지 안내 (해당될 때만)
+  if (s.compliance && s.compliance.ai) {
+    setFont(ctx, 16, 600, 0.2);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = 'rgba(20,22,28,.55)';
+    ctx.fillText('AI 제작 이미지 포함', W - 44, H - 10);
+    ctx.textAlign = 'left';
+  }
 }
 
 /* ── 썸네일 ── */
@@ -382,9 +391,11 @@ function priceLine(it, showPct) {
 export function promoText(s) {
   const L = (s.items || []).slice(0, s.cells).filter((i) => i && i.name);
   const comp = s.compliance || {};
+  const mart = s.mart || '우리마트';
   const out = [];
-  const adTag = comp.ad === false ? '' : '(광고) ';
-  out.push(`${adTag}🛒 ${s.mart || '우리마트'} · ${s.title || '특가 세일'}`);
+  // 정보통신망법: 맨 앞 (광고) + 전송자 명칭
+  out.push(`${comp.ad === false ? '' : '(광고) '}${mart}`);
+  out.push(`🛒 ${s.title || '특가 세일'}`);
   if (s.period) out.push(`🗓 ${s.period}`);
   const note = String((s.event && s.event.note) || '').trim();
   if (note) out.push(`📌 ${note}`);
@@ -397,10 +408,12 @@ export function promoText(s) {
   out.push('');
   if (s.addr) out.push(`📍 ${s.addr}`);
   if (s.contact) out.push(`☎ ${s.contact}`);
-  if (s.link) out.push(`▶ 전단지 ${s.link}`);
+  if (s.link) out.push(`▶ 미니홈피 ${s.link}`);
   out.push('※ 조기 품절될 수 있으니 서둘러 주세요.');
-  if (comp.biz !== false) out.push(`· 보낸곳: ${s.mart || '마트'}${s.contact ? ' / ' + s.contact : ''}`);
-  if (comp.optout !== false) out.push(`· 무료수신거부: ${s.contact || '매장 대표번호'}로 '수신거부' 회신`);
+  // 전송자 명칭·연락처(주소)는 상단 고지로도 충분하지만, 본문에도 남겨 둔다
+  if (comp.biz !== false) out.push(`· 보낸곳: ${mart}${s.contact ? ' / ' + s.contact : ''}${s.addr ? ' / ' + s.addr : ''}`);
+  if (comp.optout !== false) out.push(`· 무료수신거부: ${comp.tel || s.contact || '매장 대표번호'}에 '수신거부' 문자 (로그인 불필요)`);
+  if (comp.ai) out.push('· AI 제작 이미지 포함');
   return out.join('\n');
 }
 
@@ -414,8 +427,8 @@ export function smsText(s) {
   const when = s.period ? ` ${String(s.period).replace(/\s+/g, '')}` : '';
   const body = first ? ` ${first.name}${Number(first.sale) > 0 ? ` ${won(first.sale)}원` : ''}${L.length > 1 ? ` 외 ${L.length - 1}품목` : ''}!` : '';
   const link = s.link || '';
-  const tail = comp.optout === false ? '' : ' 무료수신거부 ' + (s.contact || '매장');
-  return `${ad}[${mart}] ${title}${when}${body} ▶ ${link || '전단지 링크'}${tail}`;
+  const tail = comp.optout === false ? '' : ' 무료수신거부 ' + (comp.tel || s.contact || '매장');
+  return `${ad}[${mart}] ${title}${when}${body} ▶ ${link || '미니홈피 링크'}${tail}`;
 }
 export function flyerFileName(s, date = new Date()) {
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '');
@@ -438,7 +451,8 @@ function packMeta(s) {
     c: String(s.contact || ''), a: String(s.addr || ''),
     h: s.theme, x: s.showPct === false ? 0 : 1, k: String(s.kakao || ''),
     e: [String(ev.name || ''), String(ev.when || ''), String(ev.note || '')],
-    co: [co.ad === false ? 0 : 1, co.biz === false ? 0 : 1, co.optout === false ? 0 : 1],
+    co: [co.ad === false ? 0 : 1, co.biz === false ? 0 : 1, co.optout === false ? 0 : 1, co.ai ? 1 : 0],
+    ct: String(co.tel || ''),
   };
 }
 function packFlyer(s) {
@@ -478,7 +492,7 @@ export function unpackFlyer(p) {
     addr: p.a || '', cells: p.cat === 1 ? 4 : (p.n || 4), theme: p.h || 'red', showPct: p.x !== 0,
     cat: p.cat === 1, count: p.cat === 1 ? (p.n || items.length) : items.length, kakao: p.k || '',
     event: { name: e[0] || '', when: e[1] || '', note: e[2] || '', show: true },
-    compliance: { ad: co[0] !== 0, biz: co[1] !== 0, optout: co[2] !== 0 },
+    compliance: { ad: co[0] !== 0, biz: co[1] !== 0, optout: co[2] !== 0, ai: co[3] === 1, tel: p.ct || '' },
     items,
   };
 }
