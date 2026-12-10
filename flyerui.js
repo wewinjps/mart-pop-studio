@@ -11,6 +11,8 @@ import { studioEnhance, enhanceOn, setEnhanceOn } from './enhance.js';
 import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js';
 import * as bulk from './bulk.js';
 import { seasonBlobUrl } from './seasons.js';
+import { aiCopy } from './ai.js';
+import { isKakaoBlocked } from './flyer.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CELLS = 9;
@@ -32,7 +34,7 @@ const F = {
   bannerImg: null,
   bannerUrl: '',
   bannerItem: null,
-  comp: { ad: true, biz: true, optout: true, consent: true, ai: false, tel: '' },
+  comp: { ad: true, biz: true, optout: true, consent: true, ai: false, tel: '', target: 'channel' },
   aiTouched: false,
   items: [],
   encoded: null,
@@ -125,11 +127,22 @@ function saveKakao() {
 function kakaoPostText() {
   const d = data();
   // 채널 「소식」은 이미지 40장·링크 1개·본문 2,200자까지 (푸시 없음)
-  const out = [promoText({ ...d, link: F.link || '' })];
+  // 본문은 품목명을 빼는 안전 우회 문구로 만들고, 전체 목록은 미니홈피에서 연다
+  const out = [promoText({ ...d, link: F.link || '' }, { safe: true })];
   out.push('');
   if (d.kakao) out.push(`💬 채널 추가하고 새 소식 받기: ${d.kakao}`);
   else out.push('· [행사 정보]에 카톡채널 주소를 넣으면 이 자리에 자동으로 붙습니다.');
   return out.join('\n');
+}
+
+function syncTargetUI() {
+  const sms = (F.comp.target || 'channel') === 'sms';
+  if ($('compTelWrap')) $('compTelWrap').hidden = !sms;
+  if ($('comp080Warn')) $('comp080Warn').hidden = !(sms && !F.comp.tel);
+  const rc = $('compTargetChannel');
+  const rs = $('compTargetSms');
+  if (rc) rc.checked = !sms;
+  if (rs) rs.checked = sms;
 }
 
 /* ── 기본 채우기 ── */
@@ -182,17 +195,21 @@ function render() {
 /* 금지·주의 품목 자동 감지 */
 const BANNED = [
   { re: /(담배|궐련|전자담배|아이코스|릴하이브리드|니코틴)/, label: '담배' },
-  { re: /(의약품|처방약|타이레놀|감기약|소염진통제|항생제|안약|파스(?!타))/, label: '의약품' },
-  { re: /(소주|맥주|막걸리|탁주|와인|위스키|사케|청주|하이볼|양주|주류)/, label: '주류' },
+  { re: /(의약품|상비약|처방약|타이레놀|감기약|진통제|소염제|안약|파스(?!타))/, label: '의약품' },
+  { re: /(주류|소주|맥주|막걸리|탁주|와인|위스키|양주|사케|청주|보드카|하이볼)/, label: '주류' },
+  { re: /(로또|복권)/, label: '복권' },
 ];
 function scanProducts() {
   const names = [];
   for (let i = 0; i < F.cells; i++) if (F.items[i] && F.items[i].name) names.push(F.items[i].name);
   bulkRows.forEach((r) => { if (r && r.item) names.push(r.item); });
-  const hits = { '담배': [], '의약품': [], '주류': [] };
-  names.forEach((n) => BANNED.forEach((b) => {
-    if (b.re.test(n) && !hits[b.label].includes(n)) hits[b.label].push(n);
-  }));
+  const hits = { '담배': [], '의약품': [], '주류': [], '복권': [] };
+  names.forEach((n) => {
+    if (!isKakaoBlocked(n)) return;
+    BANNED.forEach((b) => {
+      if (b.re.test(n) && !hits[b.label].includes(n)) hits[b.label].push(n);
+    });
+  });
   return hits;
 }
 function syncProductWarn() {
@@ -203,8 +220,8 @@ function syncProductWarn() {
     .map(([k, v]) => `<b>${k}</b> — ${v.slice(0, 3).join(', ')}${v.length > 3 ? ` 외 ${v.length - 3}` : ''}`);
   if (!parts.length) { el.hidden = true; el.innerHTML = ''; return; }
   el.hidden = false;
-  el.innerHTML = `<span class="grow"><b>금지·주의 품목이 포함되어 있습니다.</b> ${parts.join(' · ')}<br>
-    담배·의약품은 카카오 광고가 금지되고, 주류는 성인(연령인증) 채널만 예외입니다. 해당 상품을 빼고 발행하세요.</span>`;
+  el.innerHTML = `<span class="grow"><b>카톡 제재 우려 품목이 있습니다.</b> ${parts.join(' · ')}<br>
+    <b>차단·삭제하지 않습니다.</b> POP·전단지·미니홈피에는 그대로 들어가고, <b>카톡 전송 문구에서만 자동 제외</b>되어 “그 외 매장 내 다양한 특가 상품”으로 표시됩니다.</span>`;
 }
 function syncAiFlag() {
   const el = $('compAi');
@@ -1087,6 +1104,23 @@ export function initFlyer(apiRef) {
 
   /* 200개 일괄 */
   bind('btnFlyerBannerClear', 'click', () => { clearFlyerBanner(); api.toast('타이틀 배너를 없앴습니다.'); });
+  bind('btnFlyerBulkAi', 'click', async () => {
+    if (!bulkRows.length) bulkRows = readBulkText();
+    const btn = $('btnFlyerBulkAi');
+    if (btn) btn.disabled = true;
+    try {
+      const head = bulkRows.slice(0, 3).map((r) => r.item).join(', ') || '오늘의 특가 상품';
+      const res = await aiCopy({ mart: api.getMart(), item: `${bulkRows.length || '여러'}개 특가 (${head})`, sale: 0, orig: 0 });
+      F.eventNote = res.note;
+      if ($('fEventNote')) $('fEventNote').value = res.note;
+      render();
+      api.toast(`캡틴 AI 문구를 넣었습니다 · ${res.note}`);
+    } catch (e) {
+      api.toast('문구를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
   bind('btnFlyerBulkApply', 'click', () => applyBulkRows(readBulkText()));
   bind('btnFlyerBulkZip', 'click', bulkPagesZip);
   bind('btnFlyerBulkCat', 'click', bulkCatalog);
@@ -1116,8 +1150,22 @@ export function initFlyer(apiRef) {
   }
   if ($('compTel')) {
     $('compTel').value = F.comp.tel || '';
-    $('compTel').addEventListener('input', () => { F.comp.tel = $('compTel').value.trim(); });
+    $('compTel').addEventListener('input', () => { F.comp.tel = $('compTel').value.trim(); syncTargetUI(); });
   }
+  document.querySelectorAll('input[name="compTarget"]').forEach((el) => {
+    el.addEventListener('change', () => {
+      F.comp.target = el.value;
+      syncTargetUI();
+      render();
+    });
+  });
+  syncTargetUI();
+  bind('btnSafeCopy', 'click', () => {
+    copyText(promoText({ ...data(), link: F.link || '' }, { safe: true }), '안전 우회 문구');
+  });
+  bind('compSafeCopy', 'click', () => {
+    copyText(promoText({ ...data(), link: F.link || '' }, { safe: true }), '안전 우회 문구');
+  });
   bind('btnKakaoPost', 'click', () => {
     if (!F.link) api.toast('먼저 [🔗 마트 미니홈피 링크·QR]을 눌러 링크를 만들어 주세요. 링크 없이도 글은 복사됩니다.');
     copyText(kakaoPostText(), '카톡채널 게시물 글');
@@ -1175,7 +1223,16 @@ export function initFlyer(apiRef) {
     }
     api.toast(F.enhance ? 'AI 스튜디오 보정 ON' : 'AI 스튜디오 보정 OFF');
   });
-  bind('btnFlyerCopy', 'click', () => copyText(promoText(data()), '카톡 홍보 문구'));
+  bind('btnFlyerCopy', 'click', () => {
+    const d = data();
+    const risky = (d.items || []).slice(0, F.cells).some((i) => i && isKakaoBlocked(i.name));
+    if (risky) {
+      copyText(promoText(d, { safe: true }), '안전 우회 문구(품목명 제외)');
+      api.toast('주류·담배 등 제재 품목이 있어 품목명을 뺀 문구로 복사했습니다.');
+    } else {
+      copyText(promoText(d), '카톡 홍보 문구');
+    }
+  });
   bind('btnFlyerSms', 'click', () => {
     const t = smsText(data());
     const bytes = smsBytes(t);

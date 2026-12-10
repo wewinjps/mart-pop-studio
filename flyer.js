@@ -22,6 +22,12 @@ export const FLYER_LAYOUTS = {
   9: { id: 9, name: '9칸 (3×3)', cols: 3, gap: 12, textH: 128, pad: 10, r: 14, imgR: 10, nameS: 26, specS: 16, origS: 15, saleS: 34 },
 };
 
+/* 카카오 전송 문구에서 자동 제외하는 제재 키워드 (화면·전단지·미니홈피에는 그대로 표시) */
+export const KAKAO_BLOCKED = /(담배|전자담배|궐련|니코틴|아이코스|릴하이브리드|주류|소주|맥주|막걸리|탁주|와인|위스키|양주|사케|청주|보드카|하이볼|의약품|상비약|감기약|진통제|소염제|파스(?!타)|안약|처방약|로또|복권)/;
+export function isKakaoBlocked(name) {
+  return KAKAO_BLOCKED.test(String(name || ''));
+}
+
 export function pctOff(orig, sale) {
   const o = Number(orig), s = Number(sale);
   if (!(o > 0) || !(s > 0) || o <= s) return 0;
@@ -388,10 +394,12 @@ function priceLine(it, showPct) {
   return '';
 }
 
-export function promoText(s) {
+export function promoText(s, opts = {}) {
   const L = (s.items || []).slice(0, s.cells).filter((i) => i && i.name);
   const comp = s.compliance || {};
   const mart = s.mart || '우리마트';
+  const safe = opts.safe === true;
+  const channel = (comp.target || 'channel') === 'channel';
   const out = [];
   // 정보통신망법: 맨 앞 (광고) + 전송자 명칭
   out.push(`${comp.ad === false ? '' : '(광고) '}${mart}`);
@@ -400,35 +408,45 @@ export function promoText(s) {
   const note = String((s.event && s.event.note) || '').trim();
   if (note) out.push(`📌 ${note}`);
   out.push('');
-  L.forEach((it) => {
-    const p = priceLine(it, s.showPct);
-    out.push(`▪ ${it.name}${it.spec ? ` (${it.spec})` : ''}${p ? `  ${p}` : ''}`);
-  });
-  if (!L.length) out.push('▪ 오늘의 특가를 준비했습니다.');
-  out.push('');
+  if (safe) {
+    // 품목명（주류·담배 등）을 본문에 넣지 않는 우회 문구
+    out.push(`오늘의 ${s.title || '특가'} 전체 특가 확인하기 👇`);
+    out.push(s.link || '[미니홈피 링크]');
+  } else {
+    // 전송 문구에는 제재 키워드 품목을 넣지 않는다 (전단지·미니홈피에는 그대로)
+    const allowed = L.filter((it) => !isKakaoBlocked(it.name));
+    const blocked = L.length - allowed.length;
+    allowed.forEach((it) => {
+      const p = priceLine(it, s.showPct);
+      out.push(`▪ ${it.name}${it.spec ? ` (${it.spec})` : ''}${p ? `  ${p}` : ''}`);
+    });
+    if (!allowed.length) out.push('▪ 오늘의 특가를 준비했습니다.');
+    if (blocked) out.push('▪ 그 외 매장 내 다양한 특가 상품');
+    out.push('');
+    if (s.link) out.push(`▶ 미니홈피 ${s.link}`);
+    out.push('※ 조기 품절될 수 있으니 서둘러 주세요.');
+  }
   if (s.addr) out.push(`📍 ${s.addr}`);
   if (s.contact) out.push(`☎ ${s.contact}`);
-  if (s.link) out.push(`▶ 미니홈피 ${s.link}`);
-  out.push('※ 조기 품절될 수 있으니 서둘러 주세요.');
-  // 전송자 명칭·연락처(주소)는 상단 고지로도 충분하지만, 본문에도 남겨 둔다
   if (comp.biz !== false) out.push(`· 보낸곳: ${mart}${s.contact ? ' / ' + s.contact : ''}${s.addr ? ' / ' + s.addr : ''}`);
-  if (comp.optout !== false) out.push(`· 무료수신거부: ${comp.tel || s.contact || '매장 대표번호'}에 '수신거부' 문자 (로그인 불필요)`);
+  if (comp.optout !== false) {
+    if (channel) out.push('· 수신거부: 카톡채널 홈에서 [채널 차단]을 눌러 주세요');
+    else out.push(`· 무료수신거부: ${comp.tel || s.contact || '매장 대표번호'}에 '수신거부' 문자 (로그인 불필요)`);
+  }
   if (comp.ai) out.push('· AI 제작 이미지 포함');
   return out.join('\n');
 }
 
 export function smsText(s) {
-  const L = (s.items || []).slice(0, s.cells).filter((i) => i && i.name);
-  const first = L[0];
   const comp = s.compliance || {};
   const ad = comp.ad === false ? '' : '(광고)';
   const mart = String(s.mart || '마트').slice(0, 8);
-  const title = String(s.title || '특가').slice(0, 12);
+  const title = String(s.title || '특가').slice(0, 14);
   const when = s.period ? ` ${String(s.period).replace(/\s+/g, '')}` : '';
-  const body = first ? ` ${first.name}${Number(first.sale) > 0 ? ` ${won(first.sale)}원` : ''}${L.length > 1 ? ` 외 ${L.length - 1}품목` : ''}!` : '';
   const link = s.link || '';
-  const tail = comp.optout === false ? '' : ' 무료수신거부 ' + (comp.tel || s.contact || '매장');
-  return `${ad}[${mart}] ${title}${when}${body} ▶ ${link || '미니홈피 링크'}${tail}`;
+  const tail = comp.optout === false ? '' : ' 수신거부 ' + (comp.tel || s.contact || '080');
+  // 단문: 품목명은 넣지 않는다 (주류·담배 노출 방지 + 링크 1줄 최소 과금)
+  return `${ad}[${mart}] ${title}${when} 전체 특가 ▶ ${link || '미니홈피 링크'}${tail}`;
 }
 export function flyerFileName(s, date = new Date()) {
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '');
@@ -453,6 +471,7 @@ function packMeta(s) {
     e: [String(ev.name || ''), String(ev.when || ''), String(ev.note || '')],
     co: [co.ad === false ? 0 : 1, co.biz === false ? 0 : 1, co.optout === false ? 0 : 1, co.ai ? 1 : 0],
     ct: String(co.tel || ''),
+    tg: co.target === 'sms' ? 'sms' : 'channel',
   };
 }
 function packFlyer(s) {
@@ -492,7 +511,7 @@ export function unpackFlyer(p) {
     addr: p.a || '', cells: p.cat === 1 ? 4 : (p.n || 4), theme: p.h || 'red', showPct: p.x !== 0,
     cat: p.cat === 1, count: p.cat === 1 ? (p.n || items.length) : items.length, kakao: p.k || '',
     event: { name: e[0] || '', when: e[1] || '', note: e[2] || '', show: true },
-    compliance: { ad: co[0] !== 0, biz: co[1] !== 0, optout: co[2] !== 0, ai: co[3] === 1, tel: p.ct || '' },
+    compliance: { ad: co[0] !== 0, biz: co[1] !== 0, optout: co[2] !== 0, ai: co[3] === 1, tel: p.ct || '', target: p.tg === 'sms' ? 'sms' : 'channel' },
     items,
   };
 }

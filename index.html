@@ -269,6 +269,7 @@
             <button class="btn btn-ghost btn-block" id="btnFlyerSms" type="button">📋 단문 문자 1줄 복사 (링크 포함)</button>
             <button class="btn btn-ghost btn-block" id="btnFlyerLink" type="button">🔗 마트 미니홈피 링크 + QR 만들기 (0원)</button>
             <button class="btn btn-dark btn-block" id="btnKakaoPost" type="button">💬 카톡채널 게시물 글 복사 (미니홈피 링크 포함)</button>
+            <button class="btn btn-ghost btn-block" id="btnSafeCopy" type="button">🛡 안전 우회 문구 복사 (품목명 제외)</button>
           </div>
           <p class="save-note" id="flyerShareNote">휴대폰에서 <b>공유</b>를 누르면 카카오톡이 바로 열립니다. 컴퓨터에서는 공유 창이 없으니 저장한 뒤 카톡에 사진과 문구를 붙여넣으세요.</p>
         </div>
@@ -334,6 +335,7 @@
             <button class="btn btn-sm btn-dark" id="btnFlyerBulkZip" type="button">📚 페이지 나눠 ZIP</button>
             <button class="btn btn-sm btn-ghost" id="btnFlyerBulkCat" type="button">🔗 전체 웹 카탈로그(1페이지)</button>
             <button class="btn btn-sm btn-ghost" id="btnFlyerBulkFile" type="button">📊 엑셀·CSV 파일</button>
+            <button class="btn btn-sm btn-ghost" id="btnFlyerBulkAi" type="button">🤖 캡틴 AI 문구</button>
             <input id="flyerBulkFile" type="file" accept=".csv,.xlsx,.xls" hidden>
           </div>
           <p class="save-note" id="flyerBulkProg"></p>
@@ -360,14 +362,20 @@
             <button class="btn btn-sm btn-ghost" id="compShare" type="button">📤 공유 열기</button>
             <button class="btn btn-sm btn-ghost" id="compQr" type="button">🔗 링크·QR 만들기</button>
             <button class="btn btn-sm btn-ghost" id="compSmsCopy" type="button">📋 문자용 1줄 복사(단문)</button>
+            <button class="btn btn-sm btn-dark" id="compSafeCopy" type="button">🛡 안전 우회 문구 복사</button>
           </div>
         </div>
         <div class="comp-box">
           <h4>② 광고성 메시지 필수 틀 (정보통신망법)</h4>
           <label class="comp-check"><input type="checkbox" id="compAd" checked> 맨 앞 <b>(광고) + 마트명</b></label>
           <label class="comp-check"><input type="checkbox" id="compBiz" checked> 상단에 <b>전송자 명칭 · 전화번호(또는 주소)</b></label>
-          <label class="comp-check"><input type="checkbox" id="compOptout" checked> <b>무료 수신거부 방법</b> 본문 표기</label>
-          <div class="mini" style="margin:2px 0 6px"><label for="compTel">수신거부 번호 (비친구 발송은 080 필수)</label><input id="compTel" type="tel" maxlength="20" placeholder="예: 080-123-4567"></div>
+          <label class="comp-check"><input type="checkbox" id="compOptout" checked> <b>수신거부 방법</b> 본문 표기</label>
+          <div class="comp-route">
+            <label><input type="radio" name="compTarget" id="compTargetChannel" value="channel" checked> <b>카톡채널 소식·친구</b> · 080 불필요</label>
+            <label><input type="radio" name="compTarget" id="compTargetSms" value="sms"> <b>문자·비친구 고객</b> · 080 필수</label>
+          </div>
+          <div class="mini" id="compTelWrap" style="margin:2px 0 6px" hidden><label for="compTel">080 수신거부 번호</label><input id="compTel" type="tel" maxlength="20" placeholder="예: 080-123-4567"></div>
+          <p class="save-note" id="comp080Warn" hidden>비친구·문자 발송에는 080 수신거부 번호가 필요합니다. 넣기 전에는 매장 번호로 표기됩니다.</p>
           <label class="comp-check"><input type="checkbox" id="compConsent" checked> <b>수신동의 고객에게만</b> 발송 (고객관리공간에서 동의자만 추출)</label>
           <label class="comp-check"><input type="checkbox" id="compAi"> <b>AI 제작 이미지 포함</b> 안내 문구 표시</label>
           <p class="save-note">발송 가능 시간은 <b>08:00~20:50</b>입니다. 비친구 고객에게 보낼 때는 080 수신거부 번호가 필수이고, 수신거부는 <b>로그인 없이</b> 할 수 있어야 합니다.</p>
@@ -515,6 +523,15 @@
             <button class="btn btn-primary btn-block" id="btnBulkRun" type="button" disabled>일괄 POP 만들기</button>
           </div>
           <p class="save-note" id="bulkProgress"></p>
+        </div>
+        <div class="panel">
+          <h3><span class="n">4</span> 🤖 캡틴 AI 문구 보정</h3>
+          <p class="save-note" style="margin-bottom:8px">불러온 목록의 상품마다 <b>POP 배지 문구</b>를 만들어 넣습니다. AI 시도는 8개까지, 나머지는 내장 문구 엔진이 채웁니다.</p>
+          <div class="photo-row" style="margin-top:0">
+            <button class="btn btn-sm btn-dark" id="btnBulkAiLocal" type="button">⚡ 전체 빠른 보정</button>
+            <button class="btn btn-sm btn-dark" id="btnBulkAiNet" type="button">🤖 AI로 보정</button>
+          </div>
+          <p class="save-note" id="bulkAiProg"></p>
         </div>
       </section>
       <section>

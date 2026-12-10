@@ -7,7 +7,7 @@ import {
 } from './store.js';
 import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES, FONTS, fontById } from './pop.js';
 import { loadTemplates, allTemplates, templateById, templateIndex } from './registry.js';
-import { aiCopy, suggestTemplate } from './ai.js';
+import { aiCopy, suggestTemplate, localCopy } from './ai.js';
 import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, googleImagesUrl } from './images.js';
 import { studioEnhance, enhanceOn, setEnhanceOn } from './enhance.js';
 import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js';
@@ -949,6 +949,9 @@ function bindLayoutTools() {
   });
   $('btnContactsBack')?.addEventListener('click', () => showScreen('studio'));
 
+  $('btnBulkAiLocal')?.addEventListener('click', () => bulkAiCopy(true));
+  $('btnBulkAiNet')?.addEventListener('click', () => bulkAiCopy(false));
+
   $('btnBulkTextApply')?.addEventListener('click', () => {
     if (state.mode === 'trial') { showUpgrade('blocked'); return; }
     const rows = bulk.parseTextBulk($('bulkText').value, 200);
@@ -1319,6 +1322,34 @@ function renderBulkTable() {
   });
   table.appendChild(tbody);
   wrap.appendChild(table);
+}
+
+/* 200개 목록 캡틴 AI 문구 보정 (POP 배지) */
+async function bulkAiCopy(localOnly) {
+  const rows = state.bulk.rows;
+  if (!rows.length) { toast('먼저 상품 목록을 불러오세요.'); return; }
+  const prog = $('bulkAiProg');
+  const netLimit = localOnly ? 0 : Math.min(8, rows.length);
+  let done = 0;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    const ctx = { mart: state.name, item: r.item, spec: r.spec, orig: r.orig, sale: r.sale };
+    let res = null;
+    if (i < netLimit) {
+      try { res = await aiCopy(ctx); } catch (e) { res = null; }
+    }
+    if (!res) res = localCopy(ctx);
+    r.badge = res.badge;
+    done++;
+    if (prog && (i % 5 === 0 || i === rows.length - 1)) {
+      prog.textContent = `${done}/${rows.length} 문구 보정 중…`;
+      await new Promise((res2) => setTimeout(res2, 0));
+    }
+  }
+  renderBulkTable();
+  if (prog) prog.textContent = `${done}개 상품의 배지 문구를 채웠습니다${netLimit ? ` (AI ${netLimit}개 + 내장 ${done - netLimit}개)` : ' (내장 엔진)'}.`;
+  log('AI', `${state.name} · 일괄 문구 ${done}개`);
+  toast(`${done}개 문구를 만들었습니다.`);
 }
 
 async function bulkRun() {
