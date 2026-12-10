@@ -21,7 +21,9 @@ let tickTimer = null;
 let gateTimer = null;
 let tapCount = 0;
 let tapAt = 0;
+let tapLast = 0;
 const TAP_WINDOW_MS = 2500;
+const TAP_GAP_MS = 1200;
 let guardToken = '';
 let observer = null;
 let busy = false;
@@ -675,9 +677,11 @@ export function initAdmin(o) {
   let lastPointerTap = 0;
   const brandTap = () => {
     const now = Date.now();
-    if (!tapAt || now - tapAt > TAP_WINDOW_MS) { tapAt = now; tapCount = 1; }
-    else tapCount += 1;
-    if (tapCount >= 5) { tapCount = 0; tapAt = 0; openGate(); }
+    // 2.5초 안의 5탭을 기본으로 하고, 손가락이 느려도 탭 간격이 1.2초 안이면 이어 센다
+    const fresh = !tapAt || (now - tapAt > TAP_WINDOW_MS && now - tapLast > TAP_GAP_MS);
+    if (fresh) { tapAt = now; tapCount = 1; } else { tapCount += 1; }
+    tapLast = now;
+    if (tapCount >= 5) { tapCount = 0; tapAt = 0; tapLast = 0; openGate(); }
   };
   if (brand) {
     brand.addEventListener('pointerup', (e) => {
