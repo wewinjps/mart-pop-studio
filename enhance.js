@@ -99,7 +99,7 @@ export async function studioEnhance(img, opts = {}) {
   let src = img;
   let cw = iw, ch = ih;
   let guard = 0;
-  while ((cw > tw * 1.7 || ch > th * 1.7) && guard++ < 6) {
+  while ((cw > tw * 1.35 || ch > th * 1.35) && guard++ < 6) {
     cw = Math.max(tw, Math.round(cw / 2));
     ch = Math.max(th, Math.round(ch / 2));
     src = resizeTo(src, cw, ch);

@@ -589,7 +589,7 @@ function bindSheetPaste() {
   });
 }
 
-/* 캡 AI 연출 이미지를 지금 칸에 적용 (app.js에서 호출) */
+/* 캡틴 AI 연출 이미지를 지금 칸에 적용 (app.js에서 호출) */
 export function applyExternalPhoto(img, url, label, opts = {}) {
   if (opts.enhanceOnly) {
     const i = F.active;
