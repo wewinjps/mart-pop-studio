@@ -561,7 +561,7 @@ async function sheetSearch() {
   const [wiki, off, code = []] = await Promise.all(tasks);
   spin.remove();
   [...code, ...off, ...wiki].forEach((it) => grid.appendChild(sheetCard(it, q)));
-  if (!grid.children.length) grid.appendChild(el('p', 'save-note', '공개 사진 DB에 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지로 교체를 눌러 보세요.'));
+  if (!grid.children.length) grid.appendChild(el('p', 'save-note', '공개 사진 DB에 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지를 눌러 주세요.'));
   addAiCard(q);
 }
 

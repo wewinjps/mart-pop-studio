@@ -528,7 +528,7 @@ async function runSearch() {
   found.forEach((it) => addSearchCard(it, q));
 
   if (!found.length) {
-    note.textContent = '공개 사진 DB에서 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지로 교체을 눌러 보세요.';
+    note.textContent = '공개 사진 DB에서 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지를 눌러 주세요.';
   } else {
     note.textContent = `${found.length}장 찾았습니다. 누르면 바로 POP 사진이 되고 자동 보정이 들어갑니다.`;
   }
