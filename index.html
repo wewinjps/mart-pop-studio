@@ -110,6 +110,11 @@
           <span id="dimPill">1200 × 1600</span>
           <span class="dbg-only">· A4 인쇄 권장</span>
         </div>
+        <div class="photo-row" style="justify-content:center">
+          <button class="btn btn-sm btn-dark" id="btnVivid" type="button">✨ AI 생생 이미지로 교체</button>
+        </div>
+        <p class="save-note" id="vividNote" style="text-align:center">기본 사진이 마음에 안 들면 한 번 누르세요. 품목에 맞는 생생한 실사를 만들어 바로 넣습니다.</p>
+        <div id="vividNotice"></div>
       </section>
 
       <section>
@@ -133,7 +138,11 @@
             <button class="btn btn-sm btn-ghost" id="btnPasteHelp" type="button">📋 붙여넣기</button>
           </div>
           <div class="search-grid" id="searchGrid"></div>
-          <p class="save-note" id="photoNote">검색 결과를 누르면 바로 POP 사진이 됩니다. 내장 사진 16종은 즉시 사용할 수 있습니다.</p>
+          <p class="save-note" id="photoNote">검색 결과를 누르면 바로 POP 사진이 되고, AI 스튜디오 보정이 자동으로 적용됩니다. 내장 사진 16종은 즉시 사용할 수 있습니다.</p>
+          <div class="disc-row" style="margin-bottom:0">
+            <div><b>AI 스튜디오 보정</b><span>고화질 확대 · 선명화 · 밝기·대비·채도 자동 · 스튜디오 그림자까지 한 번에</span></div>
+            <button class="switch on" id="btnEnhance" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
         </div>
 
         <div class="panel">
@@ -241,6 +250,7 @@
           <div class="flyer-rows" id="flyerRows"></div>
           <div class="photo-row" style="margin-top:10px">
             <button class="btn btn-sm btn-dark" id="btnFlyerAuto" type="button">⚡ 사진 자동 채우기</button>
+            <button class="btn btn-sm btn-dark" id="btnFlyerVivid" type="button">✨ AI 생생 사진</button>
             <button class="btn btn-sm btn-ghost" id="btnFlyerCsv" type="button">📊 엑셀·CSV로 한 번에 채우기</button>
             <input id="flyerFile" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
             <button class="btn btn-sm btn-ghost" id="btnFlyerSample" type="button">⬇ 샘플 양식</button>
@@ -492,7 +502,15 @@
       <label class="btn btn-sm btn-ghost file-btn" for="ffile">📎 사진 업로드</label>
       <input id="ffile" type="file" accept="image/*" hidden>
     </div>
+    <div class="photo-row">
+      <button class="btn btn-sm btn-dark" id="btnFlyerVividSheet" type="button">✨ AI 생생 이미지로 교체</button>
+    </div>
+    <p class="save-note" id="sheetNote">구글 창에서 이미지를 복사·저장한 뒤 여기서 붙여넣기·업로드하면 자동 스튜디오 보정이 적용됩니다.</p>
     <div class="search-grid" id="fgrid"></div>
+    <div class="disc-row" style="margin:10px 0 0">
+      <div><b>AI 스튜디오 보정</b><span>넣는 사진마다 고화질·선명·자동 색보정을 적용합니다.</span></div>
+      <button class="switch on" id="btnFlyerEnhance" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+    </div>
     <div class="actions">
       <button class="btn btn-ghost" id="sheetClose" type="button">닫기</button>
     </div>
@@ -652,6 +670,27 @@
 </div>
 
 <div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<!-- 🤖 캡틴 AI 이미지 연출 — 손으로 끌어 옮기는 플로팅 버튼 -->
+<button class="fab-ai" id="captainFab" type="button" title="캡틴 AI 이미지 연출" aria-label="캡틴 AI 이미지 연출" hidden>🤖</button>
+<div class="overlay" id="captainSheet" role="dialog" aria-modal="true" aria-labelledby="captainTitle">
+  <div class="gate sheet">
+    <h2 id="captainTitle">🤖 캡틴 AI 이미지 연출</h2>
+    <p>원하는 연출을 고르거나 한 줄 적으면, 캡틴 AI가 물방울·자연광·마트 매대 톤의 생생한 실사를 만들어 드립니다. 버튼 한 번으로 지금 캔버스에 적용됩니다.</p>
+    <div class="chips" id="captainChips"></div>
+    <div class="photo-row">
+      <input id="captainPrompt" type="text" maxlength="80" placeholder="예: 싱싱한 물방울 딸기 / 고급 정육 조명 한우 / 추석 선물세트 배경">
+      <button class="btn btn-sm btn-primary" id="btnCaptainGen" type="button">✨ 이미지 연출</button>
+    </div>
+    <div class="msg" id="captainStatus" role="status"></div>
+    <div class="captain-preview" id="captainPreview"></div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="btnCaptainEnhance" type="button">지금 사진에 보정만 적용</button>
+      <button class="btn btn-primary" id="btnCaptainApply" type="button" disabled>현재 캔버스에 적용</button>
+      <button class="btn btn-ghost" id="captainClose" type="button">닫기</button>
+    </div>
+  </div>
+</div>
 
 <script type="module" src="app.js"></script>
 </body>

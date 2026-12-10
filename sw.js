@@ -1,8 +1,9 @@
 /* 마트연합회 POP 스튜디오 서비스워커 */
-const VERSION = 'mps-v1.2.0';
+const VERSION = 'mps-v1.3.0';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
-  'ai.js', 'admin.js', 'registry.js', 'images.js', 'bulk.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json',
+  'ai.js', 'admin.js', 'registry.js', 'images.js', 'imageguard.js', 'enhance.js', 'aigen.js', 'captain.js',
+  'bulk.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json',
   'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
 ];
 const PHOTOS = [
@@ -27,6 +28,9 @@ self.addEventListener('activate', (e) => {
   })());
 });
 
+/* 코드는 항상 새 것을 먼저 (수정 배포가 바로 보이도록), 사진·아이콘은 캐시 우선 */
+const NETWORK_FIRST = /\/(?:[^/]+\.(?:js|css|html|json))?$/i;
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -36,12 +40,29 @@ self.addEventListener('fetch', (e) => {
   if (req.mode === 'navigate') {
     e.respondWith((async () => {
       try {
-        const fresh = await fetch(req);
+        const fresh = await fetch(req, { cache: 'no-store' });
         const c = await caches.open(VERSION);
         c.put(req, fresh.clone());
         return fresh;
       } catch (err) {
         return (await caches.match(req)) || (await caches.match('index.html')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  const code = NETWORK_FIRST.test(url.pathname);
+  if (code) {
+    e.respondWith((async () => {
+      try {
+        const fresh = await fetch(req, { cache: 'no-store' });
+        if (fresh && fresh.ok) {
+          const c = await caches.open(VERSION);
+          c.put(req, fresh.clone());
+        }
+        return fresh;
+      } catch (err) {
+        return (await caches.match(req)) || Response.error();
       }
     })());
     return;

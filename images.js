@@ -1,5 +1,5 @@
 /* 실시간 상품 사진 검색 — Open Food Facts · Wikimedia Commons · Pollinations AI */
-import { photoPrompt, customPhotoPrompt, pollinationsUrl } from './data.js';
+import { photoPrompt, customPhotoPrompt, pollinationsUrl, ITEMS } from './data.js';
 
 const TIMEOUT = 12000;
 
@@ -77,6 +77,53 @@ export function aiImageUrl(item, { custom = '', seed } = {}) {
   const r = () => Math.floor(Math.random() * 4);
   const prompt = custom ? customPhotoPrompt(custom, r(), r(), r()) : photoPrompt(item, r(), r(), r());
   return pollinationsUrl(prompt, { seed: seed || Math.floor(Math.random() * 900000) + 1000 });
+}
+
+/* 품목 카탈로그의 영문 묘사를 빌려 한국어 요청도 정확한 실사로 만든다 */
+export function subjectEn(text) {
+  const t = String(text || '').trim();
+  if (!t) return '';
+  const hit = ITEMS.find((it) => t.includes(it.ko) || it.ko.includes(t));
+  if (hit) return hit.en;
+  return t;
+}
+
+/* ✨ AI 생생 이미지 — 물방울·자연광·마트 매대/스튜디오 촬영 톤의 실사 */
+export const VIVID_TAIL = 'photorealistic commercial grocery photograph, glistening fresh water droplets, '
+  + 'soft natural morning window light, clean bright supermarket display with wooden crate and linen cloth, '
+  + 'shallow depth of field, 50mm lens, crisp sharp focus, rich natural color, high detail, '
+  + 'no text, no watermark, no people';
+
+/* 자유 입력(연출 도우미)이 한국어여도 결과가 살아나도록 영어 힌트를 붙인다 */
+const GLOSSARY = [
+  ['물방울', 'water droplets'], ['이슬', 'dew drops'], ['자연광', 'natural window light'],
+  ['햇살', 'warm sunlight'], ['아침', 'morning light'], ['고급', 'premium luxury look'],
+  ['프리미엄', 'premium'], ['정육', 'butcher shop meat counter'], ['한우', 'Hanwoo Korean beef'],
+  ['삼겹살', 'pork belly slices'], ['수산', 'fresh seafood on ice'], ['생선', 'fresh fish'],
+  ['선물세트', 'holiday gift set box with ribbon'], ['추석', 'Korean holiday gift'],
+  ['진열', 'supermarket display'], ['매대', 'supermarket shelf'], ['계산대', 'checkout counter'],
+  ['배경', 'clean background'], ['클로즈업', 'close-up macro'], ['채소', 'fresh vegetables'],
+  ['과일', 'fresh fruit'], ['제철', 'seasonal'], ['신선', 'ultra fresh'],
+  ['딸기', 'strawberries'], ['사과', 'apples'], ['포도', 'grapes'], ['수박', 'watermelon'],
+  ['감귤', 'tangerines'], ['바나나', 'bananas'], ['토마토', 'cherry tomatoes'],
+  ['오이', 'cucumbers'], ['대파', 'green onions'], ['감자', 'potatoes'], ['양파', 'onions'],
+  ['계란', 'fresh eggs'], ['고등어', 'mackerel'], ['빵', 'bakery bread'], ['케이크', 'cake'],
+];
+
+export function koHints(text) {
+  const t = String(text || '');
+  if (!/[가-힣]/.test(t)) return '';
+  return [...new Set(GLOSSARY.filter(([ko]) => t.includes(ko)).map(([, en]) => en))].join(', ');
+}
+
+export function vividImageUrl(text, { seed } = {}) {
+  const hints = koHints(text);
+  const subject = subjectEn(text);
+  const head = [hints, /[가-힣]/.test(subject) ? '' : subject].filter(Boolean).join(', ');
+  return pollinationsUrl(`${head || subject}, ${VIVID_TAIL}`, {
+    width: 1024, height: 1024,
+    seed: seed || Math.floor(Math.random() * 900000) + 1000,
+  });
 }
 
 /* 외부 사진을 캔버스에 올릴 수 있는지 확인 (CORS) */

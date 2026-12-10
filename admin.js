@@ -21,6 +21,7 @@ let tickTimer = null;
 let gateTimer = null;
 let tapCount = 0;
 let tapAt = 0;
+const TAP_WINDOW_MS = 2500;
 let guardToken = '';
 let observer = null;
 let busy = false;
@@ -665,13 +666,31 @@ function mailAllComplaints() {
 export function initAdmin(o) {
   opts = o || {};
 
-  $('brandBtn').addEventListener('click', () => {
+  /* 로고 5탭 → 관리자 게이트.
+   * 모바일 인앱 브라우저(카카오톡 웹뷰)에서는 더블탭 줌 때문에 click이 씹히므로
+   * ① CSS touch-action:manipulation 으로 줌을 막고
+   * ② pointerup을 기준으로 세며(2.5초 안에 5탭), pointerup 뒤 따라오는 click은 무시한다.
+   * ③ 키보드 Enter/Space는 click만 오므로 그때는 click으로 센다. */
+  const brand = $('brandBtn');
+  let lastPointerTap = 0;
+  const brandTap = () => {
     const now = Date.now();
-    if (now - tapAt > 2200) tapCount = 0;
-    tapAt = now;
-    tapCount += 1;
-    if (tapCount >= 5) { tapCount = 0; openGate(); }
-  });
+    if (!tapAt || now - tapAt > TAP_WINDOW_MS) { tapAt = now; tapCount = 1; }
+    else tapCount += 1;
+    if (tapCount >= 5) { tapCount = 0; tapAt = 0; openGate(); }
+  };
+  if (brand) {
+    brand.addEventListener('pointerup', (e) => {
+      if (e.button != null && e.button !== 0) return;
+      lastPointerTap = Date.now();
+      brandTap();
+    });
+    brand.addEventListener('click', () => {
+      if (Date.now() - lastPointerTap < 800) return; // pointerup으로 이미 셈
+      brandTap();
+    });
+    brand.addEventListener('contextmenu', (e) => e.preventDefault());
+  }
 
   $('gateGo').addEventListener('click', tryUnlock);
   $('gateInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });

@@ -6,7 +6,9 @@ import {
 } from './flyer.js';
 import { encodeUnder1MB, MAX_BYTES, kb, won } from './pop.js';
 import { ITEMS } from './data.js';
-import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, aiImageUrl, loadRemote, googleImagesUrl } from './images.js';
+import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, googleImagesUrl } from './images.js';
+import { studioEnhance, enhanceOn, setEnhanceOn } from './enhance.js';
+import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js';
 import * as bulk from './bulk.js';
 
 const $ = (id) => document.getElementById(id);
@@ -18,6 +20,7 @@ const F = {
   cells: 4,
   theme: 'red',
   showPct: true,
+  enhance: enhanceOn(),
   title: '주말 특가 대잔치',
   period: '',
   contact: '',
@@ -35,7 +38,7 @@ let canvas = null;
 let bound = false;
 const imgCache = new Map();
 
-function blankItem() { return { name: '', spec: '', orig: 0, sale: 0, img: null, url: '', src: '' }; }
+function blankItem() { return { name: '', spec: '', orig: 0, sale: 0, img: null, raw: null, url: '', src: '', enhanced: false }; }
 function ensure(n) { while (F.items.length < n) F.items.push(blankItem()); }
 
 function loadImg(url) {
@@ -97,7 +100,7 @@ function seedItems() {
     const cat = ITEMS[i % ITEMS.length];
     F.items[i] = {
       name: cat.ko, spec: cat.spec, orig: cat.orig, sale: cat.sale,
-      img: null, url: `photos/${cat.id}.jpg`, src: 'auto',
+      img: null, raw: null, url: `photos/${cat.id}.jpg`, src: 'auto', enhanced: false,
     };
   }
 }
@@ -111,7 +114,7 @@ async function loadMissing() {
   for (let i = 0; i < F.cells; i++) {
     const it = F.items[i];
     if (!it.url || it.img) continue;
-    try { it.img = await loadImg(it.url); n++; } catch (e) { /* skip */ }
+    try { it.img = await loadImg(it.url); it.raw = it.img; n++; } catch (e) { /* skip */ }
   }
   loading = false;
   if (n) { refreshAllThumbs(); render(); }
@@ -245,8 +248,9 @@ function refreshThumb(i) {
   const thumb = row.querySelector('.fthumb');
   const img = thumb.querySelector('img');
   const it = F.items[i];
-  if (it.url) {
-    if (img.getAttribute('src') !== it.url) img.src = it.url;
+  const src = thumbSrc(it);
+  if (src) {
+    if (img.getAttribute('src') !== src) img.src = src;
     thumb.classList.remove('empty');
   } else {
     img.removeAttribute('src');
@@ -254,11 +258,31 @@ function refreshThumb(i) {
   }
 }
 
+/* 보정된 캔버스는 작은 미리보기용 data URL로 바꿔 보여준다 (원본 주소는 그대로 둔다) */
+function thumbSrc(it) {
+  const im = it.img;
+  if (im && typeof HTMLCanvasElement !== 'undefined' && im instanceof HTMLCanvasElement) {
+    if (!im._thumb) {
+      const c = document.createElement('canvas');
+      const s = Math.min(1, 96 / Math.max(im.width, im.height));
+      c.width = Math.max(1, Math.round(im.width * s));
+      c.height = Math.max(1, Math.round(im.height * s));
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      try { im._thumb = c.toDataURL('image/jpeg', 0.75); } catch (e) { im._thumb = ''; }
+    }
+    if (im._thumb) return im._thumb;
+  }
+  return it.url || (im && im.src) || '';
+}
+
 function setPhoto(i, img, url, src, label) {
   const it = F.items[i];
+  if (!it) return;
   it.img = img;
+  it.raw = img;
   it.url = url;
   it.src = src || '';
+  it.enhanced = false;
   if (label && !it.name) {
     it.name = label;
     const row = document.querySelector(`#flyerRows .frow[data-i="${i}"] .f-name`);
@@ -267,6 +291,21 @@ function setPhoto(i, img, url, src, label) {
   }
   refreshThumb(i);
   render();
+  if (F.enhance && img) enhanceCell(i, it, img);
+}
+
+/* 사진을 넣은 뒤 AI 스튜디오 보정을 입힌다 (원본은 유지, 실패해도 그대로 사용) */
+const enhSeq = new Map();
+function enhanceCell(i, it, raw) {
+  const seq = (enhSeq.get(i) || 0) + 1;
+  enhSeq.set(i, seq);
+  studioEnhance(raw, { maxSide: 1400, targetShort: 900 }).then((out) => {
+    if (!out || enhSeq.get(i) !== seq || F.items[i] !== it || it.raw !== raw) return;
+    it.img = out;
+    it.enhanced = true;
+    refreshThumb(i);
+    render();
+  }).catch(() => {});
 }
 
 /* 품목명으로 내장 사진·가격 자동 채우기 */
@@ -285,7 +324,7 @@ function autoMatch(i, keepPrice) {
       const cur = F.items[i];
       if (!cur) return;
       if (cur.url && cur.src !== 'auto') return; // 직접 고른 사진은 그대로 둔다
-      cur.img = img; cur.url = wantUrl; cur.src = 'auto';
+      cur.img = img; cur.raw = img; cur.url = wantUrl; cur.src = 'auto'; cur.enhanced = false;
       refreshThumb(i);
       render();
     }).catch(() => {});
@@ -302,6 +341,7 @@ async function autoPhotos() {
     try {
       const url = `photos/${cat.id}.jpg`;
       it.img = await loadImg(url);
+      it.raw = it.img;
       it.url = url;
       it.src = 'auto';
       if (!it.spec) it.spec = cat.spec;
@@ -369,7 +409,10 @@ function openSheet(i) {
   $('photoSheet').classList.add('on');
   $('fq').value = F.items[i].name || '';
   $('fgrid').innerHTML = '';
+  const note = $('sheetNote');
+  if (note) note.textContent = '구글 창에서 이미지를 복사·저장한 뒤 여기서 붙여넣기·업로드하면 자동 스튜디오 보정이 적용됩니다.';
   buildSheetChips();
+  bindSheetPaste();
 }
 function closeSheet() { $('photoSheet').classList.remove('on'); }
 
@@ -421,15 +464,88 @@ function sheetCard(item, label) {
   b.appendChild(img); b.appendChild(src); b.appendChild(t);
   b.addEventListener('click', async () => {
     try {
-      const im = await loadRemote(item.full);
-      setPhoto(F.active, im, item.full, item.source === 'ai' ? 'ai' : 'remote');
+      const im = item.img || await loadRemote(item.full);
+      const i = F.active;
+      setPhoto(i, im, item.full, item.source === 'ai' ? 'ai' : 'remote');
       closeSheet();
-      api.toast('사진을 넣었습니다.');
+      buildRows();
+      api.toast('사진 적용 · AI 스튜디오 보정' + (F.enhance ? ' 중…' : ' 꺼짐'));
     } catch (e) {
       api.toast('이 사진은 바로 넣을 수 없습니다. 저장 후 업로드해 주세요.');
     }
   });
   return b;
+}
+
+/* AI 카드 — 45초 한도·안내 그림은 aigen이 막고, 재시도 안내만 보여준다 */
+async function addAiCard(q) {
+  const grid = $('fgrid');
+  const aiSpin = el('div', 's-card spin', 'AI 생성 중…');
+  grid.appendChild(aiSpin);
+  const wait = Math.ceil(cooldownLeft() / 1000);
+  if (wait > 0) {
+    aiSpin.remove();
+    grid.appendChild(rateNotice({
+      seconds: wait, compact: true, label: 'AI 사진',
+      detail: '검색 결과·내장 사진은 그대로 쓰실 수 있습니다.',
+      retry: (box) => { box.remove(); addAiCard(q); },
+    }));
+    return;
+  }
+  try {
+    const got = await makeAiPhoto({ item: ITEMS.find((x) => q.includes(x.ko)) || { en: q, ko: q }, custom: q });
+    aiSpin.remove();
+    grid.appendChild(sheetCard({ title: `AI · ${q}`, thumb: got.blobUrl, full: got.blobUrl, source: 'ai', img: got.img }, q));
+  } catch (e) {
+    aiSpin.remove();
+    if (e instanceof ImageBlocked) {
+      grid.appendChild(rateNotice({
+        seconds: e.retryAfter || 0, compact: true, label: 'AI 사진',
+        detail: '내장 사진·검색 결과는 그대로 쓰실 수 있습니다.',
+        retry: (box) => { box.remove(); addAiCard(q); },
+      }));
+    } else {
+      grid.appendChild(el('div', 's-card spin', 'AI 생성 실패'));
+    }
+  }
+}
+
+/* ✨ AI 생생 이미지로 교체 — 지금 칸(F.active)에 바로 */
+async function vividPhoto(target = F.active) {
+  if (blocked()) return;
+  const i = Number.isFinite(target) ? target : F.active;
+  const it = F.items[i];
+  if (!it) return;
+  const name = it.name || '상품';
+  const note = $('sheetNote');
+  if (note) note.textContent = `${name} · AI 생생 이미지를 만드는 중입니다… (무료 한도 45초에 1장)`;
+  const btn = $('btnFlyerVividSheet');
+  if (btn) btn.disabled = true;
+  try {
+    const cat = ITEMS.find((x) => name.includes(x.ko));
+    const got = await makeAiPhoto({ item: cat || { en: name, ko: name }, vivid: true, text: cat ? cat.en : name });
+    setPhoto(i, got.img, got.blobUrl, 'ai', it.name ? '' : name);
+    buildRows();
+    closeSheet();
+    api.toast(`${i + 1}번 칸에 AI 생생 이미지를 넣었습니다.`);
+    api.log?.('AI', `${data().mart} · 생생 이미지 · ${name}`);
+  } catch (e) {
+    const box = $('fgrid');
+    if (e instanceof ImageBlocked) {
+      const notice = rateNotice({
+        seconds: e.retryAfter || 0, label: 'AI 생생 이미지', compact: true,
+        detail: '내장 사진·검색 결과는 그대로 쓰실 수 있습니다.',
+        retry: (b) => { b.remove(); vividPhoto(i); },
+      });
+      if (box) box.prepend(notice);
+      else api.toast(`${e.retryAfter || 45}초 뒤에 다시 시도해 주세요.`);
+      if (note) note.textContent = 'AI 무료 생성은 45초에 1장입니다. 조금 뒤 다시 시도해 주세요.';
+    } else {
+      api.toast('이미지를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
 
 async function sheetSearch() {
@@ -445,15 +561,8 @@ async function sheetSearch() {
   const [wiki, off, code = []] = await Promise.all(tasks);
   spin.remove();
   [...code, ...off, ...wiki].forEach((it) => grid.appendChild(sheetCard(it, q)));
-  if (!grid.children.length) grid.appendChild(el('p', 'save-note', '공개 사진 DB에 결과가 없습니다. AI 사진이나 구글 이미지를 이용해 주세요.'));
-  const aiUrl = aiImageUrl(ITEMS.find((x) => q.includes(x.ko)) || { en: q, ko: q }, { custom: q });
-  const aiSpin = el('div', 's-card spin', 'AI 생성 중…');
-  grid.appendChild(aiSpin);
-  try {
-    await loadRemote(aiUrl);
-    aiSpin.remove();
-    grid.appendChild(sheetCard({ title: `AI · ${q}`, thumb: aiUrl, full: aiUrl, source: 'ai' }, q));
-  } catch (e) { aiSpin.textContent = 'AI 생성 실패'; }
+  if (!grid.children.length) grid.appendChild(el('p', 'save-note', '공개 사진 DB에 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지로 교체를 눌러 보세요.'));
+  addAiCard(q);
 }
 
 function sheetUpload(file) {
@@ -463,8 +572,39 @@ function sheetUpload(file) {
     setPhoto(F.active, img, url, 'upload');
     buildRows();
     closeSheet();
-    api.toast('올린 사진을 넣었습니다.');
+    api.toast('올린 사진을 넣었습니다.' + (F.enhance ? ' AI 스튜디오 보정 중…' : ''));
   }).catch(() => api.toast('이미지를 읽지 못했습니다.'));
+}
+
+/* 사진 시트에서 바로 붙여넣기 */
+let sheetPasteBound = false;
+function bindSheetPaste() {
+  if (sheetPasteBound) return;
+  sheetPasteBound = true;
+  document.addEventListener('paste', (e) => {
+    if (!$('photoSheet') || !$('photoSheet').classList.contains('on')) return;
+    const items = [...(e.clipboardData ? e.clipboardData.items : [])];
+    const im = items.find((x) => x.type && x.type.startsWith('image/'));
+    if (im) { e.preventDefault(); sheetUpload(im.getAsFile()); }
+  });
+}
+
+/* 캡 AI 연출 이미지를 지금 칸에 적용 (app.js에서 호출) */
+export function applyExternalPhoto(img, url, label, opts = {}) {
+  if (opts.enhanceOnly) {
+    const i = F.active;
+    const it = F.items[i];
+    if (it && it.raw) {
+      enhanceCell(i, it, it.raw);
+      api.toast(`${i + 1}번 칸 사진에 스튜디오 보정을 적용했습니다.`);
+    } else api.toast('보정할 사진이 없습니다.');
+    return;
+  }
+  if (!img) return;
+  const i = F.active;
+  setPhoto(i, img, url, 'ai', label || '');
+  buildRows();
+  api.toast(`${i + 1}번 칸에 캡틴 AI 연출 이미지를 넣었습니다.`);
 }
 
 /* ── 저장·공유 ── */
@@ -667,6 +807,13 @@ export function initFlyer(apiRef) {
   bound = true;
 
   ensure(MAX_CELLS);
+  const en = $('btnFlyerEnhance');
+  if (en) {
+    en.classList.toggle('on', F.enhance);
+    en.setAttribute('aria-checked', String(F.enhance));
+    const em = en.querySelector('em');
+    if (em) em.textContent = F.enhance ? 'ON' : 'OFF';
+  }
   F.period = weekendRange();
   seedItems();
   buildCellButtons();
@@ -697,6 +844,27 @@ export function initFlyer(apiRef) {
 
   bind('btnFlyerSave', 'click', save);
   bind('btnFlyerShare', 'click', share);
+  bind('btnFlyerVivid', 'click', () => vividPhoto(F.active));
+  bind('btnFlyerVividSheet', 'click', () => vividPhoto(F.active));
+  bind('btnFlyerEnhance', 'click', () => {
+    F.enhance = !F.enhance;
+    setEnhanceOn(F.enhance);
+    const b = $('btnFlyerEnhance');
+    if (b) {
+      b.classList.toggle('on', F.enhance);
+      b.setAttribute('aria-checked', String(F.enhance));
+      const em = b.querySelector('em');
+      if (em) em.textContent = F.enhance ? 'ON' : 'OFF';
+    }
+    // 지금 칸 사진에 바로 반영
+    for (let i = 0; i < F.cells; i++) {
+      const it = F.items[i];
+      if (!it || !it.raw) continue;
+      if (!F.enhance) { it.img = it.raw; it.enhanced = false; refreshThumb(i); render(); }
+      else enhanceCell(i, it, it.raw);
+    }
+    api.toast(F.enhance ? 'AI 스튜디오 보정 ON' : 'AI 스튜디오 보정 OFF');
+  });
   bind('btnFlyerCopy', 'click', () => copyText(promoText(data()), '카톡 홍보 문구'));
   bind('btnFlyerSms', 'click', () => {
     const t = smsText(data());

@@ -8,10 +8,13 @@ import {
 import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES } from './pop.js';
 import { loadTemplates, allTemplates, templateById, templateIndex } from './registry.js';
 import { aiCopy, suggestTemplate } from './ai.js';
-import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, aiImageUrl, loadRemote, googleImagesUrl } from './images.js';
+import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, googleImagesUrl } from './images.js';
+import { studioEnhance, enhanceOn, setEnhanceOn } from './enhance.js';
+import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js';
+import { initCaptain, showFab as showCaptainFab, open as openCaptain } from './captain.js';
 import * as bulk from './bulk.js';
 import { initAdmin } from './admin.js';
-import { initFlyer, openFlyer } from './flyerui.js';
+import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto } from './flyerui.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -27,9 +30,10 @@ const state = {
   brn: '',
   lastScreen: 'studio',
   pop: null,
-  photo: { img: null, url: '', kind: 'bundled', label: '' },
+  photo: { img: null, raw: null, url: '', kind: 'bundled', label: '', enhanced: false },
   encoded: null,
   showPct: true,
+  enhance: enhanceOn(),
   bulk: { rows: [], items: [], urls: [] },
 };
 
@@ -41,6 +45,7 @@ function showScreen(name) {
   if (name !== 'help') state.lastScreen = name;
   state.screen = name;
   Object.entries(SCREENS).forEach(([k, id]) => $(id).classList.toggle('on', k === name));
+  showCaptainFab(name === 'studio' || name === 'flyer');
   window.scrollTo(0, 0);
   renderTopRight();
 }
@@ -215,6 +220,8 @@ function bindOnce() {
   $('btnReset').addEventListener('click', resetPop);
   $('btnLogout').addEventListener('click', logout);
   $('btnSearch').addEventListener('click', runSearch);
+  $('btnVivid').addEventListener('click', runVivid);
+  $('btnEnhance').addEventListener('click', toggleEnhance);
   $('btnGoogle').addEventListener('click', openGoogleImages);
   $('btnPasteHelp').addEventListener('click', () => {
     $('photoNote').innerHTML = '이미지를 복사한 뒤 이 화면에서 <b>Ctrl+V</b>(휴대폰은 길게 눌러 붙여넣기)를 누르면 바로 적용됩니다.';
@@ -368,40 +375,58 @@ async function ensurePhoto(itemKo, force) {
   const it = ITEMS.find((x) => x.ko === itemKo) || ITEMS[0];
   const url = `photos/${it.id}.jpg`;
   const cached = photoCache.get(url);
-  state.photo = { img: cached || null, url, kind: 'bundled', label: itemKo };
+  state.photo = { img: cached || null, raw: cached || null, url, kind: 'bundled', label: itemKo, enhanced: false };
   if (!cached) {
     try {
       const img = await loadImage(url);
       photoCache.set(url, img);
-      if (state.photo.url === url) { state.photo.img = img; renderPreview(); }
+      if (state.photo.url === url) { state.photo.img = img; state.photo.raw = img; renderPreview(); }
     } catch (e) { renderPreview(); }
   }
 }
 
-function setPhoto(img, url, label, kind) {
-  state.photo = { img, url, label, kind };
+/* 캔버스에 사진을 바로 넣고, 이어서 AI 스튜디오 보정을 입힌다 (즉시 적용 → 자동 보정) */
+let applySeq = 0;
+async function applySource(img, url, label, kind) {
+  if (!img) return;
+  const seq = ++applySeq;
+  state.photo = { img, raw: img, url, label, kind, enhanced: false };
   renderPreview();
   refreshThumbs();
+  const note = $('photoNote');
+  const name = label || '사진';
+  if (!state.enhance || kind === 'bundled') {
+    if (note) note.textContent = `${name}을(를) POP 사진으로 넣었습니다. 저장하면 그대로 들어갑니다.`;
+    toast('사진 적용 완료');
+    return;
+  }
+  if (note) note.textContent = `${name} 적용 · AI 스튜디오 보정하는 중…`;
+  try {
+    const out = await studioEnhance(img);
+    if (seq !== applySeq || !out || state.photo.url !== url) return;
+    state.photo.img = out;
+    state.photo.enhanced = true;
+    renderPreview();
+    refreshThumbs();
+    if (note) note.textContent = `적용: ${name} · AI 스튜디오 보정 완료. 저장하면 그대로 들어갑니다.`;
+    toast('사진 적용 · 스튜디오 보정 완료');
+  } catch (e) {
+    if (note) note.textContent = `${name}을(를) 넣었습니다. (보정은 건너뛰었습니다)`;
+  }
 }
 
 function applyBlob(file, label) {
   if (!file || !/^image\//.test(file.type)) { toast('이미지 파일이 아닙니다.'); return; }
   const url = URL.createObjectURL(file);
   loadRemote(url)
-    .then((img) => {
-      setPhoto(img, url, label || '업로드 사진', 'upload');
-      $('photoNote').textContent = '올린 사진을 POP에 적용했습니다. 저장하면 그대로 들어갑니다.';
-      toast('사진 적용 완료');
-    })
+    .then((img) => applySource(img, url, label || '업로드 사진', 'upload'))
     .catch(() => toast('이미지를 읽지 못했습니다. 다른 파일로 시도해 주세요.'));
 }
 
-async function applyRemote(url, label) {
+async function applyRemote(url, label, opts = {}) {
   try {
-    const img = await loadRemote(url);
-    setPhoto(img, url, label || '검색 사진', 'remote');
-    $('photoNote').textContent = `적용: ${label || '검색 사진'} · 저장하면 POP에 들어갑니다.`;
-    toast('사진 적용 완료');
+    const img = opts.img || await loadRemote(url);
+    await applySource(img, url, label || '검색 사진', opts.kind || 'remote');
   } catch (e) {
     $('photoNote').innerHTML = '이 사진은 사이트 보안(CORS) 설정 때문에 바로 넣을 수 없습니다. 사진을 길게 눌러 저장한 뒤 <b>📎 사진 업로드</b>로 올리거나, 이미지를 복사해 <b>Ctrl+V</b>로 붙여넣어 주세요.';
     toast('이 사진은 붙여넣기·업로드로 넣어 주세요.');
@@ -428,11 +453,53 @@ function addSearchCard(item, query) {
   t.textContent = item.title || '사진';
   b.appendChild(img); b.appendChild(src); b.appendChild(t);
   b.addEventListener('click', () => {
-    if (item.source === 'ai') applyRemote(item.full, `AI · ${query}`);
-    else applyRemote(item.full, item.title);
+    // 이미 받아 둔 사진은 다시 요청하지 않는다 (45초 한도를 다시 쓰지 않도록)
+    applyRemote(item.full, item.title || `${query} 사진`, {
+      img: item.img || null,
+      kind: item.source === 'ai' ? 'ai' : 'remote',
+    });
   });
   grid.appendChild(b);
   return b;
+}
+
+/* AI 카드 한 장 — 실패하면 안내 그림 대신 깔끔한 재시도 안내만 띄운다 */
+async function addAiCard(q, item) {
+  const grid = $('searchGrid');
+  const slot = document.createElement('div');
+  slot.className = 's-card spin';
+  slot.textContent = 'AI 생성 중…';
+  grid.appendChild(slot);
+
+  const wait = Math.ceil(cooldownLeft() / 1000);
+  if (wait > 0) {
+    slot.remove();
+    grid.appendChild(rateNotice({
+      seconds: wait, compact: true, label: 'AI 사진',
+      detail: '지금은 검색 결과·내장 사진을 그대로 쓰실 수 있습니다.',
+      retry: (box) => { box.remove(); addAiCard(q, item); },
+    }));
+    return;
+  }
+  try {
+    const got = await makeAiPhoto({ item, custom: q });
+    slot.remove();
+    addSearchCard({ title: `AI · ${q}`, thumb: got.blobUrl, full: got.blobUrl, source: 'ai', img: got.img }, q);
+  } catch (e) {
+    slot.remove();
+    if (e instanceof ImageBlocked) {
+      grid.appendChild(rateNotice({
+        seconds: e.retryAfter || 0, compact: true, label: 'AI 사진',
+        detail: '내장 사진·검색 결과는 그대로 쓰실 수 있습니다.',
+        retry: (box) => { box.remove(); addAiCard(q, item); },
+      }));
+    } else {
+      const fail = document.createElement('div');
+      fail.className = 's-card spin';
+      fail.textContent = 'AI 생성 실패';
+      grid.appendChild(fail);
+    }
+  }
 }
 
 async function runSearch() {
@@ -461,31 +528,91 @@ async function runSearch() {
   found.forEach((it) => addSearchCard(it, q));
 
   if (!found.length) {
-    note.textContent = '공개 사진 DB에서 결과가 없습니다. 아래 AI 사진이나 구글 이미지에서 정확한 제품을 찾아 업로드해 주세요.';
+    note.textContent = '공개 사진 DB에서 결과가 없습니다. 아래 AI 사진이나 ✨ AI 생생 이미지로 교체을 눌러 보세요.';
   } else {
-    note.textContent = `${found.length}장 찾았습니다. 누르면 바로 POP 사진이 됩니다. 마음에 없으면 AI 사진도 확인하세요.`;
+    note.textContent = `${found.length}장 찾았습니다. 누르면 바로 POP 사진이 되고 자동 보정이 들어갑니다.`;
   }
 
-  // AI 실사 생성 카드
-  const aiCard = document.createElement('div');
-  aiCard.className = 's-card spin';
-  aiCard.textContent = 'AI 생성 중…';
-  grid.appendChild(aiCard);
-  const it = ITEMS.find((x) => q.includes(x.ko) || x.ko.includes(q)) || { en: q, ko: q };
-  const aiUrl = aiImageUrl(it, { custom: q });
+  const item = ITEMS.find((x) => q.includes(x.ko) || x.ko.includes(q)) || { en: q, ko: q };
+  addAiCard(q, item);
+}
+
+/* ✨ AI 생생 이미지로 교체 — 기본 사진이 마음에 안 들 때 한 번에 */
+async function runVivid() {
+  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  const btn = $('btnVivid');
+  if (btn && btn.disabled) return;
+  const notice = $('vividNotice');
+  if (notice) notice.innerHTML = '';
+  if (btn) { btn.disabled = true; btn.textContent = '✨ 연출 중…'; }
+  const label = `${state.pop.item} ${state.pop.spec || ''}`.trim();
   try {
-    await loadRemote(aiUrl);
-    aiCard.remove();
-    addSearchCard({ title: `AI · ${q}`, thumb: aiUrl, full: aiUrl, source: 'ai' }, q);
+    const it = ITEMS.find((x) => x.ko === state.pop.item);
+    const got = await makeAiPhoto({ item: it || { en: label, ko: label }, vivid: true, text: it ? it.en : label });
+    await applySource(got.img, got.blobUrl, `AI 생생 · ${state.pop.item}`, 'ai');
+    $('vividNote').textContent = 'AI 생생 이미지를 넣었습니다. 다시 누르면 다른 연출로 바뀝니다.';
+    log('AI', `${state.name} · 생생 이미지 교체 · ${state.pop.item}`);
   } catch (e) {
-    aiCard.textContent = 'AI 생성 실패';
+    if (e instanceof ImageBlocked) {
+      if (notice) {
+        notice.appendChild(rateNotice({
+          seconds: e.retryAfter || 0, label: 'AI 생생 이미지', compact: true,
+          detail: '내장 사진·검색 결과는 그대로 쓰실 수 있습니다.',
+          retry: () => { if (notice) notice.innerHTML = ''; runVivid(); },
+        }));
+      } else {
+        $('vividNote').textContent = `${e.retryAfter || 45}초 뒤에 다시 시도해 주세요. (AI 무료 한도 45초에 1장)`;
+      }
+    } else {
+      $('vividNote').textContent = '이미지를 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.';
+    }
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ AI 생생 이미지로 교체'; }
   }
+}
+
+/* 보정 토글 */
+function syncEnhanceBtn() {
+  const b = $('btnEnhance');
+  if (!b) return;
+  b.classList.toggle('on', state.enhance);
+  b.setAttribute('aria-checked', String(state.enhance));
+  const em = b.querySelector('em');
+  if (em) em.textContent = state.enhance ? 'ON' : 'OFF';
+}
+
+async function applyEnhanceToCurrent() {
+  const raw = state.photo.raw || state.photo.img;
+  if (!raw) { toast('보정할 사진이 없습니다.'); return; }
+  const out = await studioEnhance(raw);
+  if (!out) return;
+  state.photo.img = out;
+  state.photo.enhanced = true;
+  renderPreview();
+  refreshThumbs();
+}
+
+function toggleEnhance() {
+  state.enhance = !state.enhance;
+  setEnhanceOn(state.enhance);
+  syncEnhanceBtn();
+  const p = state.photo;
+  if (p && p.raw && p.kind !== 'bundled') {
+    if (!state.enhance) {
+      state.photo = { ...p, img: p.raw, enhanced: false };
+      renderPreview();
+      refreshThumbs();
+    } else {
+      applyEnhanceToCurrent();
+    }
+  }
+  toast(state.enhance ? 'AI 스튜디오 보정 ON' : 'AI 스튜디오 보정 OFF');
 }
 
 function openGoogleImages() {
   const q = clean($('photoPrompt').value) || state.pop.item;
   window.open(googleImagesUrl(q), '_blank', 'noopener');
-  $('photoNote').textContent = '새 창에서 정확한 제품 사진을 찾아 길게 눌러 저장한 뒤 📎 사진 업로드로 올려 주세요. (저작권은 사용자가 확인)';
+  $('photoNote').textContent = '새 창에서 이미지를 복사하거나 저장한 뒤, 이 앱에서 붙여넣기(Ctrl+V)·업로드하면 AI 스튜디오 보정이 자동으로 적용됩니다. (저작권은 사용자가 확인)';
 }
 
 /* ───────── AI 문구 ───────── */
@@ -1101,6 +1228,20 @@ async function boot() {
   if (document.fonts && document.fonts.ready) {
     document.fonts.ready.then(() => { if (state.screen === 'flyer') openFlyer(); });
   }
+
+  syncEnhanceBtn();
+  initCaptain({
+    currentItem: () => [state.pop && state.pop.item, state.pop && state.pop.spec].filter(Boolean).join(' '),
+    applyImage: (img, url, label) => {
+      if (state.screen === 'flyer') { applyFlyerPhoto(img, url, label); return; }
+      applySource(img, url, label || '캡틴 AI 연출', 'ai');
+    },
+    enhanceCurrent: () => {
+      if (state.screen === 'flyer') applyFlyerPhoto(null, '', '', { enhanceOnly: true });
+      else applyEnhanceToCurrent().then(() => toast('현재 사진에 스튜디오 보정을 적용했습니다.'));
+    },
+    log,
+  });
 
   if ('serviceWorker' in navigator) {
     const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
