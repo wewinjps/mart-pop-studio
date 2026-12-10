@@ -1,0 +1,63 @@
+/* 마트연합회 POP 스튜디오 서비스워커 */
+const VERSION = 'mps-v1.1.0';
+const SHELL = [
+  './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'data.js', 'store.js', 'ai.js', 'admin.js',
+  'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
+];
+const PHOTOS = [
+  'apple', 'strawberry', 'shine-muscat', 'watermelon', 'tangerine', 'banana',
+  'cherry-tomato', 'cucumber', 'green-onion', 'potato', 'onion', 'zucchini',
+  'beef', 'pork-belly', 'eggs', 'mackerel',
+].map((n) => `photos/${n}.jpg`);
+
+self.addEventListener('install', (e) => {
+  e.waitUntil((async () => {
+    const c = await caches.open(VERSION);
+    await Promise.allSettled([...SHELL, ...PHOTOS].map((u) => c.add(new Request(u, { cache: 'reload' }))));
+    self.skipWaiting();
+  })());
+});
+
+self.addEventListener('activate', (e) => {
+  e.waitUntil((async () => {
+    const keys = await caches.keys();
+    await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
+    await self.clients.claim();
+  })());
+});
+
+self.addEventListener('fetch', (e) => {
+  const req = e.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== location.origin) return; // Pollinations 등 외부는 그대로
+
+  if (req.mode === 'navigate') {
+    e.respondWith((async () => {
+      try {
+        const fresh = await fetch(req);
+        const c = await caches.open(VERSION);
+        c.put(req, fresh.clone());
+        return fresh;
+      } catch (err) {
+        return (await caches.match(req)) || (await caches.match('index.html')) || Response.error();
+      }
+    })());
+    return;
+  }
+
+  e.respondWith((async () => {
+    const hit = await caches.match(req);
+    if (hit) return hit;
+    try {
+      const res = await fetch(req);
+      if (res.ok) {
+        const c = await caches.open(VERSION);
+        c.put(req, res.clone());
+      }
+      return res;
+    } catch (err) {
+      return Response.error();
+    }
+  })());
+});

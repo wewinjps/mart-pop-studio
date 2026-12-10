@@ -1,0 +1,17 @@
+{
+  "version": "2026.12.10-r1",
+  "updated": "2026-12-10",
+  "note": "이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다. kind는 clean·timesale·flash·fresh·butcher·seafood·bogo·split 중 하나입니다.",
+  "templates": [
+    { "id": "clean",     "name": "클린 스튜디오",     "kind": "clean",     "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#E11D2E", "ink": "#14161C", "soft": "#FFF3F3", "note": "화이트·레드 기본형", "badgeDefault": "특가세일!" },
+    { "id": "timesale",  "name": "강렬 타임세일",     "kind": "timesale",  "w": 1200, "h": 1600, "bg": "#C2151F", "accent": "#FFD400", "ink": "#FFFFFF", "soft": "#8E0D15", "note": "레드 풀배너" },
+    { "id": "flash",     "name": "초특가 번개세일",   "kind": "flash",     "w": 1200, "h": 1600, "bg": "#FFD400", "accent": "#141414", "ink": "#141414", "soft": "#FFF0A8", "note": "옐로우·블랙" },
+    { "id": "fresh",     "name": "산지직송 신선관",   "kind": "fresh",     "w": 1200, "h": 1600, "bg": "#F7F3E6", "accent": "#0B5D3B", "ink": "#17352A", "soft": "#E7F0E4", "note": "딥그린·내추럴" },
+    { "id": "butcher",   "name": "정육·한우 프리미엄", "kind": "butcher",   "w": 1200, "h": 1600, "bg": "#0E0E10", "accent": "#C9A54B", "ink": "#FFFFFF", "soft": "#26231D", "note": "블랙·골드" },
+    { "id": "seafood",   "name": "수산·활어 싱싱",    "kind": "seafood",   "w": 1200, "h": 1600, "bg": "#04263F", "accent": "#57D8FF", "ink": "#FFFFFF", "soft": "#0B4168", "note": "오션 블루" },
+    { "id": "bogo",      "name": "1+1 반값 더블",     "kind": "bogo",      "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#FF3B30", "ink": "#14161C", "soft": "#FFF0EE", "note": "더블 배지" },
+    { "id": "split",     "name": "2단 카드형",        "kind": "split",     "w": 1600, "h": 1200, "bg": "#FFFFFF", "accent": "#E11D2E", "ink": "#14161C", "soft": "#FFF3F3", "note": "가로형" },
+    { "id": "bakery",    "name": "카페·베이커리",     "kind": "fresh",     "w": 1200, "h": 1600, "bg": "#FBF5EA", "accent": "#7A4B22", "ink": "#33241A", "soft": "#F1E4D0", "note": "브라운·베이크" },
+    { "id": "daily",     "name": "생활용품 알뜰",     "kind": "split",     "w": 1600, "h": 1200, "bg": "#FFFFFF", "accent": "#1F4E79", "ink": "#14161C", "soft": "#EDF3F9", "note": "네이비·가로형" }
+  ]
+}

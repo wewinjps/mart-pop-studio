@@ -1,0 +1,42 @@
+name: POP 틀 목록 검증 · 주간 갱신
+
+on:
+  schedule:
+    - cron: "0 21 * * 0"   # 매주 월요일 06:00 KST
+  workflow_dispatch:
+  push:
+    paths:
+      - "data/pop-templates.json"
+      - "data/template-inbox.json"
+      - "tools/refresh_templates.py"
+
+permissions:
+  contents: write
+
+jobs:
+  templates:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate catalog
+        run: python3 tools/refresh_templates.py --check
+
+      - name: Merge pending templates (data/template-inbox.json)
+        run: python3 tools/refresh_templates.py
+
+      - name: Commit if changed
+        run: |
+          if [[ -n "$(git status --porcelain data/)" ]]; then
+            git config user.name "mart-pop-bot"
+            git config user.email "actions@users.noreply.github.com"
+            git add data/
+            git commit -m "chore: POP 틀 목록 주간 갱신"
+            git push
+          else
+            echo "변경 없음"
+          fi
+
+      - name: Check published JSON
+        run: |
+          curl -fsS "https://wewinjps.github.io/mart-pop-studio/data/pop-templates.json" | python3 -c "import json,sys; d=json.load(sys.stdin); print('live templates:', len(d['templates']))" || echo "Pages 반영 대기"

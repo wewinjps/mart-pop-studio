@@ -1,0 +1,826 @@
+/* POP 캔버스 렌더러 — 8종 틀 + 커스텀 틀, 1MB 이하 JPEG 보장 */
+
+export const MAX_BYTES = 1024 * 1024;
+const FONT = '"Pretendard Variable", Pretendard, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
+const nf = new Intl.NumberFormat('ko-KR');
+
+export function won(n) {
+  const v = Number(n);
+  if (!isFinite(v) || v <= 0) return '';
+  return nf.format(Math.round(v));
+}
+
+/* ── 기본 틀 8종 ── */
+export const TEMPLATES = [
+  { id: 'clean',     name: '클린 스튜디오',    kind: 'clean',    w: 1200, h: 1600, bg: '#FFFFFF', accent: '#E11D2E', ink: '#14161C', soft: '#FFF3F3', note: '화이트·레드 기본형' },
+  { id: 'timesale',  name: '강렬 타임세일',    kind: 'timesale', w: 1200, h: 1600, bg: '#C2151F', accent: '#FFD400', ink: '#FFFFFF', soft: '#8E0D15', note: '레드 풀배너' },
+  { id: 'flash',     name: '초특가 번개세일',  kind: 'flash',    w: 1200, h: 1600, bg: '#FFD400', accent: '#141414', ink: '#141414', soft: '#FFF0A8', note: '옐로우·블랙' },
+  { id: 'fresh',     name: '산지직송 신선관',  kind: 'fresh',    w: 1200, h: 1600, bg: '#F7F3E6', accent: '#0B5D3B', ink: '#17352A', soft: '#E7F0E4', note: '딥그린·내추럴' },
+  { id: 'butcher',   name: '정육·한우 프리미엄', kind: 'butcher', w: 1200, h: 1600, bg: '#0E0E10', accent: '#C9A54B', ink: '#FFFFFF', soft: '#26231D', note: '블랙·골드' },
+  { id: 'seafood',   name: '수산·활어 싱싱',    kind: 'seafood',  w: 1200, h: 1600, bg: '#04263F', accent: '#57D8FF', ink: '#FFFFFF', soft: '#0B4168', note: '오션 블루' },
+  { id: 'bogo',      name: '1+1 반값 더블',    kind: 'bogo',     w: 1200, h: 1600, bg: '#FFFFFF', accent: '#FF3B30', ink: '#14161C', soft: '#FFF0EE', note: '더블 배지' },
+  { id: 'split',     name: '2단 카드형',       kind: 'split',    w: 1600, h: 1200, bg: '#FFFFFF', accent: '#E11D2E', ink: '#14161C', soft: '#FFF3F3', note: '가로형' },
+];
+
+export const LAYOUT_KINDS = [
+  { kind: 'clean', name: '클린 (흰 바탕·리본)' },
+  { kind: 'timesale', name: '타임세일 (풀배너)' },
+  { kind: 'flash', name: '번개세일 (옐로우·블랙)' },
+  { kind: 'fresh', name: '신선관 (그린·내추럴)' },
+  { kind: 'butcher', name: '정육 프리미엄 (블랙·골드)' },
+  { kind: 'seafood', name: '수산 (오션 블루)' },
+  { kind: 'bogo', name: '1+1 더블배지' },
+  { kind: 'split', name: '2단 카드형 (가로)' },
+];
+
+/* ── 텍스트 유틸 ── */
+function setFont(ctx, size, weight = 700, tracking = 0) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  ctx.letterSpacing = tracking ? `${tracking}px` : '0px';
+}
+function fitSize(ctx, text, maxW, start, min, weight = 800, tracking = 0) {
+  let s = start;
+  while (s > min) {
+    setFont(ctx, s, weight, tracking);
+    if (ctx.measureText(text).width <= maxW) break;
+    s -= 4;
+  }
+  setFont(ctx, s, weight, tracking);
+  return s;
+}
+function roundRect(ctx, x, y, w, h, r) {
+  const rr = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + rr, y);
+  ctx.arcTo(x + w, y, x + w, y + h, rr);
+  ctx.arcTo(x + w, y + h, x, y + h, rr);
+  ctx.arcTo(x, y + h, x, y, rr);
+  ctx.arcTo(x, y, x + w, y, rr);
+  ctx.closePath();
+}
+function drawCover(ctx, img, x, y, w, h, r) {
+  const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+  const scale = Math.max(w / iw, h / ih);
+  const sw = w / scale, sh = h / scale;
+  const sx = (iw - sw) / 2, sy = (ih - sh) / 2;
+  ctx.save();
+  roundRect(ctx, x, y, w, h, r);
+  ctx.clip();
+  ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+  const g = ctx.createLinearGradient(0, y, 0, y + h * 0.5);
+  g.addColorStop(0, 'rgba(255,255,255,.16)');
+  g.addColorStop(1, 'rgba(255,255,255,0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(x, y, w, h * 0.5);
+  ctx.restore();
+}
+function photo(ctx, img, x, y, w, h, r, borderColor, borderW = 0, shadow = true) {
+  if (shadow) {
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.20)';
+    ctx.shadowBlur = 30;
+    ctx.shadowOffsetY = 12;
+    ctx.fillStyle = borderColor || '#fff';
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.restore();
+  }
+  if (img) {
+    drawCover(ctx, img, x, y, w, h, r);
+  } else {
+    const g = ctx.createLinearGradient(x, y, x + w, y + h);
+    g.addColorStop(0, 'rgba(0,0,0,.06)');
+    g.addColorStop(1, 'rgba(0,0,0,.12)');
+    ctx.fillStyle = g;
+    roundRect(ctx, x, y, w, h, r);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,.75)';
+    setFont(ctx, 34, 700);
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('사진 준비 중…', x + w / 2, y + h / 2);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+  if (borderW > 0) {
+    ctx.save();
+    roundRect(ctx, x + borderW / 2, y + borderW / 2, w - borderW, h - borderW, Math.max(2, r - borderW / 2));
+    ctx.strokeStyle = borderColor || '#fff';
+    ctx.lineWidth = borderW;
+    ctx.stroke();
+    ctx.restore();
+  }
+}
+function origLine(ctx, x, y, orig, color, size = 48) {
+  if (!(Number(orig) > 0)) return 0;
+  const t = won(orig) + '원';
+  setFont(ctx, size, 700, -1);
+  const w = ctx.measureText(t).width;
+  ctx.fillStyle = color;
+  ctx.fillText(t, x, y);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(3, size * 0.075);
+  ctx.beginPath();
+  ctx.moveTo(x - 4, y - size * 0.30);
+  ctx.lineTo(x + w + 4, y - size * 0.30);
+  ctx.stroke();
+  return w;
+}
+function bigPrice(ctx, x, baseline, text, color, maxW, start = 200, min = 84) {
+  const size = fitSize(ctx, text, maxW, start, min, 800, -6);
+  setFont(ctx, size, 800, -6);
+  ctx.fillStyle = color;
+  ctx.fillText(text, x, baseline);
+  const w = ctx.measureText(text).width;
+  setFont(ctx, Math.round(size * 0.42), 800, -1);
+  ctx.fillStyle = color;
+  ctx.fillText('원', x + w + 12, baseline);
+  return { size, w };
+}
+function badgePill(ctx, x, y, text, bg, fg, size = 28, padX = 26, h = 54) {
+  setFont(ctx, size, 800, 0.2);
+  const w = ctx.measureText(text).width + padX * 2;
+  ctx.fillStyle = bg;
+  roundRect(ctx, x, y, w, h, h / 2);
+  ctx.fill();
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(text, x + w / 2, y + h / 2 + 1);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  return w;
+}
+function discountCircle(ctx, cx, cy, r, pct, bg, fg) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.25)';
+  ctx.shadowBlur = 18;
+  ctx.shadowOffsetY = 6;
+  ctx.fillStyle = bg;
+  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  ctx.strokeStyle = 'rgba(255,255,255,.55)';
+  ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(cx, cy, r - 9, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = fg;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  setFont(ctx, r * 0.60, 800, -1);
+  ctx.fillText(`${pct}%`, cx, cy - r * 0.12);
+  setFont(ctx, r * 0.26, 800, 2);
+  ctx.fillText('할인', cx, cy + r * 0.40);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+}
+function showPct(s) {
+  return s.showPct !== false && pctOff(s.orig, s.sale) > 0;
+}
+function pctOff(orig, sale) {
+  const o = Number(orig), s = Number(sale);
+  if (!(o > 0) || !(s > 0) || o <= s) return 0;
+  const p = Math.round((1 - s / o) * 100);
+  return p >= 5 ? p : 0;
+}
+function bolt(ctx, cx, cy, h, color) {
+  const w = h * 0.52;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.beginPath();
+  ctx.moveTo(w * 0.10, -h / 2);
+  ctx.lineTo(-w * 0.55, h * 0.10);
+  ctx.lineTo(-w * 0.05, h * 0.10);
+  ctx.lineTo(-w * 0.22, h / 2);
+  ctx.lineTo(w * 0.58, -h * 0.16);
+  ctx.lineTo(w * 0.04, -h * 0.16);
+  ctx.closePath();
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+function leaf(ctx, x, y, s, color, rot = 0) {
+  ctx.save();
+  ctx.translate(x, y); ctx.rotate(rot);
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(s * 0.9, -s * 0.7, s * 1.5, s * 0.2, 0, s);
+  ctx.bezierCurveTo(-s * 1.5, s * 0.2, -s * 0.9, -s * 0.7, 0, 0);
+  ctx.fillStyle = color;
+  ctx.fill();
+  ctx.restore();
+}
+
+const brand = (s) => (s.mart || '마트연합회');
+const itemText = (s) => (s.item || '오늘의 특가').trim();
+const saleText = (s) => {
+  const n = Number(s.sale) || Number(s.orig) || 0;
+  return n > 0 ? won(n) : '—';
+};
+
+/* ══ 1. 클린 스튜디오 ══ */
+function L_clean(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 10);
+
+  // 브랜드 줄
+  const bx = 60, by = 34;
+  ctx.fillStyle = accent; roundRect(ctx, bx, by, 46, 46, 13); ctx.fill();
+  ctx.fillStyle = '#fff'; setFont(ctx, 20, 800, 1);
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('MU', bx + 23, by + 25);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 25, 800, 0); ctx.fillStyle = ink;
+  ctx.fillText('마트연합회', bx + 60, by + 30);
+  setFont(ctx, 17, 700, 3.5); ctx.fillStyle = '#9AA0AC';
+  ctx.fillText('POP STUDIO', bx + 60 + ctx.measureText('마트연합회').width + 96, by + 29);
+  setFont(ctx, 17, 700, 1); ctx.textAlign = 'right';
+  ctx.fillStyle = s.trial ? '#B07A18' : accent;
+  ctx.fillText(s.trial ? '체험판' : '회원 전용', W - 60, by + 29);
+  ctx.textAlign = 'left';
+
+  // 리본 배지
+  const ry = 104, rh = 92;
+  ctx.fillStyle = accent; roundRect(ctx, 60, ry, W - 120, rh, 16); ctx.fill();
+  const rg = ctx.createLinearGradient(0, ry, 0, ry + rh);
+  rg.addColorStop(0, 'rgba(255,255,255,.16)'); rg.addColorStop(.6, 'rgba(255,255,255,0)');
+  ctx.fillStyle = rg; roundRect(ctx, 60, ry, W - 120, rh, 16); ctx.fill();
+  const badge = s.badge || (s.mart ? `${s.mart} 특가세일!` : '특가세일!');
+  const bs = fitSize(ctx, badge, W - 240, 56, 28, 800, -0.5);
+  setFont(ctx, bs, 800, -0.5); ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText(badge, W / 2, ry + rh / 2 + 2);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+
+  // 사진
+  photo(ctx, img, 60, 226, W - 120, 690, 34, '#fff');
+  if (showPct(s)) discountCircle(ctx, 178, 808, 88, pctOff(s.orig, s.sale), accent, '#fff');
+
+  // 품목명
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 120, 118, 56, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
+  ctx.fillText(nm, 60, 1010);
+  if (s.spec) { setFont(ctx, 44, 600, -0.5); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 62, 1078); }
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1128, W - 120, 2);
+
+  let y = 1200;
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 34, 700, 0.5); ctx.fillStyle = '#9298A4'; ctx.fillText('정상가', 60, y);
+    origLine(ctx, 172, y + 1, s.orig, '#9298A4', 48);
+    y += 62;
+  }
+  ctx.fillStyle = accent; roundRect(ctx, 58, y + 6, 108, 52, 12); ctx.fill();
+  setFont(ctx, 28, 800, 0); ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 112, y + 33);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const hasNote = !!s.note;
+  bigPrice(ctx, 190, y + (hasNote ? 156 : 178), saleText(s), accent, W - 120 - 220, hasNote ? 176 : 196);
+
+  if (s.note) { setFont(ctx, 33, 700, 0); ctx.fillStyle = '#3B4250'; ctx.fillText(s.note, 60, 1470); }
+
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1486, W - 120, 2);
+  setFont(ctx, 33, 700, 0); ctx.fillStyle = '#6E7482';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 60, 1546);
+  setFont(ctx, 26, 700, 0.6); ctx.textAlign = 'right'; ctx.fillStyle = '#ABB0BB';
+  ctx.fillText(brand(s), W - 60, 1534);
+  ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 전용', W - 60, 1568);
+  ctx.textAlign = 'left';
+}
+
+/* ══ 2. 강렬 타임세일 ══ */
+function L_timesale(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#D01824'); g.addColorStop(1, '#8E0D15');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 상단 액센트 티커
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 78);
+  ctx.save();
+  ctx.beginPath(); ctx.rect(0, 0, W, 78); ctx.clip();
+  setFont(ctx, 26, 800, 4); ctx.fillStyle = '#1A1200';
+  const tick = 'TIME SALE  ·  마감임박  ·  TIME SALE  ·  오늘만  ·  ';
+  let tx = -20;
+  while (tx < W) { ctx.fillText(tick, tx, 51); tx += ctx.measureText(tick).width + 30; }
+  ctx.restore();
+
+  // 마트명
+  setFont(ctx, 30, 800, 0.5); ctx.fillStyle = 'rgba(255,255,255,.92)';
+  ctx.fillText(brand(s), 64, 148);
+  setFont(ctx, 20, 700, 6); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillText('MART UNION', W - 64, 146); ctx.textAlign = 'left';
+
+  // TIME SALE
+  setFont(ctx, 132, 800, -6); ctx.fillStyle = '#fff';
+  ctx.fillText('TIME', 60, 300);
+  const tw = ctx.measureText('TIME').width;
+  ctx.fillStyle = accent;
+  ctx.fillText('SALE', 60 + tw + 22, 300);
+  const sw = ctx.measureText('SALE').width;
+  // 밑줄
+  ctx.fillStyle = accent; ctx.fillRect(60, 322, tw + 22 + sw, 8);
+
+  // 사진
+  photo(ctx, img, 60, 372, W - 120, 640, 18, '#fff', 10);
+  if (showPct(s)) discountCircle(ctx, 168, 960, 86, pctOff(s.orig, s.sale), accent, '#1A1200');
+
+  // 품목
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 120, 112, 54, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
+  ctx.fillText(nm, 60, 1128);
+  if (s.spec) { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillText(s.spec, 62, 1192); }
+
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 32, 700, 0.5); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('정상가', 60, 1272);
+    origLine(ctx, 168, 1272, s.orig, 'rgba(255,255,255,.62)', 46);
+  }
+  ctx.fillStyle = accent; roundRect(ctx, 58, 1300, 112, 52, 8); ctx.fill();
+  setFont(ctx, 28, 800, 0); ctx.fillStyle = '#1A1200';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 114, 1327);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  bigPrice(ctx, 190, 1462, saleText(s), '#fff', W - 120 - 210, 200);
+
+  if (s.note) { setFont(ctx, 36, 700, 0); ctx.fillStyle = accent; ctx.fillText(s.note, 60, 1512); }
+
+  ctx.fillStyle = 'rgba(255,255,255,.28)'; ctx.fillRect(60, 1536, W - 120, 2);
+  setFont(ctx, 30, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.65)';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 60, 1580);
+  ctx.textAlign = 'right';
+  ctx.fillText(s.trial ? '체험판 · 비회원' : '마트연합회 회원 전용', W - 60, 1580);
+  ctx.textAlign = 'left';
+}
+
+/* ══ 3. 초특가 번개세일 ══ */
+function L_flash(ctx, W, H, s, img, t) {
+  const ink = '#141414';
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+
+  // 상단 블랙 밴드
+  ctx.fillStyle = ink; ctx.fillRect(0, 0, W, 116);
+  setFont(ctx, 30, 800, 1); ctx.fillStyle = '#FFD400';
+  ctx.fillText(brand(s), 60, 70);
+  setFont(ctx, 22, 800, 3); ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.textAlign = 'right'; ctx.fillText('FLASH SALE', W - 60, 69); ctx.textAlign = 'left';
+  bolt(ctx, W - 60 - 168, 58, 46, '#FFD400');
+
+  // 큰 제목
+  setFont(ctx, 40, 800, 8); ctx.fillStyle = ink;
+  ctx.fillText('초특가', 60, 196);
+  const cw = ctx.measureText('초특가').width;
+  setFont(ctx, 92, 800, -3);
+  ctx.fillText('번개세일', 60 + cw + 22, 200);
+
+  // 사진 (블랙 카드)
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 12;
+  ctx.fillStyle = ink; roundRect(ctx, 52, 236, W - 104, 704, 26); ctx.fill();
+  ctx.restore();
+  photo(ctx, img, 68, 252, W - 136, 672, 18, '#FFD400', 6, false);
+
+  if (showPct(s)) {
+    ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(178, 966, 86, 0, Math.PI * 2); ctx.fill();
+    discountCircle(ctx, 178, 966, 86, pctOff(s.orig, s.sale), '#141414', '#FFD400');
+  }
+
+  // 품목
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 120, 110, 52, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 60, 1082);
+  if (s.spec) { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(20,20,20,.62)'; ctx.fillText(s.spec, 62, 1144); }
+
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 32, 700, 0.5); ctx.fillStyle = 'rgba(20,20,20,.5)'; ctx.fillText('정상가', 60, 1220);
+    origLine(ctx, 168, 1220, s.orig, 'rgba(20,20,20,.55)', 46);
+  }
+  // 가격 밴드
+  ctx.fillStyle = ink; roundRect(ctx, 52, 1248, W - 104, 248, 20); ctx.fill();
+  ctx.fillStyle = '#FFD400'; roundRect(ctx, 80, 1280, 112, 48, 8); ctx.fill();
+  setFont(ctx, 26, 800, 0); ctx.fillStyle = ink;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 136, 1305);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  setFont(ctx, 34, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.6)';
+  ctx.fillText('원', 84, 1470);
+  bigPrice(ctx, 128, 1462, saleText(s), '#FFD400', W - 200, 196);
+
+  // 하단
+  ctx.fillStyle = ink; ctx.fillRect(0, 1530, W, 70);
+  setFont(ctx, 28, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.9)';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 60, 1574);
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.55)';
+  ctx.fillText(s.trial ? '체험판 · 비회원' : '마트연합회 회원 전용', W - 60, 1574);
+  ctx.textAlign = 'left';
+  if (s.note) {
+    setFont(ctx, 26, 700, 0); ctx.fillStyle = 'rgba(20,20,20,.72)';
+    ctx.fillText(s.note, 60, 1512);
+  }
+}
+
+/* ══ 4. 산지직송 신선관 ══ */
+function L_fresh(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+
+  // 종이 질감 점
+  ctx.fillStyle = 'rgba(11,93,59,.05)';
+  for (let i = 0; i < 90; i++) {
+    const x = (i * 137.5) % W, y = (i * 263.7) % H;
+    ctx.beginPath(); ctx.arc(x, y, 2.2, 0, Math.PI * 2); ctx.fill();
+  }
+
+  // 상단 그린 밴드
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 150);
+  leaf(ctx, W - 120, 12, 54, 'rgba(255,255,255,.20)', -0.5);
+  leaf(ctx, W - 60, 78, 40, 'rgba(255,255,255,.14)', 0.4);
+  setFont(ctx, 24, 800, 5); ctx.fillStyle = 'rgba(255,255,255,.72)';
+  ctx.fillText('FRESH  FROM  THE  FARM', 64, 62);
+  setFont(ctx, 40, 800, -1); ctx.fillStyle = '#fff';
+  ctx.fillText(brand(s), 64, 118);
+  setFont(ctx, 20, 800, 2); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(255,255,255,.75)';
+  ctx.fillText('산지직송', W - 64, 118); ctx.textAlign = 'left';
+
+  // 사진
+  photo(ctx, img, 60, 196, W - 120, 676, 24, '#fff', 12);
+  // 신선 스탬프
+  ctx.save();
+  ctx.translate(W - 158, 268); ctx.rotate(0.12);
+  ctx.strokeStyle = accent; ctx.lineWidth = 4;
+  ctx.beginPath(); ctx.arc(0, 0, 62, 0, Math.PI * 2); ctx.stroke();
+  setFont(ctx, 24, 800, 1); ctx.fillStyle = accent;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('오늘', 0, -12); ctx.fillText('입고', 0, 20);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+
+  if (showPct(s)) {
+    ctx.fillStyle = '#F7F3E6'; ctx.beginPath(); ctx.arc(178, 800, 88, 0, Math.PI * 2); ctx.fill();
+    discountCircle(ctx, 178, 800, 88, pctOff(s.orig, s.sale), accent, '#fff');
+  }
+
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 120, 112, 54, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 60, 984);
+  if (s.spec) { setFont(ctx, 42, 600, 0); ctx.fillStyle = '#5A6B5F'; ctx.fillText(s.spec, 62, 1046); }
+
+  // 구분 잎 장식
+  leaf(ctx, 72, 1084, 12, 'rgba(11,93,59,.35)', 0.5);
+  ctx.fillStyle = 'rgba(11,93,59,.18)'; ctx.fillRect(96, 1092, W - 192, 2);
+
+  let y = 1170;
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 32, 700, 0.5); ctx.fillStyle = '#7C8A7F'; ctx.fillText('정상가', 60, y);
+    origLine(ctx, 168, y, s.orig, '#7C8A7F', 46);
+    y += 66;
+  }
+  ctx.fillStyle = '#EBE3CC'; roundRect(ctx, 52, y - 46, W - 104, 300, 22); ctx.fill();
+  ctx.fillStyle = accent; roundRect(ctx, 80, y - 22, 112, 50, 25); ctx.fill();
+  setFont(ctx, 26, 800, 0); ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 136, y + 3);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  bigPrice(ctx, 190, y + 190, saleText(s), accent, W - 260, 190);
+
+  if (s.note) { setFont(ctx, 36, 700, 0); ctx.fillStyle = ink; ctx.fillText(s.note, 60, 1480); }
+  ctx.fillStyle = 'rgba(11,93,59,.2)'; ctx.fillRect(60, 1502, W - 120, 2);
+  setFont(ctx, 30, 700, 0); ctx.fillStyle = '#6A7A6E';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 60, 1548);
+  ctx.textAlign = 'right'; ctx.fillStyle = '#93A196';
+  ctx.fillText(s.trial ? '체험판 · 비회원' : '마트연합회 회원 전용', W - 60, 1548);
+  ctx.textAlign = 'left';
+}
+
+/* ══ 5. 정육·한우 프리미엄 ══ */
+function L_butcher(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  const g = ctx.createRadialGradient(W / 2, 380, 120, W / 2, 700, 1100);
+  g.addColorStop(0, '#1B1A17'); g.addColorStop(1, t.bg);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 골드 얇은 프레임
+  ctx.strokeStyle = 'rgba(201,165,75,.55)'; ctx.lineWidth = 2;
+  ctx.strokeRect(34.5, 34.5, W - 69, H - 69);
+
+  setFont(ctx, 20, 700, 7); ctx.fillStyle = accent;
+  ctx.fillText('PREMIUM  BUTCHER', 66, 92);
+  setFont(ctx, 34, 800, 0); ctx.fillStyle = ink;
+  ctx.fillText(brand(s), 66, 146);
+  ctx.textAlign = 'right';
+  setFont(ctx, 20, 700, 5); ctx.fillStyle = 'rgba(255,255,255,.42)';
+  ctx.fillText('1++  한우', W - 66, 146);
+  ctx.textAlign = 'left';
+
+  // 사진
+  photo(ctx, img, 90, 206, W - 180, 636, 6, accent, 2, false);
+
+  // 1++ 배지
+  ctx.save();
+  ctx.translate(196, 792);
+  ctx.fillStyle = t.bg; ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = accent; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke();
+  setFont(ctx, 40, 800, -1); ctx.fillStyle = accent;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('1++', 0, -6);
+  setFont(ctx, 17, 700, 2); ctx.fillText('HANWOO', 0, 30);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+
+  if (showPct(s)) discountCircle(ctx, W - 158, 792, 62, pctOff(s.orig, s.sale), accent, '#0E0E10');
+
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 180, 104, 52, 800, -2);
+  setFont(ctx, ns, 800, -2); ctx.fillStyle = '#fff';
+  ctx.fillText(nm, 92, 968);
+  if (s.spec) { setFont(ctx, 38, 600, 1); ctx.fillStyle = 'rgba(201,165,75,.85)'; ctx.fillText(s.spec, 94, 1026); }
+
+  ctx.fillStyle = 'rgba(201,165,75,.28)'; ctx.fillRect(92, 1066, W - 184, 1.5);
+
+  let y = 1140;
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 30, 700, 0.5); ctx.fillStyle = 'rgba(255,255,255,.45)'; ctx.fillText('정상가', 92, y);
+    origLine(ctx, 196, y, s.orig, 'rgba(255,255,255,.45)', 44);
+    y += 64;
+  }
+  setFont(ctx, 26, 800, 4); ctx.fillStyle = accent; ctx.fillText('SPECIAL  PRICE', 94, y + 6);
+  bigPrice(ctx, 92, y + 196, saleText(s), accent, W - 260, 200);
+
+  if (s.note) { setFont(ctx, 34, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(s.note, 94, 1476); }
+
+  ctx.fillStyle = 'rgba(201,165,75,.28)'; ctx.fillRect(92, 1500, W - 184, 1.5);
+  setFont(ctx, 28, 700, 1); ctx.fillStyle = 'rgba(255,255,255,.5)';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 92, 1546);
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(201,165,75,.7)';
+  ctx.fillText(s.trial ? '체험판 · 비회원' : '마트연합회 회원 전용', W - 92, 1546);
+  ctx.textAlign = 'left';
+}
+
+/* ══ 6. 수산·활어 싱싱 ══ */
+function L_seafood(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  const g = ctx.createLinearGradient(0, 0, 0, H);
+  g.addColorStop(0, '#052C4A'); g.addColorStop(.55, '#083F66'); g.addColorStop(1, '#021C30');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+
+  // 물결
+  ctx.strokeStyle = 'rgba(87,216,255,.16)'; ctx.lineWidth = 3;
+  for (let k = 0; k < 4; k++) {
+    ctx.beginPath();
+    const yy = 88 + k * 34;
+    ctx.moveTo(-40, yy);
+    for (let x = -40; x < W + 40; x += 40) {
+      ctx.quadraticCurveTo(x + 20, yy - 16, x + 40, yy);
+    }
+    ctx.stroke();
+  }
+
+  setFont(ctx, 22, 800, 6); ctx.fillStyle = 'rgba(87,216,255,.8)';
+  ctx.fillText('FRESH  SEAFOOD', 62, 70);
+  setFont(ctx, 36, 800, -1); ctx.fillStyle = ink;
+  ctx.fillText(brand(s), 62, 128);
+  setFont(ctx, 20, 700, 3); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(191,233,255,.7)';
+  ctx.fillText('오늘 들어온 활어', W - 62, 128); ctx.textAlign = 'left';
+
+  photo(ctx, img, 60, 176, W - 120, 680, 40, 'rgba(87,216,255,.75)', 4, false);
+
+  if (showPct(s)) discountCircle(ctx, 180, 792, 88, pctOff(s.orig, s.sale), '#57D8FF', '#04263F');
+
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 120, 110, 54, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = '#fff'; ctx.fillText(nm, 60, 960);
+  if (s.spec) { setFont(ctx, 40, 600, 0); ctx.fillStyle = 'rgba(191,233,255,.8)'; ctx.fillText(s.spec, 62, 1020); }
+
+  ctx.strokeStyle = 'rgba(87,216,255,.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(60, 1060); ctx.lineTo(W - 60, 1060); ctx.stroke();
+
+  let y = 1134;
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 30, 700, 0.5); ctx.fillStyle = 'rgba(255,255,255,.5)'; ctx.fillText('정상가', 60, y);
+    origLine(ctx, 168, y, s.orig, 'rgba(255,255,255,.5)', 46);
+    y += 64;
+  }
+  ctx.fillStyle = 'rgba(87,216,255,.16)'; roundRect(ctx, 52, y - 40, W - 104, 292, 22); ctx.fill();
+  ctx.strokeStyle = 'rgba(87,216,255,.4)'; ctx.lineWidth = 2; roundRect(ctx, 52, y - 40, W - 104, 292, 22); ctx.stroke();
+  ctx.fillStyle = accent; roundRect(ctx, 80, y - 14, 112, 50, 12); ctx.fill();
+  setFont(ctx, 26, 800, 0); ctx.fillStyle = '#04263F';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 136, y + 11);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  bigPrice(ctx, 190, y + 188, saleText(s), accent, W - 260, 190);
+
+  if (s.note) { setFont(ctx, 35, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.85)'; ctx.fillText(s.note, 60, 1480); }
+  ctx.strokeStyle = 'rgba(87,216,255,.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(60, 1504); ctx.lineTo(W - 60, 1504); ctx.stroke();
+  setFont(ctx, 30, 700, 0); ctx.fillStyle = 'rgba(255,255,255,.6)';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, 60, 1552);
+  ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(191,233,255,.55)';
+  ctx.fillText(s.trial ? '체험판 · 비회원' : '마트연합회 회원 전용', W - 60, 1552);
+  ctx.textAlign = 'left';
+}
+
+/* ══ 7. 1+1 반값 더블 ══ */
+function L_bogo(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = accent; ctx.fillRect(0, 0, 26, H);
+
+  setFont(ctx, 24, 800, 1); ctx.fillStyle = '#7B828F';
+  ctx.fillText(brand(s), 66, 66);
+  setFont(ctx, 20, 800, 4); ctx.fillStyle = '#B4B9C4';
+  ctx.textAlign = 'right'; ctx.fillText('DOUBLE  EVENT', W - 60, 66); ctx.textAlign = 'left';
+
+  // 1+1 헤드
+  setFont(ctx, 150, 800, -8); ctx.fillStyle = accent;
+  ctx.fillText('1+1', 62, 240);
+  const w1 = ctx.measureText('1+1').width;
+  setFont(ctx, 70, 800, -2); ctx.fillStyle = ink;
+  ctx.fillText('반값 더블', 62 + w1 + 26, 238);
+  setFont(ctx, 26, 700, 0.5); ctx.fillStyle = '#8B919D';
+  ctx.fillText('같은 상품 하나 더, 가격은 그대로', 66, 292);
+  ctx.fillStyle = ink; ctx.fillRect(66, 316, 156, 6);
+
+  // 사진
+  photo(ctx, img, 66, 352, W - 132, 620, 30, '#fff');
+  // 더블 원 배지
+  ctx.save();
+  ctx.translate(212, 900);
+  for (let i = 0; i < 2; i++) {
+    ctx.beginPath();
+    ctx.arc(i * 74 - 37, 0, 78, 0, Math.PI * 2);
+    ctx.fillStyle = i === 0 ? '#fff' : accent;
+    ctx.fill();
+    ctx.lineWidth = 6; ctx.strokeStyle = i === 0 ? accent : t.bg; ctx.stroke();
+  }
+  ctx.fillStyle = accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  setFont(ctx, 54, 800, -3); ctx.fillText('1', -37, -4);
+  ctx.fillStyle = '#fff'; setFont(ctx, 40, 800, -2); ctx.fillText('+1', 37, -4);
+  setFont(ctx, 15, 800, 2); ctx.fillText('FREE', 37, 30);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  ctx.restore();
+
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, W - 132, 112, 54, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 66, 1092);
+  if (s.spec) { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 68, 1150); }
+
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 32, 700, 0.5); ctx.fillStyle = '#9298A4'; ctx.fillText('정상가', 66, 1222);
+    origLine(ctx, 176, 1222, s.orig, '#9298A4', 46);
+  }
+  // 특가 박스
+  ctx.fillStyle = t.soft; roundRect(ctx, 60, 1260, W - 120, 250, 20); ctx.fill();
+  ctx.fillStyle = accent; roundRect(ctx, 82, 1288, 106, 48, 24); ctx.fill();
+  setFont(ctx, 25, 800, 0); ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', 135, 1312);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  bigPrice(ctx, 210, 1470, saleText(s), accent, W - 300, 190);
+  // 1+1 미니 태그
+  setFont(ctx, 22, 800, 2); ctx.fillStyle = '#8B919D';
+  ctx.fillText('1개 가격으로 2개', 84, 1500 - 12);
+
+  if (s.note) { setFont(ctx, 34, 700, 0); ctx.fillStyle = ink; ctx.fillText(s.note, 66, 1556); }
+  setFont(ctx, 26, 700, 0.5); ctx.fillStyle = '#ABB0BB';
+  ctx.textAlign = 'right';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, W - 60, 1556);
+  ctx.textAlign = 'left';
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(66, 1572, W - 132, 2);
+}
+
+/* ══ 8. 2단 카드형 (가로) ══ */
+function L_split(ctx, W, H, s, img, t) {
+  const { accent, ink } = t;
+  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+
+  // 왼쪽 사진
+  const pw = 760;
+  if (img) {
+    const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
+    const scale = Math.max(pw / iw, H / ih);
+    const sw = pw / scale, sh = H / scale;
+    ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, pw, H);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, pw, H);
+    g.addColorStop(0, '#EEE9E0'); g.addColorStop(1, '#DDD6C9');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, pw, H);
+  }
+  // 사진 위 그라데이션 (하단)
+  const og = ctx.createLinearGradient(0, H - 380, 0, H);
+  og.addColorStop(0, 'rgba(0,0,0,0)'); og.addColorStop(1, 'rgba(0,0,0,.45)');
+  ctx.fillStyle = og; ctx.fillRect(0, H - 380, pw, 380);
+
+  // 좌하단 브랜드
+  ctx.fillStyle = 'rgba(255,255,255,.95)';
+  roundRect(ctx, 44, H - 128, 250, 76, 14); ctx.fill();
+  ctx.fillStyle = accent; setFont(ctx, 26, 800, 0);
+  ctx.fillText('마트연합회', 66, H - 92);
+  setFont(ctx, 15, 700, 4); ctx.fillStyle = '#8B919D';
+  ctx.fillText('POP STUDIO', 66, H - 66);
+
+  // 오른쪽 패널
+  const x = pw + 62;
+  const rightW = W - x - 62;
+
+  badgePill(ctx, x, 62, s.badge || `${brand(s)} 특가세일!`, accent, '#fff', 26, 28, 52);
+
+  setFont(ctx, 24, 700, 0.5); ctx.fillStyle = '#9AA0AC';
+  ctx.fillText(brand(s), x, 178);
+
+  const nm = itemText(s);
+  const ns = fitSize(ctx, nm, rightW, 118, 58, 800, -3);
+  setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
+  ctx.fillText(nm, x, 300);
+  if (s.spec) { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, x + 2, 366); }
+
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(x, 410, rightW, 2);
+
+  if (Number(s.orig) > 0) {
+    setFont(ctx, 30, 700, 0.5); ctx.fillStyle = '#9298A4'; ctx.fillText('정상가', x, 476);
+    origLine(ctx, x + 112, 476, s.orig, '#9298A4', 46);
+  }
+  ctx.fillStyle = accent; roundRect(ctx, x, 512, 108, 50, 12); ctx.fill();
+  setFont(ctx, 27, 800, 0); ctx.fillStyle = '#fff';
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('특가', x + 54, 538);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  bigPrice(ctx, x + 8, 730, saleText(s), accent, rightW - 24, 200);
+
+  if (showPct(s)) {
+    const pct = pctOff(s.orig, s.sale);
+    ctx.fillStyle = accent; roundRect(ctx, x, 764, 158, 48, 10); ctx.fill();
+    setFont(ctx, 26, 800, 0); ctx.fillStyle = '#fff';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(`${pct}% 할인`, x + 79, 789);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
+  if (s.note) { setFont(ctx, 34, 700, 0); ctx.fillStyle = ink; ctx.fillText(s.note, x, 880); }
+
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(x, 1000, rightW, 2);
+  setFont(ctx, 28, 700, 0); ctx.fillStyle = '#6E7482';
+  if (s.period) ctx.fillText(`판매기간 ${s.period}`, x, 1056);
+  setFont(ctx, 22, 700, 0.5); ctx.fillStyle = '#ABB0BB';
+  ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 전용', x, 1102);
+}
+
+const LAYOUTS = {
+  clean: L_clean, timesale: L_timesale, flash: L_flash, fresh: L_fresh,
+  butcher: L_butcher, seafood: L_seafood, bogo: L_bogo, split: L_split,
+};
+
+export function drawPop(canvas, s, img) {
+  const t = s.template || TEMPLATES[0];
+  const W = t.w || 1200, H = t.h || 1600;
+  if (canvas.width !== W) canvas.width = W;
+  if (canvas.height !== H) canvas.height = H;
+  const ctx = canvas.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  const fn = LAYOUTS[t.kind] || L_clean;
+  fn(ctx, W, H, s, img, t);
+}
+
+/* 썸네일: 틀별 작은 미리보기 */
+export function drawThumb(canvas, s, img, boxW = 132) {
+  const t = s.template;
+  const W = t.w || 1200, H = t.h || 1600;
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  drawPop(off, s, img);
+  const ratio = H / W;
+  canvas.width = boxW;
+  canvas.height = Math.round(boxW * ratio);
+  const c = canvas.getContext('2d');
+  c.imageSmoothingQuality = 'high';
+  c.drawImage(off, 0, 0, canvas.width, canvas.height);
+}
+
+function toBlob(canvas, q) {
+  return new Promise((res) => canvas.toBlob((b) => res(b), 'image/jpeg', q));
+}
+
+/* 1MB 이하: 품질 우선 → 해상도 단계 축소 */
+export async function encodeUnder1MB(canvas, maxBytes = MAX_BYTES) {
+  const qualities = [0.94, 0.9, 0.86, 0.82, 0.78, 0.73, 0.68, 0.62, 0.56, 0.5];
+  for (const q of qualities) {
+    const b = await toBlob(canvas, q);
+    if (b && b.size <= maxBytes) return { blob: b, quality: q, width: canvas.width, height: canvas.height };
+  }
+  const W = canvas.width, H = canvas.height;
+  for (const sc of [0.92, 0.84, 0.76, 0.68, 0.6]) {
+    const c2 = document.createElement('canvas');
+    c2.width = Math.round(W * sc); c2.height = Math.round(H * sc);
+    const x = c2.getContext('2d');
+    x.imageSmoothingEnabled = true;
+    x.imageSmoothingQuality = 'high';
+    x.drawImage(canvas, 0, 0, c2.width, c2.height);
+    for (const q of qualities) {
+      const b = await toBlob(c2, q);
+      if (b && b.size <= maxBytes) return { blob: b, quality: q, width: c2.width, height: c2.height, scaled: true };
+    }
+  }
+  const b = await toBlob(canvas, 0.42);
+  return { blob: b, quality: 0.42, width: W, height: H, over: true };
+}
+
+export function kb(bytes) {
+  const k = bytes / 1024;
+  return k >= 1000 ? `${(k / 1024).toFixed(2)}MB` : `${Math.round(k)}KB`;
+}

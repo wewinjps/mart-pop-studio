@@ -1,0 +1,496 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>마트연합회 POP 스튜디오 — 회원 마트 무료 특가 POP 제작</title>
+<meta name="description" content="마트연합회 회원 마트를 위한 무료 POP 스튜디오. 마트 이름과 사업자등록번호로 로그인하면 1MB 이하 초고화질 특가 POP를 바로 만들고 저장할 수 있습니다.">
+<meta name="theme-color" content="#E11D2E">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap topbar-in">
+    <button class="brand" id="brandBtn" aria-label="마트연합회 POP 스튜디오">
+      <span class="brand-mark">MU</span>
+      <span class="brand-txt"><b>마트연합회</b><i>POP STUDIO</i></span>
+    </button>
+    <div class="top-right" id="topRight"></div>
+  </div>
+</header>
+
+<!-- ══ 1. 로그인 / 첫 등록 ══ -->
+<main class="screen on" id="screenLogin">
+  <div class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>동네 마트의 특가 POP,<br><em>1분</em>이면 붙입니다.</h1>
+        <p>마트 이름과 사업자등록번호만 넣으면, 오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑아 드립니다. 마트연합회 회원 마트는 <b>평생 0원</b>입니다.</p>
+        <ul class="hero-points">
+          <li>1MB 이하 초고화질 JPEG</li>
+          <li>A4 그대로 인쇄</li>
+          <li>가입 코드 즉시 발급 로그인</li>
+          <li>결제 정보 입력 없음</li>
+        </ul>
+        <p class="hero-demo">처음이신가요? 마트 이름 · 사업자등록번호 10자리 · 연합회 가입 코드를 넣으면 첫 등록과 동시에 무료 이용이 시작됩니다. POP 틀 <b>8종</b>이 기본으로 들어 있고, 관리자가 새 틀을 계속 추가합니다.</p>
+      </div>
+
+      <div class="card form-card">
+        <h2>마트 로그인 · 첫 등록</h2>
+        <p class="sub">아이디는 <b>마트 이름</b>입니다. 예: 그린마트</p>
+        <div class="msg" id="loginMsg" role="alert"></div>
+        <form id="loginForm" autocomplete="off" novalidate>
+          <div class="field">
+            <label for="martName">마트 이름 <span>(아이디)</span></label>
+            <input id="martName" name="martName" type="text" placeholder="예: 그린마트" maxlength="20" autocomplete="organization" enterkeyhint="next">
+          </div>
+          <div class="field">
+            <label for="bizNo">사업자등록번호 <span>(10자리)</span></label>
+            <input id="bizNo" name="bizNo" type="tel" inputmode="numeric" placeholder="000-00-00000" maxlength="12" autocomplete="off" enterkeyhint="next">
+            <p class="hint">국세청 사업자등록증의 10자리. 체크섬까지 자동 검증합니다.</p>
+          </div>
+          <div class="field">
+            <label for="joinCode">연합회 가입 코드</label>
+            <input id="joinCode" name="joinCode" type="text" placeholder="예: MART2026" maxlength="20" autocapitalize="characters" enterkeyhint="go">
+            <p class="hint">연합회에서 안내받은 코드입니다. 신규 데모 기본 코드는 <b>MART2026</b>이며, 관리자가 코드를 바꾸면 안내받은 코드를 넣으세요. <b>이미 승인된 마트</b>는 코드 없이 사업자등록번호만으로 입장됩니다.</p>
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary btn-block" id="btnLogin" type="submit">마트연합회 회원으로 시작</button>
+          </div>
+        </form>
+        <div class="or">또는</div>
+        <button class="btn btn-ghost btn-block" id="btnTrial" type="button">비회원으로 무료 체험 1회</button>
+        <button class="link-btn" id="btnHelpFromLogin" type="button">불편사항 접수 · 이용 안내 (캡틴 AI 고객센터)</button>
+        <div class="saved" id="savedBox" hidden>
+          <p>이 기기에서 이용한 마트</p>
+          <div class="saved-list" id="savedList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="benefits">
+      <div class="benefit"><span class="ico">📸</span><b>싱싱한 실사 사진</b><span>물방울 맺힌 과일·신선식품을 스튜디오 배경으로 자동 합성합니다.</span></div>
+      <div class="benefit"><span class="ico">🅰️</span><b>초대형 특가 숫자</b><span>정상가 취소선과 빨간 특가를 매장 3m 밖에서도 읽히게.</span></div>
+      <div class="benefit"><span class="ico">💾</span><b>1MB 이하 보장</b><span>화질을 지키며 1MB 아래로 자동 압축, 실제 KB까지 표시합니다.</span></div>
+    </section>
+  </div>
+</main>
+
+<!-- ══ 2. POP 스튜디오 ══ -->
+<main class="screen" id="screenStudio">
+  <div class="wrap">
+    <div class="studio-head">
+      <h1><span class="mart" id="martLabel">마트</span> POP 스튜디오</h1>
+      <button class="btn btn-sm btn-ghost" id="btnBulk" type="button">📊 엑셀·CSV 일괄 제작</button>
+      <button class="btn btn-sm btn-ghost" id="btnHelp" type="button">💬 고객센터</button>
+      <div class="meta" id="studioMeta"></div>
+    </div>
+    <div class="notice" id="trialNotice">
+      <span class="grow" id="trialNoticeText"></span>
+      <button class="btn btn-sm btn-dark" id="btnTrialUpgrade" type="button">이용권 안내</button>
+    </div>
+
+    <div class="studio-grid">
+      <section class="preview-pane">
+        <div class="paper"><canvas id="popCanvas" width="1200" height="1600" aria-label="POP 미리보기"></canvas></div>
+        <div class="preview-meta">
+          <span class="size-pill load" id="sizePill">용량 계산 중…</span>
+          <span id="dimPill">1200 × 1600</span>
+          <span class="dbg-only">· A4 인쇄 권장</span>
+        </div>
+      </section>
+
+      <section>
+        <div class="panel">
+          <h3><span class="n">1</span> POP 틀 고르기</h3>
+          <div class="tpl-row" id="templateRow"></div>
+          <p class="save-note" id="tplNote">틀마다 분위기가 다릅니다. 같은 상품도 전단처럼 강하게, 프리미엄처럼 품위 있게 나옵니다.</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">2</span> 상품 사진</h3>
+          <div class="chips" id="itemChips"></div>
+          <div class="photo-row">
+            <input id="photoPrompt" type="text" placeholder="상품명으로 실시간 검색 (예: 딸기, 서울우유 1L, 8801111111111)" maxlength="80">
+            <button class="btn btn-sm btn-primary" id="btnSearch" type="button">🔍 실시간 상품 찾기</button>
+          </div>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-ghost" id="btnGoogle" type="button">🌐 구글 이미지에서 동일제품</button>
+            <label class="btn btn-sm btn-ghost file-btn" for="photoFile">📎 사진 업로드</label>
+            <input id="photoFile" type="file" accept="image/*" hidden>
+            <button class="btn btn-sm btn-ghost" id="btnPasteHelp" type="button">📋 붙여넣기</button>
+          </div>
+          <div class="search-grid" id="searchGrid"></div>
+          <p class="save-note" id="photoNote">검색 결과를 누르면 바로 POP 사진이 됩니다. 내장 사진 16종은 즉시 사용할 수 있습니다.</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">3</span> 가격과 문구</h3>
+          <div class="ai-row">
+            <div>
+              <b>AI 문구</b>
+              <span>품목·가격에 맞춰 배지와 한 줄 문구를 매번 새로 만듭니다.</span>
+            </div>
+            <button class="btn btn-sm btn-dark" id="btnAi" type="button">AI 문구 뽑기</button>
+          </div>
+          <p class="save-note" id="aiNote">무료 AI가 문구를 조합합니다. 실패하면 내장 문구 엔진이 이어받습니다.</p>
+          <div class="disc-row">
+            <div><b>% 할인율 자동 표시</b><span>정상판매가·할인판매가로 계산해 POP에 할인 배지를 붙입니다.</span></div>
+            <button class="switch on" id="btnPct" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
+          <div class="grid2" style="margin-bottom:10px">
+            <div class="mini"><label for="fBadge">매장 배지</label><input id="fBadge" type="text" maxlength="24"></div>
+            <div class="mini"><label for="fItem">상품명</label><input id="fItem" type="text" maxlength="18"></div>
+            <div class="mini"><label for="fSpec">규격 · 원산지</label><input id="fSpec" type="text" maxlength="26"></div>
+            <div class="mini"><label for="fPeriod">판매 기간</label><input id="fPeriod" type="text" maxlength="24"></div>
+            <div class="mini"><label for="fOrig">정상판매가 (원)</label><input id="fOrig" type="tel" inputmode="numeric" placeholder="12900"></div>
+            <div class="mini"><label for="fSale">할인판매가 (원)</label><input id="fSale" type="tel" inputmode="numeric" placeholder="8900"></div>
+          </div>
+          <div class="mini" style="margin-bottom:10px"><label for="fNote">한 줄 문구 (선택)</label><input id="fNote" type="text" maxlength="30" placeholder="예: 오늘만 이 가격"></div>
+          <div class="theme-row" id="themeRow" hidden></div>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">4</span> 저장</h3>
+          <div class="save-bar">
+            <button class="btn btn-primary btn-block" id="btnSave" type="button">1MB 이하 JPEG 저장</button>
+            <div class="row">
+              <button class="btn btn-ghost" id="btnReset" type="button">처음부터</button>
+              <button class="btn btn-ghost" id="btnLogout" type="button">로그아웃</button>
+            </div>
+          </div>
+          <p class="save-note">저장 파일은 휴대폰 사진첩·PC 다운로드 폴더에 들어갑니다. 인쇄는 A4 세로에 꽉 차게 나옵니다.</p>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ══ 3. 비회원 안내 ══ -->
+<main class="screen" id="screenUpgrade">
+  <div class="wrap">
+    <div class="upgrade">
+      <span class="upgrade-badge">마트연합회 비회원 — 유료 플랜 안내</span>
+      <h1>무료 체험 1회를 모두 사용했습니다</h1>
+      <p class="lead" id="upgradeLead">만든 POP는 그대로 저장하실 수 있습니다. 더 만들려면 마트연합회 가입 코드를 받으시거나 비회원 이용권을 신청해 주세요. 회원 마트는 계속 0원입니다.</p>
+
+      <div class="plans" id="planList"></div>
+
+      <div class="upgrade-grid">
+        <div class="card request">
+          <h3>이용권 · 가입 문의</h3>
+          <p class="sub">이 화면에서는 결제가 이뤄지지 않습니다. 아래 내용을 보내 주시면 연합회에서 가입 코드와 이용 조건을 안내드립니다.</p>
+          <div class="req-row">
+            <input id="upName" type="text" placeholder="마트 이름" maxlength="20">
+            <input id="upBiz" type="tel" inputmode="numeric" placeholder="사업자등록번호 10자리" maxlength="12">
+          </div>
+          <div class="req-row">
+            <input id="upTel" type="tel" placeholder="연락처" maxlength="20">
+            <input id="upPlan" type="text" placeholder="원하는 플랜 (비회원 이용권 / 가입)" maxlength="30" value="마트연합회 가입 문의">
+          </div>
+          <div class="req-row full">
+            <textarea id="upMemo" placeholder="마트 규모, 필요한 POP 수량 등을 적어 주세요." maxlength="300"></textarea>
+          </div>
+          <div class="actions">
+            <button class="btn btn-primary" id="btnSendReq" type="button">문의 내용 보내기</button>
+            <button class="btn btn-ghost" id="btnCopyReq" type="button">문의 내용 복사</button>
+          </div>
+          <p class="fineprint">보내기는 메일 앱을 엽니다(wewinjps@gmail.com). 메일 발송 전 내용을 확인하실 수 있고, 이 사이트가 임의로 전송하지 않습니다.</p>
+        </div>
+
+        <div class="card request">
+          <h3>이미 가입 코드를 받으셨나요?</h3>
+          <p class="sub">로그인 화면에서 마트 이름 · 사업자등록번호 · 가입 코드를 넣으면 즉시 회원으로 전환되고, 체험 제한 없이 계속 쓰실 수 있습니다.</p>
+          <div class="actions">
+            <button class="btn btn-dark" id="btnBackLogin" type="button">로그인 화면으로</button>
+            <button class="btn btn-ghost" id="btnBackStudio" type="button">만든 POP 다시 보기</button>
+          </div>
+          <div class="abox" style="margin:18px 0 0; background:#FFFDFA">
+            <h3 style="font-size:13px">회원 혜택</h3>
+            <ul style="margin:8px 0 0; padding-left:18px; font-size:12.5px; color:var(--ink-2); line-height:1.8">
+              <li>POP 생성 · 저장 무제한</li>
+              <li>사진 생성 요청 무제한</li>
+              <li>매장 배지에 마트 이름 자동 적용</li>
+              <li>1MB 이하 · A4 인쇄 품질 유지</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<!-- ══ 4. 엑셀·CSV 대량 제작 ══ -->
+<main class="screen" id="screenBulk">
+  <div class="wrap">
+    <div class="studio-head">
+      <h1>📊 엑셀·CSV 대량 제작</h1>
+      <div class="meta">
+        <span class="chip"><i class="dot"></i><span id="bulkMart">마트</span></span>
+        <button class="btn btn-sm btn-ghost" id="btnBulkBack" type="button">← 스튜디오로</button>
+      </div>
+    </div>
+    <div class="bulk-grid">
+      <section>
+        <div class="panel">
+          <h3><span class="n">1</span> 샘플 양식</h3>
+          <p class="save-note">컬럼은 <b>품목명 · 규격 · 정상판매가 · 할인판매가 · 배지문구 · 틀번호</b> 순서입니다. 틀번호는 스튜디오 틀 순서(1번부터)입니다.</p>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-ghost" id="btnSampleCsv" type="button">⬇ CSV 샘플</button>
+            <button class="btn btn-sm btn-ghost" id="btnSampleXlsx" type="button">⬇ XLSX 샘플</button>
+          </div>
+        </div>
+        <div class="panel">
+          <h3><span class="n">2</span> 파일 올리기</h3>
+          <label class="dropzone" id="bulkDrop" for="bulkFile">
+            <b>엑셀(.xlsx/.xls) 또는 CSV</b>
+            <span>눌러서 고르거나 파일을 끌어다 놓으세요</span>
+          </label>
+          <input id="bulkFile" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
+          <p class="save-note" id="bulkNote">한 번에 최대 40행까지 만듭니다.</p>
+        </div>
+        <div class="panel">
+          <h3><span class="n">3</span> 기본 틀</h3>
+          <select id="bulkTpl" class="in wide"></select>
+          <p class="save-note">틀번호 칸이 비어 있는 행은 이 틀을 사용합니다.</p>
+          <div class="save-bar" style="margin-top:10px">
+            <button class="btn btn-primary btn-block" id="btnBulkRun" type="button" disabled>일괄 POP 만들기</button>
+          </div>
+          <p class="save-note" id="bulkProgress"></p>
+        </div>
+      </section>
+      <section>
+        <div class="panel">
+          <h3>불러온 목록 <span id="bulkCount" class="count"></span></h3>
+          <div class="bulk-table" id="bulkTableWrap"><p class="empty">아직 파일이 없습니다.</p></div>
+        </div>
+        <div class="panel" id="bulkGalleryPanel" hidden>
+          <h3>만든 POP <span id="bulkGalleryCount" class="count"></span></h3>
+          <div class="bulk-gallery" id="bulkGallery"></div>
+          <button class="btn btn-dark btn-block" id="btnZip" type="button" style="margin-top:12px">📦 전체 ZIP으로 받기</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ══ 5. 캡틴 AI 고객센터 ══ -->
+<main class="screen" id="screenHelp">
+  <div class="wrap">
+    <div class="studio-head">
+      <h1>💬 캡틴 AI 고객센터</h1>
+      <div class="meta">
+        <span class="chip"><i class="dot"></i>POP 전용</span>
+        <button class="btn btn-sm btn-ghost" id="btnHelpBack" type="button">← 돌아가기</button>
+      </div>
+    </div>
+    <p class="help-lead">POP 만들기 안내와 불편 접수만 받습니다. 일반 AI 대화창이 아니라, 막히는 곳을 풀고 개선 요청을 모으는 창구입니다.</p>
+    <div class="help-grid">
+      <section class="panel">
+        <h3>자주 막히는 곳</h3>
+        <details open><summary>사진이 POP에 안 들어가요</summary><p>사진마다 보안 설정이 달라 홈페이지가 직접 가져오지 못하는 경우가 있습니다. 구글에서 찾은 사진은 길게 눌러 저장한 뒤 <b>📎 사진 업로드</b>, 또는 복사해서 <b>Ctrl+V</b>로 붙여넣으면 들어갑니다.</p></details>
+        <details><summary>저장 파일이 1MB가 넘어요</summary><p>이 앱은 저장 전에 자동으로 품질과 해상도를 낮춰 1MB 아래로 맞춥니다. 미리보기 아래 <b>용량 배지</b>에 실제 KB가 표시되고, ‘1MB 이하 ✓’가 뜨면 그대로 저장하시면 됩니다.</p></details>
+        <details><summary>AI 문구가 안 나와요</summary><p>무료 AI가 잠시 붐빌 때가 있습니다. 그때는 내장 문구 엔진이 자동으로 대신 만들고, 버튼을 다시 누를 때마다 다른 문구가 나옵니다.</p></details>
+        <details><summary>로그인이 안 돼요</summary><p>사업자등록번호 10자리의 체크섬까지 확인합니다. 숫자 10자리를 정확히 넣었는지, 가입 코드가 맞는지 확인해 주세요. 승인된 마트는 코드 없이 입장됩니다.</p></details>
+        <details><summary>엑셀로 여러 장 만들 수 있나요?</summary><p>스튜디오의 <b>📊 엑셀·CSV 일괄 제작</b>에서 샘플 양식을 받아 채운 뒤 올리면 한 번에 최대 40장을 만들고 ZIP으로 받을 수 있습니다.</p></details>
+      </section>
+
+      <section class="panel">
+        <h3>불편 · 개선 요청 접수</h3>
+        <p class="save-note">적으면 이 기기에 기록되고, 평세님(운영자) 확인 후 다음 보고 때 개선안으로 올라갑니다.</p>
+        <div class="field">
+          <label for="helpMart">마트명</label>
+          <input id="helpMart" type="text" maxlength="20" placeholder="예: 그린마트">
+        </div>
+        <div class="field">
+          <label for="helpType">유형</label>
+          <select id="helpType">
+            <option>불편</option>
+            <option>오류</option>
+            <option>개선 요청</option>
+            <option>새 POP 틀 요청</option>
+            <option>이용 문의</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="helpText">내용</label>
+          <textarea id="helpText" maxlength="600" placeholder="어떤 화면에서 무엇이 불편했는지 적어 주세요."></textarea>
+        </div>
+        <button class="btn btn-primary btn-block" id="btnSubmitHelp" type="button">접수하기</button>
+        <div class="msg" id="helpResult" role="alert"></div>
+        <div class="help-actions" id="helpActions" hidden>
+          <button class="btn btn-sm btn-ghost" id="btnHelpMail" type="button">✉ 메일로 보내기</button>
+          <button class="btn btn-sm btn-ghost" id="btnHelpIssue" type="button">GitHub 이슈로 남기기</button>
+          <button class="btn btn-sm btn-ghost" id="btnHelpCopy" type="button">내용 복사</button>
+        </div>
+        <p class="fineprint">접수 내용은 마트명·화면·브라우저 정보와 함께 저장됩니다. 자동 메일 전달이 막힌 환경에서는 메일·이슈 버튼으로 보내 주세요.</p>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ══ 관리자 게이트 ══ -->
+<div class="overlay" id="adminGate" role="dialog" aria-modal="true" aria-labelledby="gateTitle">
+  <div class="gate">
+    <div class="lock-ico">🔒</div>
+    <h2 id="gateTitle">관리자 확인</h2>
+    <p>마트연합회 운영자 전용입니다. 비밀번호를 입력하세요.</p>
+    <input id="gateInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="관리자 비밀번호">
+    <div class="msg" id="gateMsg" role="alert"></div>
+    <div class="actions">
+      <button class="btn btn-ghost" id="gateCancel" type="button">닫기</button>
+      <button class="btn btn-dark" id="gateGo" type="button">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ 관리자 패널 ══ -->
+<div class="admin" id="adminPanel" aria-hidden="true">
+  <div class="admin-top">
+    <span class="tag">ADMIN</span>
+    <b>마트연합회 관리자</b>
+    <div class="right">
+      <span class="hello">자동 잠금까지 <span class="timer" id="adminTimer">15:00</span></span>
+      <button class="btn btn-ghost" id="btnAdminLock" type="button">잠그기</button>
+    </div>
+  </div>
+  <div class="admin-tabs" role="tablist">
+    <button class="tab on" data-tab="stores" role="tab">승인 마트</button>
+    <button class="tab" data-tab="studio" role="tab">POP 스튜디오</button>
+    <button class="tab" data-tab="security" role="tab">보안 · 로그</button>
+    <button class="tab" data-tab="templates" role="tab">🔄 POP 틀</button>
+    <button class="tab" data-tab="complaints" role="tab">📋 불편사항</button>
+  </div>
+  <div class="admin-body">
+    <div class="admin-in" id="adminRoot">
+      <div class="tabpane on" data-pane="stores">
+        <div class="abox">
+          <h3>승인 마트 추가</h3>
+          <p class="sub">승인 목록에 있는 마트는 가입 코드 없이 마트 이름 + 사업자등록번호로 입장합니다. 사업자등록번호는 체크섬으로 검증됩니다.</p>
+          <div class="add-row">
+            <input id="storeAddName" type="text" placeholder="마트 이름 (예: 행복마트)" maxlength="20">
+            <input id="storeAddBrn" type="tel" inputmode="numeric" placeholder="사업자등록번호 10자리" maxlength="12">
+            <button class="btn btn-dark" id="btnAddStore" type="button">승인 추가</button>
+          </div>
+          <div class="msg" id="storeMsg" role="alert" style="margin:12px 0 0"></div>
+        </div>
+        <div class="abox">
+          <h3>연합회 가입 코드</h3>
+          <p class="sub">신규 마트가 첫 등록 때 입력하는 공용 코드입니다. 바꾸면 이전 코드는 즉시 무효가 됩니다.</p>
+          <div class="code-row">
+            <span class="cur">현재 코드 <b id="curCode">—</b></span>
+            <input id="newCode" type="text" placeholder="새 코드" maxlength="20" autocapitalize="characters">
+            <button class="btn btn-ghost btn-sm" id="btnSetCode" type="button" style="height:44px">변경</button>
+          </div>
+          <div class="msg" id="codeMsg" role="alert" style="margin:12px 0 0"></div>
+        </div>
+        <div class="abox">
+          <h3>승인 마트 목록</h3>
+          <p class="sub" id="storeCount">—</p>
+          <table class="tbl">
+            <thead><tr><th>마트</th><th>사업자등록번호</th><th>상태</th><th>등록</th><th></th></tr></thead>
+            <tbody id="storeRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="tabpane" data-pane="studio">
+        <div class="abox">
+          <h3>관리자 모드로 POP 만들기</h3>
+          <p class="sub">관리자 세션은 유지된 채 스튜디오로 이동합니다. 돌아오려면 상단의 관리자 표시를 누르세요.</p>
+          <button class="btn btn-primary" id="btnAdminStudio" type="button">POP 스튜디오 열기</button>
+        </div>
+        <div class="abox">
+          <h3>운영 메모</h3>
+          <ul style="margin:0; padding-left:18px; font-size:12.5px; color:var(--ink-2); line-height:1.9">
+            <li>비회원 체험은 기기당 1회입니다(브라우저 저장소 기준).</li>
+            <li>비회원 안내 화면의 문의는 메일 앱으로만 연결됩니다. 결제는 없습니다.</li>
+            <li>승인 마트를 정지하면 즉시 로그인이 막히고, 진행 중이던 세션은 다음 로그인부터 차단됩니다.</li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="tabpane" data-pane="security">
+        <div class="abox">
+          <h3>보안 상태</h3>
+          <p class="sub">아래 항목은 이 화면에서 실제로 동작 중인 보호 장치입니다.</p>
+          <div class="sec-grid">
+            <div class="sec-item"><b>비밀번호 저장 방식 <span class="ok">PBKDF2-SHA256</span></b><span>솔트 + 15만 회 반복 해시. 평문은 코드·화면·저장소 어디에도 없습니다.</span></div>
+            <div class="sec-item"><b>오입력 잠금 <span class="ok">5회 / 15분</span></b><span>5회 연속 실패 시 15분 잠금. 남은 시간은 게이트에 표시됩니다.</span></div>
+            <div class="sec-item"><b>세션 자동 잠금 <span class="ok">15분</span></b><span>무동작 15분이면 잠금. 새로고침해도 관리자 세션은 복구되지 않습니다.</span></div>
+            <div class="sec-item"><b>화면 변조 감시 <span class="ok">ON</span></b><span>관리자 패널 DOM 변조가 감지되면 즉시 잠그고 기록합니다.</span></div>
+          </div>
+        </div>
+        <div class="abox">
+          <h3>보안 로그</h3>
+          <div class="act" style="margin-bottom:10px">
+            <button id="btnLogExport" type="button">JSON 내보내기</button>
+            <button id="btnLogClear" type="button" class="warn">로그 비우기</button>
+          </div>
+          <div class="logs" id="logList"></div>
+        </div>
+      </div>
+
+      <div class="tabpane" data-pane="templates">
+        <div class="abox">
+          <h3>🔄 POP 틀 추가 · 업데이트</h3>
+          <p class="sub">기본 8종은 코드에 들어 있습니다. 여기서 만드는 틀은 이 기기 브라우저에 저장되고, 스튜디오 틀 목록 뒤에 붙습니다. 새 시즌·업종에 맞춰 계속 늘리세요.</p>
+          <div class="tpl-form">
+            <input id="tplName" class="in" placeholder="틀 이름 (예: 추석 선물세트)" maxlength="24">
+            <select id="tplKind" class="in"></select>
+            <label class="color-field"><span>강조</span><input id="tplAccent" type="color" value="#E11D2E"></label>
+            <label class="color-field"><span>배경</span><input id="tplBg" type="color" value="#FFFFFF"></label>
+            <label class="color-field"><span>글자</span><input id="tplInk" type="color" value="#14161C"></label>
+            <button class="btn btn-dark" id="btnSaveTpl" type="button">저장</button>
+          </div>
+          <div class="msg" id="tplMsg" role="alert"></div>
+          <div class="act" style="margin-top:12px">
+            <button id="btnTplNew" type="button">새 틀 (입력 비우기)</button>
+            <button id="btnTplRestore" type="button" class="warn">추가 틀 삭제 · 기본 8종 복원</button>
+          </div>
+        </div>
+        <div class="abox">
+          <h3>틀 목록</h3>
+          <p class="sub" id="tplCount">—</p>
+          <div style="display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap">
+            <div style="flex:1;min-width:240px">
+              <table class="tbl">
+                <thead><tr><th>이름</th><th>레이아웃</th><th>색</th><th>구분</th><th></th></tr></thead>
+                <tbody id="tplRows"></tbody>
+              </table>
+            </div>
+            <div style="flex:none">
+              <canvas id="tplPreview" style="width:150px;border:1px solid var(--line);border-radius:10px;background:#fff"></canvas>
+              <p class="sub" style="margin:6px 0 0;font-size:11px">선택한 틀 미리보기</p>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="tabpane" data-pane="complaints">
+        <div class="abox">
+          <h3>📋 불편사항 · 개선 요청함</h3>
+          <p class="sub">고객센터에서 접수된 내용입니다. 확인 후 <b>🤖 피클에게 개선 반영 요청</b>을 누르면 이슈 초안이 열리고, 피클이 읽고 수정·배포합니다.</p>
+          <div class="act" style="margin-bottom:10px">
+            <button id="btnComplaintExport" type="button">JSON 내보내기</button>
+            <button id="btnComplaintMailAll" type="button">전체 메일 초안</button>
+          </div>
+          <div class="complaint-list" id="complaintList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast-wrap" id="toastWrap" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
