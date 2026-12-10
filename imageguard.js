@@ -128,7 +128,41 @@ export async function fetchImageSafe(url, { timeout = 60000, minBytes = 8 * 1024
     URL.revokeObjectURL(blobUrl);
     throw new ImageBlocked('small', '이미지가 너무 작습니다.');
   }
+  if (poll) {
+    const clean = await trimWatermark(size.img);
+    if (clean) {
+      URL.revokeObjectURL(blobUrl);
+      return { blobUrl: clean.url, img: clean.img, width: clean.width, height: clean.height, bytes, sha256: sha };
+    }
+  }
   return { blobUrl, img: size.img, width: size.width, height: size.height, bytes, sha256: sha };
+}
+
+/* Pollinations 무료 생성 이미지의 오른쪽 아래 워터마크(하단 약 5%)를 잘라낸다. */
+async function trimWatermark(img) {
+  const w = img.naturalWidth || img.width;
+  const h = img.naturalHeight || img.height;
+  if (!w || !h) return null;
+  const cropH = Math.max(1, Math.round(h * 0.93));
+  const cv = document.createElement('canvas');
+  cv.width = w; cv.height = cropH;
+  const ctx = cv.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, cropH, 0, 0, w, cropH);
+  const blob = await new Promise((res) => cv.toBlob((b) => res(b), 'image/jpeg', 0.94));
+  if (!blob) return null;
+  const url = URL.createObjectURL(blob);
+  try {
+    const i2 = await new Promise((resolve, reject) => {
+      const im = new Image();
+      im.onload = () => resolve(im);
+      im.onerror = () => reject(new Error('decode'));
+      im.src = url;
+    });
+    return { url, img: i2, width: w, height: cropH };
+  } catch (e) {
+    URL.revokeObjectURL(url);
+    return null;
+  }
 }
 
 /* AI 사진 한 장 생성 — 한도·안내 그림·CORS 검사를 모두 거친 뒤에만 돌려준다. */

@@ -1231,7 +1231,7 @@ async function boot() {
 
   syncEnhanceBtn();
   initCaptain({
-    currentItem: () => [state.pop && state.pop.item, state.pop && state.pop.spec].filter(Boolean).join(' '),
+    currentItem: () => (state.pop && state.pop.item) || '',
     applyImage: (img, url, label) => {
       if (state.screen === 'flyer') { applyFlyerPhoto(img, url, label); return; }
       applySource(img, url, label || '캡틴 AI 연출', 'ai');

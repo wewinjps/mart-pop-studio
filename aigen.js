@@ -30,12 +30,18 @@ export function rateNotice({ seconds = 0, label = 'AI 사진', detail = '', retr
   box.appendChild(title); box.appendChild(sub); box.appendChild(btn);
 
   let left = Math.max(0, Math.ceil(Number(seconds) || 0));
+  const waited = left > 0;
   const paint = () => {
     if (left > 0) {
       title.textContent = '⏳ AI 무료 생성 한도(45초에 1장)';
       sub.textContent = `${label}는 ${left}초 뒤에 다시 만들 수 있습니다.${detail ? ' ' + detail : ''}`;
       btn.textContent = `${left}초 후 다시 시도`;
       btn.disabled = true;
+    } else if (waited) {
+      title.textContent = '이제 다시 만들 수 있습니다';
+      sub.textContent = '다시 시도를 누르면 새 이미지를 만듭니다.';
+      btn.textContent = '다시 시도';
+      btn.disabled = !retry;
     } else {
       title.textContent = 'AI 이미지를 만들 수 없습니다';
       sub.textContent = detail || '잠시 뒤 다시 시도해 주세요. 내장 사진과 검색 결과는 그대로 쓰실 수 있습니다.';
