@@ -154,7 +154,7 @@ async function measure() {
     F.encoded = { ...res, key: k };
     const ok = res.blob && res.blob.size <= MAX_BYTES;
     setPill(ok ? '' : 'warn', `${kb(res.blob.size)} · 1MB 이하 ${ok ? '✓' : '!'} · ${res.width}×${res.height}`);
-    $('flyerDimPill').textContent = `JPEG ${res.width} × ${res.height} · 카톡 최적 세로`;
+    $('flyerDimPill').textContent = `JPEG ${res.width} × ${res.height}`;
     return res;
   } catch (e) {
     setPill('warn', '용량 확인 실패');
