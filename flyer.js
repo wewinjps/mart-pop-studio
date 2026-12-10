@@ -102,11 +102,22 @@ function strike(ctx, x, baseline, text, color, size) {
 const BAND = 236;
 
 function drawHeader(ctx, t, s, W) {
-  const g = ctx.createLinearGradient(0, 0, W * 0.75, BAND);
-  g.addColorStop(0, t.head);
-  g.addColorStop(1, mix(t.head, t.id === 'dark' ? '#1D1E22' : '#000000', t.id === 'dark' ? 0.35 : 0.22));
-  ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, BAND);
+  if (s.bannerImg) {
+    drawImageCover(ctx, s.bannerImg, 0, 0, W, BAND, 0);
+    ctx.fillStyle = 'rgba(0,0,0,.46)';
+    ctx.fillRect(0, 0, W, BAND);
+    ctx.save();
+    ctx.globalAlpha = 0.22;
+    ctx.fillStyle = t.head;
+    ctx.fillRect(0, 0, W, BAND);
+    ctx.restore();
+  } else {
+    const g = ctx.createLinearGradient(0, 0, W * 0.75, BAND);
+    g.addColorStop(0, t.head);
+    g.addColorStop(1, mix(t.head, t.id === 'dark' ? '#1D1E22' : '#000000', t.id === 'dark' ? 0.35 : 0.22));
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, W, BAND);
+  }
 
   // 사선 무늬
   ctx.save();
@@ -305,18 +316,44 @@ export function drawFlyer(canvas, s, imgs) {
     drawCell(ctx, t, L, x, y, cw, ch, it, (imgs || [])[i] || null, s.showPct);
   }
 
-  // 푸터
-  setFont(ctx, 20, 600, 0.2);
-  ctx.fillStyle = t.sub;
-  ctx.textAlign = 'center';
-  ctx.fillText('※ 매장 사정에 따라 조기 품절·가격이 달라질 수 있습니다.', W / 2, 1452);
-  ctx.textAlign = 'left';
-  setFont(ctx, 18, 600, 0.5);
-  ctx.fillStyle = t.sub;
-  ctx.fillText('마트연합회 POP 스튜디오', PAD, 1488);
-  ctx.textAlign = 'right';
-  ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 마트', W - PAD, 1488);
-  ctx.textAlign = 'left';
+  // 하단 행사정보 배너 / 푸터
+  const ev = s.event || {};
+  const evName = String(ev.name || '').trim();
+  const evWhen = String(ev.when || '').trim();
+  const evNote = String(ev.note || '').trim();
+  if ((evName || evWhen || evNote) && ev.show !== false) {
+    const top = 1406, bh = H - top;
+    ctx.fillStyle = t.head;
+    ctx.fillRect(0, top, W, bh);
+    ctx.fillStyle = 'rgba(0,0,0,.10)';
+    ctx.fillRect(0, top, W, 3);
+    const head = [evName, evWhen].filter(Boolean).join('   ·   ');
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = t.headInk;
+    if (head) {
+      const hs = fitSize(ctx, head, W - 88, 34, 20, 800, -0.3);
+      setFont(ctx, hs, 800, -0.3);
+      ctx.fillText(head, 44, top + (evNote ? 46 : 58));
+    }
+    if (evNote) {
+      setFont(ctx, 23, 700, 0);
+      ctx.globalAlpha = 0.9;
+      ctx.fillText(clipText(ctx, evNote, W - 88, 23, 700), 44, top + 80);
+      ctx.globalAlpha = 1;
+    }
+  } else {
+    setFont(ctx, 20, 600, 0.2);
+    ctx.fillStyle = t.sub;
+    ctx.textAlign = 'center';
+    ctx.fillText('※ 매장 사정에 따라 조기 품절·가격이 달라질 수 있습니다.', W / 2, 1452);
+    ctx.textAlign = 'left';
+    setFont(ctx, 18, 600, 0.5);
+    ctx.fillStyle = t.sub;
+    ctx.fillText('마트연합회 POP 스튜디오', PAD, 1488);
+    ctx.textAlign = 'right';
+    ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 마트', W - PAD, 1488);
+    ctx.textAlign = 'left';
+  }
 }
 
 /* ── 썸네일 ── */
@@ -344,9 +381,13 @@ function priceLine(it, showPct) {
 
 export function promoText(s) {
   const L = (s.items || []).slice(0, s.cells).filter((i) => i && i.name);
+  const comp = s.compliance || {};
   const out = [];
-  out.push(`🛒 ${s.mart || '우리마트'} · ${s.title || '특가 세일'}`);
+  const adTag = comp.ad === false ? '' : '(광고) ';
+  out.push(`${adTag}🛒 ${s.mart || '우리마트'} · ${s.title || '특가 세일'}`);
   if (s.period) out.push(`🗓 ${s.period}`);
+  const note = String((s.event && s.event.note) || '').trim();
+  if (note) out.push(`📌 ${note}`);
   out.push('');
   L.forEach((it) => {
     const p = priceLine(it, s.showPct);
@@ -356,20 +397,25 @@ export function promoText(s) {
   out.push('');
   if (s.addr) out.push(`📍 ${s.addr}`);
   if (s.contact) out.push(`☎ ${s.contact}`);
-  if (s.link) out.push(`▶ 전단지 사진 ${s.link}`);
+  if (s.link) out.push(`▶ 전단지 ${s.link}`);
   out.push('※ 조기 품절될 수 있으니 서둘러 주세요.');
+  if (comp.biz !== false) out.push(`· 보낸곳: ${s.mart || '마트'}${s.contact ? ' / ' + s.contact : ''}`);
+  if (comp.optout !== false) out.push(`· 무료수신거부: ${s.contact || '매장 대표번호'}로 '수신거부' 회신`);
   return out.join('\n');
 }
 
 export function smsText(s) {
   const L = (s.items || []).slice(0, s.cells).filter((i) => i && i.name);
   const first = L[0];
+  const comp = s.compliance || {};
+  const ad = comp.ad === false ? '' : '(광고)';
   const mart = String(s.mart || '마트').slice(0, 8);
   const title = String(s.title || '특가').slice(0, 12);
   const when = s.period ? ` ${String(s.period).replace(/\s+/g, '')}` : '';
   const body = first ? ` ${first.name}${Number(first.sale) > 0 ? ` ${won(first.sale)}원` : ''}${L.length > 1 ? ` 외 ${L.length - 1}품목` : ''}!` : '';
-  const link = s.link && s.link.length <= 46 ? s.link : '';
-  return `[${mart}] ${title}${when}${body} ▶ ${link || '전단지 링크'}`;
+  const link = s.link || '';
+  const tail = comp.optout === false ? '' : ' 무료수신거부 ' + (s.contact || '매장');
+  return `${ad}[${mart}] ${title}${when}${body} ▶ ${link || '전단지 링크'}${tail}`;
 }
 export function flyerFileName(s, date = new Date()) {
   const safe = (v) => String(v || '').replace(/[\\/:*?"<>|\s]+/g, '');
@@ -378,16 +424,41 @@ export function flyerFileName(s, date = new Date()) {
 }
 
 /* ── 0원 웹 전단 링크 (데이터를 주소에 담아 전송) ── */
-function packFlyer(s) {
-  const items = (s.items || []).slice(0, s.cells).map((i) => [
-    String(i.name || '').slice(0, 24), String(i.spec || '').slice(0, 28),
+function packItems(list) {
+  return (list || []).map((i) => [
+    String(i.name || '').slice(0, 24), String(i.spec || '').slice(0, 24),
     Number(i.orig) || 0, Number(i.sale) || 0, bundledId(i.url),
   ]);
+}
+function packMeta(s) {
+  const ev = s.event || {};
+  const co = s.compliance || {};
   return {
     m: String(s.mart || ''), t: String(s.title || ''), p: String(s.period || ''),
-    c: String(s.contact || ''), a: String(s.addr || ''), n: s.cells, h: s.theme,
-    x: s.showPct === false ? 0 : 1, i: items,
+    c: String(s.contact || ''), a: String(s.addr || ''),
+    h: s.theme, x: s.showPct === false ? 0 : 1, k: String(s.kakao || ''),
+    e: [String(ev.name || ''), String(ev.when || ''), String(ev.note || '')],
+    co: [co.ad === false ? 0 : 1, co.biz === false ? 0 : 1, co.optout === false ? 0 : 1],
   };
+}
+function packFlyer(s) {
+  return { ...packMeta(s), n: s.cells, i: packItems((s.items || []).slice(0, s.cells)) };
+}
+
+/* 200개 전체 → 모바일 웹 카탈로그 (한 페이지 스크롤) */
+function packCatalog(s, list) {
+  return { ...packMeta(s), cat: 1, n: (list || []).length, i: packItems(list) };
+}
+export async function encodeCatalogData(s, list) {
+  const raw = new TextEncoder().encode(JSON.stringify(packCatalog(s, list)));
+  try {
+    if (typeof CompressionStream === 'function') {
+      const stream = new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+      return 'z' + bytesToB64u(buf);
+    }
+  } catch (e) { /* 압축 실패 → 원본 */ }
+  return 'r' + bytesToB64u(raw);
 }
 
 export function bundledId(url) {
@@ -400,9 +471,15 @@ export function unpackFlyer(p) {
     name: r[0] || '', spec: r[1] || '', orig: Number(r[2]) || 0, sale: Number(r[3]) || 0,
     imgId: r[4] || '',
   }));
+  const e = p.e || [];
+  const co = p.co || [1, 1, 1];
   return {
     mart: p.m || '우리마트', title: p.t || '특가 세일', period: p.p || '', contact: p.c || '',
-    addr: p.a || '', cells: p.n || 4, theme: p.h || 'red', showPct: p.x !== 0, items,
+    addr: p.a || '', cells: p.cat === 1 ? 4 : (p.n || 4), theme: p.h || 'red', showPct: p.x !== 0,
+    cat: p.cat === 1, count: p.cat === 1 ? (p.n || items.length) : items.length, kakao: p.k || '',
+    event: { name: e[0] || '', when: e[1] || '', note: e[2] || '', show: true },
+    compliance: { ad: co[0] !== 0, biz: co[1] !== 0, optout: co[2] !== 0 },
+    items,
   };
 }
 

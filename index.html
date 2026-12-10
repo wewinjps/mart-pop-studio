@@ -90,6 +90,7 @@
     <div class="studio-head">
       <h1><span class="mart" id="martLabel">마트</span> POP 스튜디오</h1>
       <button class="btn btn-sm btn-ghost" id="btnBulk" type="button">📊 엑셀·CSV 일괄 제작</button>
+      <button class="btn btn-sm btn-ghost" id="btnContacts" type="button">📱 POS 연락처 추출</button>
       <button class="btn btn-sm btn-ghost" id="btnHelp" type="button">💬 고객센터</button>
       <div class="meta" id="studioMeta"></div>
     </div>
@@ -172,7 +173,51 @@
         </div>
 
         <div class="panel">
-          <h3><span class="n">4</span> 저장</h3>
+          <h3><span class="n">4</span> 행사 정보</h3>
+          <div class="grid2" style="margin-bottom:10px">
+            <div class="mini"><label for="fEvName">행사명</label><input id="fEvName" type="text" maxlength="26" placeholder="예: 12월 주말 특가전"></div>
+            <div class="mini"><label for="fEvWhen">행사 기간 · 시간</label><input id="fEvWhen" type="text" maxlength="30" placeholder="예: 12.12(금)~12.14(일) 10~20시"></div>
+            <div class="mini" style="grid-column:1 / -1"><label for="fEvNote">행사 안내 · 조건</label><input id="fEvNote" type="text" maxlength="40" placeholder="예: 선착순 100명 / 1인 2개 한정"></div>
+          </div>
+          <div class="disc-row" style="margin-bottom:0">
+            <div><b>POP 하단 행사 배너</b><span>행사명·기간·조건을 POP 아래 띠로 붙입니다. 저장 JPEG에 그대로 들어갑니다.</span></div>
+            <button class="switch on" id="btnEvShow" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">5</span> 글자 · 폰트 · 위치</h3>
+          <div class="mini" style="margin-bottom:10px">
+            <label for="fontPick">폰트 (무료 상업용 8종)</label>
+            <select id="fontPick" class="in wide"></select>
+          </div>
+          <div class="chips" id="roleChips"></div>
+          <div class="grid2 role-grid">
+            <div class="mini"><label for="sizeRange">글자 크기 <b id="sizeVal">100%</b></label><input id="sizeRange" type="range" min="60" max="180" step="5" value="100"></div>
+            <div class="mini"><label for="dxRange">좌우 <b id="dxVal">0</b></label><input id="dxRange" type="range" min="-25" max="25" step="1" value="0"></div>
+            <div class="mini"><label for="dyRange">위아래 <b id="dyVal">0</b></label><input id="dyRange" type="range" min="-25" max="25" step="1" value="0"></div>
+          </div>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-ghost" type="button" data-preset="left">왼쪽</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-preset="center">가운데</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-preset="right">오른쪽</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-preset="up">위로</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-preset="down">아래로</button>
+            <button class="btn btn-sm btn-ghost" id="btnRoleReset" type="button">이 항목 초기화</button>
+          </div>
+          <p class="save-note">미리보기 캔버스를 <b>끌면</b> 선택한 항목이 바로 이동합니다. 폰트·크기·위치는 저장 JPEG에 그대로 반영됩니다.</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">6</span> 대표이미지 (시즌 · 명절 · 기념일)</h3>
+          <p class="save-note" style="margin:0 0 8px">제목에 어울리는 자체 제작 일러스트를 한 번에 넣습니다. 이번 달이 먼저 나옵니다. (0원 · 생성 한도 없음)</p>
+          <div class="mon-chips" id="monthChips"></div>
+          <div class="season-grid" id="seasonGrid"></div>
+          <p class="save-note" id="seasonNote">이미지를 누르면 POP 사진으로 들어가고, 행사명이 비어 있으면 함께 채워집니다.</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">7</span> 저장</h3>
           <div class="save-bar">
             <button class="btn btn-primary btn-block" id="btnSave" type="button">1MB 이하 JPEG 저장</button>
             <div class="row">
@@ -210,13 +255,20 @@
         </div>
 
         <div class="panel" style="margin-top:14px">
-          <h3><span class="n">4</span> 1클릭 발송 · 공유</h3>
+          <h3><span class="n">4</span> 🔗 마트 미니홈피 + 카톡채널 0원 우회 전송</h3>
+          <p class="save-note" style="margin:0 0 10px">사진을 수백 명에게 각각 쏘지 않습니다. <b>① 카톡채널 게시물(0원)에 미니홈피 링크를 올리고 → ② 단문 문자로 링크 1줄만 보내고 → ③ 계산대 QR로 받는</b> 순서입니다.</p>
+          <div class="flow-mini">
+            <span><b>1</b> 채널 포스트 글 복사</span>
+            <span><b>2</b> 미니홈피 링크·QR</span>
+            <span><b>3</b> 단문 문자 1줄</span>
+          </div>
           <div class="share-bar">
             <button class="btn btn-primary btn-block" id="btnFlyerSave" type="button">📥 고화질 전단지 저장 (1MB 이하)</button>
             <button class="btn btn-dark btn-block" id="btnFlyerShare" type="button">📤 모바일 바로 공유 (카톡·단톡방·오픈채팅 — 0원)</button>
             <button class="btn btn-ghost btn-block" id="btnFlyerCopy" type="button">📝 카톡 홍보 문구 + 가격표 복사</button>
-            <button class="btn btn-ghost btn-block" id="btnFlyerSms" type="button">📋 문자용 짧은 문구 복사 (단문)</button>
-            <button class="btn btn-ghost btn-block" id="btnFlyerLink" type="button">🔗 웹 전단 링크 + QR 만들기 (0원)</button>
+            <button class="btn btn-ghost btn-block" id="btnFlyerSms" type="button">📋 단문 문자 1줄 복사 (링크 포함)</button>
+            <button class="btn btn-ghost btn-block" id="btnFlyerLink" type="button">🔗 마트 미니홈피 링크 + QR 만들기 (0원)</button>
+            <button class="btn btn-dark btn-block" id="btnKakaoPost" type="button">💬 카톡채널 게시물 글 복사 (미니홈피 링크 포함)</button>
           </div>
           <p class="save-note" id="flyerShareNote">휴대폰에서 <b>공유</b>를 누르면 카카오톡이 바로 열립니다. 컴퓨터에서는 공유 창이 없으니 저장한 뒤 카톡에 사진과 문구를 붙여넣으세요.</p>
         </div>
@@ -233,19 +285,34 @@
         <div class="panel">
           <h3><span class="n">2</span> 행사 정보</h3>
           <div class="grid2" style="margin-bottom:10px">
-            <div class="mini" style="grid-column:1 / -1"><label for="fTitle">행사 제목</label><input id="fTitle" type="text" maxlength="24" placeholder="예: 주말 특가 대잔치"></div>
-            <div class="mini"><label for="fPeriod">행사 기간</label><input id="fPeriod" type="text" maxlength="26" placeholder="예: 12.13(토) ~ 12.14(일)"></div>
+            <div class="mini" style="grid-column:1 / -1"><label for="fTitle">행사명</label><input id="fTitle" type="text" maxlength="24" placeholder="예: 주말 특가 대잔치"></div>
+            <div class="mini" style="grid-column:1 / -1"><label for="fPeriod">행사 기간 · 시간</label><input id="fPeriod" type="text" maxlength="30" placeholder="예: 12.13(토)~12.14(일) 10~20시"></div>
+            <div class="mini" style="grid-column:1 / -1"><label for="fEventNote">행사 안내 · 조건</label><input id="fEventNote" type="text" maxlength="44" placeholder="예: 선착순 100명 / 1인 2개 한정"></div>
+            <div class="mini" style="grid-column:1 / -1"><label for="fKakao">💬 우리 마트 카카오톡 채널 주소 (선택 · 자동 저장)</label><input id="fKakao" type="url" maxlength="120" placeholder="예: https://pf.kakao.com/_xxxxxxxx"></div>
             <div class="mini"><label for="fContact">매장 연락처</label><input id="fContact" type="tel" maxlength="22" placeholder="예: 053-000-0000"></div>
             <div class="mini" style="grid-column:1 / -1"><label for="fAddr">매장 위치 (선택)</label><input id="fAddr" type="text" maxlength="40" placeholder="예: 대구 서구 서대구로8길 65-22"></div>
           </div>
-          <div class="disc-row" style="margin-bottom:0">
+          <div class="disc-row" style="margin-bottom:10px">
             <div><b>% 할인율 자동 표시</b><span>정상가·할인가로 계산해 칸마다 % 배지를 붙입니다.</span></div>
             <button class="switch on" id="btnFlyerPct" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
+          <div class="disc-row" style="margin-bottom:0">
+            <div><b>하단 행사 배너</b><span>행사명·기간·조건을 전단지 아래 띠에 넣습니다.</span></div>
+            <button class="switch on" id="btnFlyerEvShow" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
           </div>
         </div>
 
         <div class="panel">
-          <h3><span class="n">3</span> 상품 (칸마다 사진·가격)</h3>
+          <h3><span class="n">3</span> 타이틀 대표이미지</h3>
+          <p class="save-note" style="margin:0 0 8px">전단지 상단 타이틀 띠에 시즌 일러스트를 깝니다. 이번 달이 먼저 보입니다.</p>
+          <div class="mon-chips" id="monthChips2"></div>
+          <div class="season-grid" id="seasonGrid2"></div>
+          <button class="btn btn-sm btn-ghost" id="btnFlyerBannerClear" type="button" style="margin-top:8px">배너 없애기</button>
+          <p class="save-note" id="seasonNote2">시즌 이미지는 저장한 전단지 사진에만 들어갑니다(웹 전단 링크에는 색 배경으로 표시).</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">4</span> 상품 (칸마다 사진·가격)</h3>
           <div class="frow-head"><span>#</span><span>사진</span><span>품목 · 규격</span><span>정상가 / 할인가</span></div>
           <div class="flyer-rows" id="flyerRows"></div>
           <div class="photo-row" style="margin-top:10px">
@@ -257,8 +324,60 @@
           </div>
           <p class="save-note">사진 칸을 누르면 내장 사진 16종 · 실시간 상품 찾기 · 구글 이미지 · 업로드 · ✨ AI 생생 이미지 중에서 고를 수 있습니다. 넣는 순간 AI 스튜디오 보정이 자동으로 들어가고, 품목명을 적으면 내장 사진과 가격이 자동으로 붙습니다.</p>
         </div>
+
+        <div class="panel">
+          <h3><span class="n">5</span> 상품 200개 일괄 (텍스트 · 엑셀)</h3>
+          <p class="save-note" style="margin-bottom:8px">한 줄에 <b>상품명, 정상가, 판매가</b> 순서로 최대 200줄까지 붙여넣으세요. 쉼표·탭·슬래시 모두 인식합니다.</p>
+          <textarea id="flyerBulkText" class="bulk-area" rows="5" placeholder="사과, 12900, 8900&#10;한우 등심, 39900, 29900&#10;딸기 15900 9900"></textarea>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-dark" id="btnFlyerBulkApply" type="button">200개 반영</button>
+            <button class="btn btn-sm btn-dark" id="btnFlyerBulkZip" type="button">📚 페이지 나눠 ZIP</button>
+            <button class="btn btn-sm btn-ghost" id="btnFlyerBulkCat" type="button">🔗 전체 웹 카탈로그(1페이지)</button>
+            <button class="btn btn-sm btn-ghost" id="btnFlyerBulkFile" type="button">📊 엑셀·CSV 파일</button>
+            <input id="flyerBulkFile" type="file" accept=".csv,.xlsx,.xls" hidden>
+          </div>
+          <p class="save-note" id="flyerBulkProg"></p>
+        </div>
       </section>
     </div>
+
+    <section class="panel comp-panel" id="compPanel">
+      <h3>⚖️ 0원 합법 전송 &amp; 컴플라이언스 가이드 <span class="count">소송·과태료 0건 설계</span></h3>
+      <div class="notice on night-warn" id="nightWarn" hidden>
+        <span class="grow"><b>지금은 야간 시간대(21:00~08:00)입니다.</b> 광고성 정보는 별도 동의를 받은 경우가 아니면 야간 전송이 금지됩니다(정보통신망법 제50조). 내일 08시 이후에 보내세요.</span>
+      </div>
+      <div class="comp-grid">
+        <div class="comp-box">
+          <h4>① 0원 합법 루트 3종</h4>
+          <ul>
+            <li><b>카카오톡 채널 게시물</b> — 발행 수수료 0원. 전단지를 올려두면 채널 친구에게 계속 노출됩니다.</li>
+            <li><b>단골 오픈채팅·단톡방 공유</b> — <b>📤 모바일 바로 공유</b>로 사진과 문구가 그대로 전송됩니다(0원).</li>
+            <li><b>매장 입구·계산대 QR</b> — <b>🔗 웹 전단 링크·QR</b>을 붙여 두면 손님이 직접 열어 봅니다(서버 비용 0원).</li>
+          </ul>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-ghost" id="compShare" type="button">📤 공유 열기</button>
+            <button class="btn btn-sm btn-ghost" id="compQr" type="button">🔗 링크·QR 만들기</button>
+            <button class="btn btn-sm btn-ghost" id="compSmsCopy" type="button">📋 문자용 1줄 복사(단문)</button>
+          </div>
+        </div>
+        <div class="comp-box">
+          <h4>② 발송 전 자동 체크 (정보통신망법)</h4>
+          <label class="comp-check"><input type="checkbox" id="compAd" checked> 문구 맨 앞에 <b>(광고)</b> 표기</label>
+          <label class="comp-check"><input type="checkbox" id="compBiz" checked> 보낸 사람 <b>상호·연락처</b> 표시</label>
+          <label class="comp-check"><input type="checkbox" id="compOptout" checked> <b>무료 수신거부</b> 안내 문구</label>
+          <label class="comp-check"><input type="checkbox" id="compConsent" checked> <b>수신동의 고객에게만</b> 발송 (POS 연락처 추출에서 동의자만 골라내기)</label>
+          <p class="save-note">위 4개를 켜면 홍보 문구·문자 템플릿에 자동으로 반영됩니다. 야간(21:00~08:00)에는 경고가 뜨고, 동의 없는 번호로 보내면 과태료 대상입니다.</p>
+        </div>
+        <div class="comp-box">
+          <h4>③ 지금 쓰는 문자에 링크만 얹기 (+0원)</h4>
+          <p class="save-note" style="margin-top:0">이미지형·사진 문자(MMS)는 건당 60~110원, 지금 쓰는 텍스트는 5원대입니다. <b>텍스트 본문 끝에 웹전단 링크 한 줄</b>만 붙이면 추가 이미지 발송비가 0원입니다.</p>
+          <button class="btn btn-sm btn-primary" id="compLinkText" type="button">📋 링크 포함 단문 템플릿 복사</button>
+          <p class="save-note" id="compByteNote"></p>
+          <button class="btn btn-sm btn-ghost" id="compContacts" type="button">📱 수신동의 고객만 추출하기</button>
+        </div>
+      </div>
+      <p class="fineprint">근거: 정보통신망법 제50조(영리목적 광고성 정보 전송 제한) — 사전 동의, 명시 사항 표시, 야간(21:00~08:00) 전송 제한, 수신거부 처리. 여기서는 매크로 자동 대량발송을 제공하지 않습니다(카카오 약관 위반).</p>
+    </section>
 
     <section class="panel cost-card">
       <h3>💸 지금 쓰는 카톡 발송, 이렇게 더 줄입니다 <span class="count">현재 건당 5원대 텍스트 단가 기준</span></h3>
@@ -379,7 +498,10 @@
             <span>눌러서 고르거나 파일을 끌어다 놓으세요</span>
           </label>
           <input id="bulkFile" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
-          <p class="save-note" id="bulkNote">한 번에 최대 40행까지 만듭니다.</p>
+          <p class="save-note" id="bulkNote">한 번에 최대 200행까지 만듭니다.</p>
+          <p class="save-note" style="margin-top:12px"><b>또는 텍스트로 바로 붙여넣기</b> — 한 줄에 <b>상품명, 정상가, 판매가</b> (최대 200줄)</p>
+          <textarea id="bulkText" class="bulk-area" rows="4" placeholder="사과, 12900, 8900&#10;한우 등심, 39900, 29900"></textarea>
+          <button class="btn btn-sm btn-dark btn-block" id="btnBulkTextApply" type="button" style="margin-top:8px">텍스트 반영하기</button>
         </div>
         <div class="panel">
           <h3><span class="n">3</span> 기본 틀</h3>
@@ -400,6 +522,95 @@
           <h3>만든 POP <span id="bulkGalleryCount" class="count"></span></h3>
           <div class="bulk-gallery" id="bulkGallery"></div>
           <button class="btn btn-dark btn-block" id="btnZip" type="button" style="margin-top:12px">📦 전체 ZIP으로 받기</button>
+        </div>
+      </section>
+    </div>
+  </div>
+</main>
+
+<!-- ══ 4-B. 📱 POS 고객 연락처 추출 ══ -->
+<main class="screen" id="screenContacts">
+  <div class="wrap">
+    <div class="studio-head">
+      <h1>📱 POS 연락처 추출 · 👥 고객관리공간</h1>
+      <div class="meta">
+        <span class="chip"><i class="dot"></i>이 기기에서만 처리 · 서버 전송 없음</span>
+        <button class="btn btn-sm btn-ghost" id="btnContactsBack" type="button">← 스튜디오로</button>
+      </div>
+    </div>
+    <p class="help-lead">POS에서 내보낸 엑셀·CSV를 올리면 <b>이름 · 휴대폰(010 정규화) · 수신동의</b>를 자동으로 뽑아 <b>고객관리공간</b>에 저장합니다. 직접 입력과 함께 추가·수정·삭제할 수 있고, 삭제한 고객은 <b>휴면회원</b>으로 남았다가 언제든 부활시길 수 있습니다. <b>매장 PC의 POS DB에 웹페이지가 직접 접속하는 것은 불가능</b>합니다(브라우저 보안 구조) — POS가 내보낸 파일을 읽는 방식입니다.</p>
+
+    <div class="contact-grid">
+      <section>
+        <div class="panel">
+          <h3><span class="n">1</span> POS 내보내기 파일 (.xlsx · .xls · .csv · .txt)</h3>
+          <label class="dropzone" id="contactDrop" for="contactFile">
+            <b>파일 올리기</b>
+            <span>눌러서 고르거나 끌어다 놓으세요 · 열 이름이 달라도 자동으로 찾습니다</span>
+          </label>
+          <input id="contactFile" type="file" accept=".csv,.xlsx,.xls,.txt,text/csv" hidden>
+          <div class="photo-row">
+            <button class="btn btn-sm btn-ghost" id="btnContactPick" type="button">📂 파일 선택</button>
+            <button class="btn btn-sm btn-ghost" id="btnContactSample" type="button">⬇ 샘플 CSV</button>
+          </div>
+          <p class="save-note">인식하는 열 이름: 휴대폰 · 핸드폰 · 연락처 · 전화번호 · HP · Tel / 고객명 · 성명 · 이름 / 수신동의 · SMS동의 · 광고동의</p>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">2</span> 직접 입력 (수동)</h3>
+          <div class="grid2" style="margin-bottom:8px">
+            <div class="mini"><label for="cName">이름</label><input id="cName" type="text" maxlength="20" placeholder="예: 홍길동"></div>
+            <div class="mini"><label for="cPhone">휴대폰 번호</label><input id="cPhone" type="tel" inputmode="numeric" maxlength="20" placeholder="010-1234-5678"></div>
+          </div>
+          <label class="comp-check" style="margin:2px 0 8px"><input type="checkbox" id="cAgree"> 이 고객은 <b>광고성 문자 수신에 동의</b>함</label>
+          <div class="photo-row" style="margin-top:0">
+            <button class="btn btn-sm btn-dark" id="btnAddOne" type="button">＋ 한 명 추가</button>
+            <button class="btn btn-sm btn-ghost" id="btnCancelEdit" type="button" hidden>수정 취소</button>
+          </div>
+          <p class="save-note" style="margin-top:10px">여러 명은 한 줄에 하나씩 붙여넣으세요. <b>홍길동 010-1234-5678</b> 또는 <b>홍길동,010-1234-5678,동의</b></p>
+          <textarea id="cManualText" class="bulk-area" rows="4" placeholder="홍길동 010-1234-5678&#10;김철수, 010-9876-5432, 동의"></textarea>
+          <button class="btn btn-sm btn-ghost btn-block" id="btnAddText" type="button">📋 줄 단위로 한 번에 추가</button>
+        </div>
+
+        <div class="panel">
+          <h3><span class="n">3</span> 보기 · 정리 옵션</h3>
+          <label class="comp-check"><input type="checkbox" id="optMobile" checked> 휴대폰(010)만 보기</label>
+          <label class="comp-check"><input type="checkbox" id="optAgree"> 마케팅 수신동의 고객만 (합법 발송 필수)</label>
+          <p class="save-note">같은 번호는 항상 1명으로 합쳐집니다. 수신동의 열이 없는 파일은 “미확인”으로 표시되고, 그 명단은 발송 전에 동의를 다시 받아야 합니다.</p>
+          <p class="save-note">고객은 이 기기에 저장됩니다. 다른 기기로 옮기려면 CSV로 내려받으세요.</p>
+        </div>
+      </section>
+
+      <section>
+        <div class="panel">
+          <h3>👥 고객관리공간 <span class="count">이 기기에 저장</span></h3>
+          <div class="cust-tabs" id="custTabs" role="tablist">
+            <button class="cust-tab on" type="button" data-custtab="active" role="tab" id="custTabActive">활성 고객</button>
+            <button class="cust-tab" type="button" data-custtab="dormant" role="tab" id="custTabDormant">😴 휴면 회원</button>
+          </div>
+          <div class="contact-sum" id="contactSummary"></div>
+          <div class="contact-table" id="contactTableWrap"></div>
+          <div class="save-bar" style="margin-top:12px">
+            <button class="btn btn-primary btn-block" id="btnContactCsv" type="button">⬇ 발송용 CSV 내려받기</button>
+            <div class="row">
+              <button class="btn btn-ghost" id="btnContactXlsx" type="button">⬇ 엑셀(xlsx)</button>
+              <button class="btn btn-ghost" id="btnContactCopy" type="button">📋 복사</button>
+            </div>
+          </div>
+          <p class="save-note">파일에는 이름·휴대폰·수신동의만 들어갑니다. 내려받은 파일은 매장에서 안전하게 보관하고, 발송 후에는 삭제하는 것이 좋습니다.</p>
+        </div>
+
+        <div class="panel">
+          <h3>POS별 연락처 내보내기 가이드</h3>
+          <div class="photo-row" id="posGuideRow">
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="together">투게더스</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="okpos">OKPOS</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="posbank">포스뱅크</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="toss">토스플레이스</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="kis">KIS정보통신</button>
+            <button class="btn btn-sm btn-ghost" type="button" data-pos="easypos">이지포스/NICE</button>
+          </div>
+          <div class="pos-guide" id="posGuideBox"><p class="save-note">POS 이름을 누르면 실제 메뉴 경로가 표시됩니다. 프로그램 버전·계약에 따라 메뉴명이 다를 수 있고, 화면에 엑셀저장이 없으면 설치 대리점에 요청하는 것이 가장 빠릅니다.</p></div>
         </div>
       </section>
     </div>

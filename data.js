@@ -5,7 +5,7 @@ export const BRAND = {
   studio: 'POP 스튜디오',
   mark: 'MU',
   contact: 'wewinjps@gmail.com',
-  version: '1.3.0',
+  version: '1.4.0',
 };
 
 /* 품목 카탈로그: 사진 파일은 photos/<id>.jpg (Pollinations 실사 생성·저장소 동봉) */

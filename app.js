@@ -5,7 +5,7 @@ import {
   log, trialState, trialConsume, marts, rememberMart, getSession, setSession, clearSession,
   complaints, addComplaint, updateComplaint,
 } from './store.js';
-import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES } from './pop.js';
+import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES, FONTS, fontById } from './pop.js';
 import { loadTemplates, allTemplates, templateById, templateIndex } from './registry.js';
 import { aiCopy, suggestTemplate } from './ai.js';
 import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, googleImagesUrl } from './images.js';
@@ -14,7 +14,9 @@ import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js'
 import { initCaptain, showFab as showCaptainFab, open as openCaptain } from './captain.js';
 import * as bulk from './bulk.js';
 import { initAdmin } from './admin.js';
-import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto } from './flyerui.js';
+import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeasonBanner as applyFlyerSeason } from './flyerui.js';
+import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
+import { initContacts, openContacts as openContactsScreen } from './contacts.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -40,7 +42,7 @@ const state = {
 const canvas = $('popCanvas');
 
 /* ───────── 화면 ───────── */
-const SCREENS = { login: 'screenLogin', studio: 'screenStudio', flyer: 'screenFlyer', upgrade: 'screenUpgrade', bulk: 'screenBulk', help: 'screenHelp' };
+const SCREENS = { login: 'screenLogin', studio: 'screenStudio', flyer: 'screenFlyer', upgrade: 'screenUpgrade', bulk: 'screenBulk', contacts: 'screenContacts', help: 'screenHelp' };
 function showScreen(name) {
   if (name !== 'help') state.lastScreen = name;
   state.screen = name;
@@ -97,6 +99,15 @@ function defaultPeriod() {
   const b = new Date(Date.now() + 2 * 86400000);
   return `${md(a)} ~ ${md(b)}`;
 }
+function defaultStyle() {
+  const r = () => ({ size: 1, dx: 0, dy: 0 });
+  return { font: 'pretendard', badge: r(), item: r(), spec: r(), orig: r(), sale: r(), pct: r(), note: r() };
+}
+function ensurePopParts() {
+  if (!state.pop) return;
+  if (!state.pop.style) state.pop.style = defaultStyle();
+  if (!state.pop.event) state.pop.event = { name: '', when: '', note: '', show: true };
+}
 function makeDefaultPop(name) {
   const it = ITEMS[0];
   return {
@@ -105,6 +116,8 @@ function makeDefaultPop(name) {
     item: it.ko, spec: it.spec,
     orig: it.orig, sale: it.sale,
     period: defaultPeriod(), note: '오늘만 이 가격',
+    style: defaultStyle(),
+    event: { name: '', when: '', note: '', show: true },
   };
 }
 
@@ -147,6 +160,7 @@ async function enterStudio(mode, name, brn) {
   state.name = name || state.name;
   state.brn = brn || state.brn;
   if (!state.pop) state.pop = makeDefaultPop(state.name);
+  ensurePopParts();
 
   $('martLabel').textContent = state.name;
   const meta = $('studioMeta');
@@ -170,6 +184,7 @@ async function enterStudio(mode, name, brn) {
   buildItemChips();
   buildTemplateCards();
   fillFields();
+  syncFontAndRoles();
   await ensurePhoto(state.pop.item, true);
   renderPreview();
   refreshThumbs();
@@ -177,6 +192,7 @@ async function enterStudio(mode, name, brn) {
 
 function fillFields() {
   const p = state.pop;
+  ensurePopParts();
   $('fBadge').value = p.badge;
   $('fItem').value = p.item;
   $('fSpec').value = p.spec;
@@ -184,6 +200,16 @@ function fillFields() {
   $('fOrig').value = p.orig ? String(p.orig) : '';
   $('fSale').value = p.sale ? String(p.sale) : '';
   $('fNote').value = p.note || '';
+  if ($('fEvName')) $('fEvName').value = p.event.name || '';
+  if ($('fEvWhen')) $('fEvWhen').value = p.event.when || '';
+  if ($('fEvNote')) $('fEvNote').value = p.event.note || '';
+  const evBtn = $('btnEvShow');
+  if (evBtn) {
+    evBtn.classList.toggle('on', p.event.show !== false);
+    evBtn.setAttribute('aria-checked', String(p.event.show !== false));
+    const em = evBtn.querySelector('em');
+    if (em) em.textContent = p.event.show !== false ? 'ON' : 'OFF';
+  }
   document.querySelectorAll('#templateRow .tpl-card').forEach((b) => {
     b.classList.toggle('on', b.dataset.tpl === p.templateId);
   });
@@ -648,15 +674,297 @@ async function runAiCopy() {
   }
 }
 
+/* ───────── 시즌 대표이미지 ───────── */
+async function renderSeasonGrid(gridEl, month, onPick) {
+  if (!gridEl) return;
+  const seq = (Number(gridEl.dataset.seq) || 0) + 1;
+  gridEl.dataset.seq = String(seq);
+  gridEl.innerHTML = '';
+  const list = month === 'all' ? SEASONS : seasonsForMonth(month);
+  for (const item of list) {
+    if (String(seq) !== gridEl.dataset.seq) return;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'season-card';
+    b.title = `${item.title} · ${item.sub}`;
+    const cv = document.createElement('canvas');
+    cv.width = 168; cv.height = 112;
+    b.appendChild(cv);
+    const cap = document.createElement('b');
+    cap.textContent = item.title;
+    const sub = document.createElement('i');
+    sub.textContent = item.sub || '';
+    b.appendChild(cap);
+    b.appendChild(sub);
+    b.addEventListener('click', () => onPick(item));
+    gridEl.appendChild(b);
+    seasonThumb(cv, item, 168).catch(() => {});
+    await new Promise((r) => setTimeout(r, 0));
+  }
+}
+
+function buildSeasonPicker(chipsId, gridId, onPick) {
+  const chips = $(chipsId);
+  if (!chips) return;
+  const now = new Date().getMonth() + 1;
+  if (chips.dataset.built !== '1') {
+    chips.dataset.built = '1';
+    const order = [now, ...Array.from({ length: 12 }, (_, i) => i + 1).filter((m) => m !== now), 0, 'all'];
+    order.forEach((m) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'mon-chip' + (m === now ? ' on' : '');
+      b.textContent = m === 'all' ? '전체' : m === 0 ? '상시' : m === now ? `${m}월 · 이번 달` : `${m}월`;
+      b.addEventListener('click', () => {
+        chips.querySelectorAll('.mon-chip').forEach((x) => x.classList.toggle('on', x === b));
+        renderSeasonGrid($(gridId), m, onPick);
+      });
+      chips.appendChild(b);
+    });
+  }
+  renderSeasonGrid($(gridId), now, onPick);
+}
+
+async function applySeasonPop(item) {
+  try {
+    const url = await seasonBlobUrl(item, 1200, 800, { label: false });
+    if (!url) { toast('이미지를 만들지 못했습니다.'); return; }
+    const img = await loadImage(url);
+    await applySource(img, url, `시즌 · ${item.title}`, 'bundled');
+    ensurePopParts();
+    if (!state.pop.event.name) {
+      state.pop.event.name = item.title;
+      if ($('fEvName')) $('fEvName').value = item.title;
+    }
+    renderPreview();
+    toast(`${item.title} 대표이미지를 넣었습니다.`);
+    log('POP', `${state.name} · 시즌 이미지 ${item.id}`);
+  } catch (e) {
+    toast('이미지를 적용하지 못했습니다. 다시 시도해 주세요.');
+  }
+}
+
+async function applySeasonFlyer(item) {
+  try {
+    await applyFlyerSeason(item);
+    toast(`${item.title} 타이틀 배너를 적용했습니다.`);
+  } catch (e) {
+    toast('배너를 적용하지 못했습니다.');
+  }
+}
+
+/* ───────── 글자 · 폰트 · 위치 ───────── */
+const ROLES = [
+  { id: 'item', label: '상품명' },
+  { id: 'sale', label: '할인가' },
+  { id: 'orig', label: '정상가' },
+  { id: 'pct', label: '할인율 배지' },
+  { id: 'spec', label: '부제·단위' },
+  { id: 'badge', label: '배지 문구' },
+  { id: 'note', label: '한 줄 문구' },
+];
+let role = 'item';
+const fontLinks = new Set();
+
+function roleStyle() {
+  ensurePopParts();
+  if (!state.pop.style[role]) state.pop.style[role] = { size: 1, dx: 0, dy: 0 };
+  return state.pop.style[role];
+}
+
+async function loadFont(id) {
+  const f = fontById(id);
+  if (!f || !f.css) return;
+  if (!fontLinks.has(id)) {
+    fontLinks.add(id);
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = f.css;
+    link.id = `fontcss-${id}`;
+    document.head.appendChild(link);
+  }
+  try {
+    await document.fonts.load(`800 64px ${f.family}`);
+    await document.fonts.load(`400 64px ${f.family}`);
+  } catch (e) { /* 폰트 서버 불통 → 기본 폴백 */ }
+}
+
+function buildFontPick() {
+  const sel = $('fontPick');
+  if (!sel || sel.dataset.built === '1') {
+    if (sel && state.pop && state.pop.style) sel.value = state.pop.style.font || 'pretendard';
+    return;
+  }
+  sel.dataset.built = '1';
+  FONTS.forEach((f) => {
+    const o = document.createElement('option');
+    o.value = f.id;
+    o.textContent = f.name;
+    sel.appendChild(o);
+  });
+  sel.value = (state.pop && state.pop.style && state.pop.style.font) || 'pretendard';
+}
+
+function buildRoleChips() {
+  const box = $('roleChips');
+  if (!box || box.dataset.built === '1') return;
+  box.dataset.built = '1';
+  ROLES.forEach((r) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'chip-item' + (r.id === role ? ' on' : '');
+    b.dataset.role = r.id;
+    b.textContent = r.label;
+    b.addEventListener('click', () => {
+      role = r.id;
+      box.querySelectorAll('.chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === r.id));
+      syncRoleControls();
+    });
+    box.appendChild(b);
+  });
+}
+
+function syncRoleControls() {
+  const st = roleStyle();
+  const size = Math.round((st.size || 1) * 100);
+  if ($('sizeRange')) $('sizeRange').value = String(Math.max(60, Math.min(180, size)));
+  if ($('dxRange')) $('dxRange').value = String(Math.round((st.dx || 0) * 100));
+  if ($('dyRange')) $('dyRange').value = String(Math.round((st.dy || 0) * 100));
+  if ($('sizeVal')) $('sizeVal').textContent = `${size}%`;
+  if ($('dxVal')) $('dxVal').textContent = String(Math.round((st.dx || 0) * 100));
+  if ($('dyVal')) $('dyVal').textContent = String(Math.round((st.dy || 0) * 100));
+  if ($('fontPick') && state.pop && state.pop.style) $('fontPick').value = state.pop.style.font || 'pretendard';
+}
+
+function syncFontAndRoles() {
+  buildFontPick();
+  buildRoleChips();
+  syncRoleControls();
+}
+
+function bindLayoutTools() {
+  const sel = $('fontPick');
+  if (sel) {
+    sel.addEventListener('change', async () => {
+      ensurePopParts();
+      state.pop.style.font = sel.value;
+      const f = fontById(sel.value);
+      toast(`${f.name} 폰트 적용 중…`);
+      await loadFont(sel.value);
+      renderPreview();
+      refreshThumbs();
+      log('POP', `${state.name} · 폰트 ${f.name}`);
+      toast(`${f.name} 적용 완료`);
+    });
+  }
+  $('sizeRange')?.addEventListener('input', (e) => {
+    roleStyle().size = Number(e.target.value) / 100;
+    $('sizeVal').textContent = `${e.target.value}%`;
+    renderPreview();
+  });
+  $('dxRange')?.addEventListener('input', (e) => {
+    roleStyle().dx = Number(e.target.value) / 100;
+    $('dxVal').textContent = e.target.value;
+    renderPreview();
+  });
+  $('dyRange')?.addEventListener('input', (e) => {
+    roleStyle().dy = Number(e.target.value) / 100;
+    $('dyVal').textContent = e.target.value;
+    renderPreview();
+  });
+  document.querySelectorAll('[data-preset]').forEach((b) => {
+    b.addEventListener('click', () => {
+      const st = roleStyle();
+      const p = b.dataset.preset;
+      if (p === 'left') st.dx = -0.08;
+      if (p === 'center') st.dx = 0;
+      if (p === 'right') st.dx = 0.08;
+      if (p === 'up') st.dy = -0.05;
+      if (p === 'down') st.dy = 0.05;
+      syncRoleControls();
+      renderPreview();
+    });
+  });
+  $('btnRoleReset')?.addEventListener('click', () => {
+    state.pop.style[role] = { size: 1, dx: 0, dy: 0 };
+    syncRoleControls();
+    renderPreview();
+    toast('이 항목을 기본값으로 되돌렸습니다.');
+  });
+
+  const evMap = { fEvName: 'name', fEvWhen: 'when', fEvNote: 'note' };
+  Object.entries(evMap).forEach(([id, key]) => {
+    $(id)?.addEventListener('input', (e) => {
+      ensurePopParts();
+      state.pop.event[key] = e.target.value;
+      renderPreview();
+    });
+  });
+  $('btnEvShow')?.addEventListener('click', () => {
+    ensurePopParts();
+    const on = state.pop.event.show === false;
+    state.pop.event.show = on;
+    const b = $('btnEvShow');
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-checked', String(on));
+    const em = b.querySelector('em');
+    if (em) em.textContent = on ? 'ON' : 'OFF';
+    renderPreview();
+  });
+
+  // 캔버스 끌어서 선택 항목 위치 이동
+  let drag = null;
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.screen !== 'studio' || !state.pop) return;
+    const r = canvas.getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, sx: roleStyle().dx || 0, sy: roleStyle().dy || 0, w: r.width || 1, h: r.height || 1 };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    canvas.classList.add('dragging');
+  });
+  canvas.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const st = roleStyle();
+    st.dx = Math.max(-0.25, Math.min(0.25, drag.sx + (e.clientX - drag.x) / drag.w));
+    st.dy = Math.max(-0.25, Math.min(0.25, drag.sy + (e.clientY - drag.y) / drag.h));
+    syncRoleControls();
+    renderPreview();
+    e.preventDefault();
+  });
+  const endDrag = () => { drag = null; canvas.classList.remove('dragging'); };
+  canvas.addEventListener('pointerup', endDrag);
+  canvas.addEventListener('pointercancel', endDrag);
+
+  $('btnContacts')?.addEventListener('click', () => {
+    openContactsScreen();
+    showScreen('contacts');
+  });
+  $('btnContactsBack')?.addEventListener('click', () => showScreen('studio'));
+
+  $('btnBulkTextApply')?.addEventListener('click', () => {
+    if (state.mode === 'trial') { showUpgrade('blocked'); return; }
+    const rows = bulk.parseTextBulk($('bulkText').value, 200);
+    const note = $('bulkNote');
+    if (!rows.length) { note.textContent = '인식된 줄이 없습니다. 「상품명, 정상가, 판매가」 순서인지 확인해 주세요.'; return; }
+    state.bulk.rows = rows;
+    renderBulkTable();
+    $('btnBulkRun').disabled = false;
+    $('bulkGalleryPanel').hidden = true;
+    $('bulkProgress').textContent = '';
+    note.textContent = `텍스트 ${rows.length}줄을 반영했습니다. 아래 [일괄 POP 만들기]를 누르면 한 번에 만듭니다.`;
+  });
+}
+
 /* ───────── 렌더·용량 ───────── */
 function popData() {
   const t = templateById(state.pop.templateId);
+  ensurePopParts();
   return {
     template: t,
     badge: state.pop.badge, item: state.pop.item, spec: state.pop.spec,
     orig: state.pop.orig, sale: state.pop.sale, period: state.pop.period, note: state.pop.note,
     mart: state.name, trial: state.mode === 'trial',
     showPct: state.showPct,
+    style: state.pop.style, event: state.pop.event,
   };
 }
 
@@ -665,7 +973,7 @@ let renderRaf = 0, measureTimer = 0, measureSeq = 0;
 function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
-    state.photo.url, state.photo.label, state.mode, state.name, state.showPct]);
+    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event]);
 }
 
 function renderPreview() {
@@ -961,7 +1269,7 @@ async function bulkLoad(file) {
     const rows = await bulk.parseFile(file);
     state.bulk.rows = rows;
     note.textContent = rows.length
-      ? `${file.name} · ${rows.length}행을 읽었습니다. (최대 40행)`
+      ? `${file.name} · ${rows.length}행을 읽었습니다. (최대 200행)`
       : `${file.name} 에서 읽을 행이 없습니다. 첫 줄이 제목인지 확인해 주세요.`;
     renderBulkTable();
     $('btnBulkRun').disabled = !rows.length;
@@ -1016,6 +1324,7 @@ async function bulkRun() {
     const items = await bulk.renderRows(rows, {
       mart: state.name, templateId: $('bulkTpl').value,
       period: state.pop.period, showPct: state.showPct,
+      style: state.pop.style, event: state.pop.event,
       fallbackImg: state.photo.img, imageLoader: loadImage,
     }, (done, total, name) => { prog.textContent = `${done}/${total} · ${name}`; });
     state.bulk.items.forEach((it) => { if (it.url) URL.revokeObjectURL(it.url); });
@@ -1064,10 +1373,14 @@ function renderBulkGallery() {
 
 async function bulkZip() {
   if (!state.bulk.items.length) return;
+  const prog = $('bulkProgress');
   try {
     toast('ZIP을 만드는 중입니다…');
-    await bulk.zipAndDownload(state.bulk.items, `POP_일괄_${ymd(new Date())}.zip`);
+    if (prog) prog.textContent = 'ZIP 묶는 중… 0%';
+    await bulk.zipAndDownload(state.bulk.items, `POP_일괄_${ymd(new Date())}.zip`,
+      (pct) => { if (prog) prog.textContent = `ZIP 묶는 중… ${Math.round(pct)}%`; });
     toast('ZIP 다운로드를 시작했습니다.');
+    if (prog) prog.textContent = `${state.bulk.items.length}장을 ZIP으로 묶었습니다.`;
   } catch (e) {
     toast('ZIP 생성 실패 — 개별 저장을 이용해 주세요.');
   }
@@ -1194,6 +1507,10 @@ async function boot() {
   $('btnCopyReq').addEventListener('click', copyRequest);
 
   bindOnce();
+  bindLayoutTools();
+  buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
+  buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
+  initContacts({ toast, log, getMart: () => state.name || '우리마트' });
   renderSavedMarts();
   showScreen('login');
 
@@ -1223,6 +1540,7 @@ async function boot() {
     },
     toast,
     log,
+    openContacts: () => { openContactsScreen(); showScreen('contacts'); },
   });
 
   if (document.fonts && document.fonts.ready) {

@@ -2,7 +2,7 @@
 import {
   FLYER_THEMES, FLYER_LAYOUTS, FLYER_W, FLYER_H,
   drawFlyer, promoText, smsText, flyerFileName, pctOff,
-  encodeFlyerData, flyerPageUrl,
+  encodeFlyerData, encodeCatalogData, flyerPageUrl,
 } from './flyer.js';
 import { encodeUnder1MB, MAX_BYTES, kb, won } from './pop.js';
 import { ITEMS } from './data.js';
@@ -10,6 +10,7 @@ import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, goog
 import { studioEnhance, enhanceOn, setEnhanceOn } from './enhance.js';
 import { makeAiPhoto, rateNotice, ImageBlocked, cooldownLeft } from './aigen.js';
 import * as bulk from './bulk.js';
+import { seasonBlobUrl } from './seasons.js';
 
 const $ = (id) => document.getElementById(id);
 const MAX_CELLS = 9;
@@ -25,6 +26,13 @@ const F = {
   period: '',
   contact: '',
   addr: '',
+  eventNote: '',
+  eventShow: true,
+  kakao: '',
+  bannerImg: null,
+  bannerUrl: '',
+  bannerItem: null,
+  comp: { ad: true, biz: true, optout: true, consent: true },
   items: [],
   encoded: null,
   key: '',
@@ -32,6 +40,7 @@ const F = {
   link: '',
   linkKey: '',
 };
+let bulkRows = [];
 
 let api = null;
 let canvas = null;
@@ -84,11 +93,41 @@ function data() {
     trial: api ? api.getMode() === 'trial' : false,
     items: F.items,
     link: F.link,
+    event: { name: F.title, when: F.period, note: F.eventNote, show: F.eventShow },
+    compliance: F.comp,
+    kakao: F.kakao,
+    bannerImg: F.bannerImg || null,
   };
 }
 function key() {
   const it = F.items.map((i) => [i.name, i.spec, i.orig, i.sale, i.url]);
-  return JSON.stringify([F.cells, F.theme, F.showPct, F.title, F.period, F.contact, F.addr, data().mart, it]);
+  return JSON.stringify([F.cells, F.theme, F.showPct, F.title, F.period, F.eventNote, F.eventShow, F.contact, F.addr, F.comp, F.kakao, F.bannerUrl, data().mart, it]);
+}
+
+/* ── 마트 카카오톡 채널 주소 (마트별 자동 저장) ── */
+const KAKAO_KEY = 'mps.kakao.v1';
+function kakaoBook() {
+  try { return JSON.parse(localStorage.getItem(KAKAO_KEY) || '{}'); } catch (e) { return {}; }
+}
+function loadKakao() {
+  const m = api ? api.getMart() : '우리마트';
+  F.kakao = kakaoBook()[m] || '';
+  const el = $('fKakao');
+  if (el) el.value = F.kakao;
+}
+function saveKakao() {
+  const m = api ? api.getMart() : '우리마트';
+  const db = kakaoBook();
+  if (F.kakao) db[m] = F.kakao; else delete db[m];
+  try { localStorage.setItem(KAKAO_KEY, JSON.stringify(db)); } catch (e) { /* 저장 불가 */ }
+}
+function kakaoPostText() {
+  const d = data();
+  const base = promoText({ ...d, link: F.link || '' });
+  const out = [`💬 ${d.mart || '마트'} 카톡채널 새 소식`, '', base];
+  if (d.kakao) out.push('', `▶ 채널 추가하고 소식 받기: ${d.kakao}`);
+  else out.push('', '· [행사 정보]에 카톡채널 주소를 넣으면 이 자리에 자동으로 붙습니다.');
+  return out.join('\n');
 }
 
 /* ── 기본 채우기 ── */
@@ -607,6 +646,161 @@ export function applyExternalPhoto(img, url, label, opts = {}) {
   api.toast(`${i + 1}번 칸에 캡틴 AI 연출 이미지를 넣었습니다.`);
 }
 
+/* ── 200개 일괄 (텍스트·파일 · 페이지 나눔 · 웹 카탈로그) ── */
+function pageItemsFor(page) {
+  const per = F.cells;
+  const slice = bulkRows.slice(page * per, page * per + per);
+  const out = slice.map((r) => {
+    const cat = bulk.matchItem(r.item);
+    return {
+      name: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
+      img: null, url: cat ? `photos/${cat.id}.jpg` : '', src: cat ? 'auto' : '',
+    };
+  });
+  while (out.length < MAX_CELLS) out.push(blankItem());
+  return out;
+}
+
+function showPage(page) {
+  const items = pageItemsFor(page);
+  for (let i = 0; i < MAX_CELLS; i++) F.items[i] = items[i];
+  buildRows();
+  render();
+  loadMissing();
+}
+
+function applyBulkRows(rows) {
+  if (!rows.length) { api.toast('인식된 줄이 없습니다. 「상품명, 정상가, 판매가」 순서를 확인해 주세요.'); return; }
+  bulkRows = rows;
+  showPage(0);
+  const pages = Math.ceil(rows.length / F.cells);
+  const prog = $('flyerBulkProg');
+  if (prog) prog.textContent = `${rows.length}개 · ${pages}페이지(${F.cells}칸 기준) · 미리보기는 1페이지`;
+  api.toast(`${rows.length}개 상품을 불러왔습니다. (${pages}페이지)`);
+}
+
+function readBulkText() {
+  const el = $('flyerBulkText');
+  return bulk.parseTextBulk(el ? el.value : '', 200);
+}
+
+async function bulkPagesZip() {
+  if (!bulkRows.length) bulkRows = readBulkText();
+  if (!bulkRows.length) { api.toast('먼저 200개 상품을 붙여넣고 [200개 반영]을 눌러 주세요.'); return; }
+  if (blocked()) return;
+  const prog = $('flyerBulkProg');
+  const btn = $('btnFlyerBulkZip');
+  if (btn) btn.disabled = true;
+  try {
+    await bulk.loadScript('jszip');
+    const zip = new window.JSZip();
+    const folder = zip.folder('전단지');
+    const pages = Math.ceil(bulkRows.length / F.cells);
+    const base = data();
+    for (let p = 0; p < pages; p++) {
+      const items = pageItemsFor(p);
+      const imgs = [];
+      for (let i = 0; i < F.cells; i++) {
+        const it = items[i];
+        if (!it.url) { imgs.push(null); continue; }
+        try { imgs.push(await loadImg(it.url)); } catch (e) { imgs.push(null); }
+      }
+      const c = document.createElement('canvas');
+      drawFlyer(c, { ...base, items: items.slice(0, F.cells) }, imgs);
+      const enc = await encodeUnder1MB(c, MAX_BYTES);
+      if (enc && enc.blob) {
+        folder.file(`${String(p + 1).padStart(2, '0')}_${flyerFileName(base).replace(/\.jpg$/i, '')}.jpg`, enc.blob);
+      }
+      if (prog) prog.textContent = `${p + 1}/${pages}페이지 만드는 중…`;
+      await new Promise((r) => setTimeout(r, 0));
+    }
+    if (prog) prog.textContent = 'ZIP으로 묶는 중…';
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    download(blob, `전단지_${pages}페이지_${bulkRows.length}개.zip`);
+    if (prog) prog.textContent = `${pages}페이지 ZIP을 저장했습니다.`;
+    api.log('FLYER', `${base.mart} · ${bulkRows.length}개 · ${pages}페이지 ZIP`);
+    api.toast(`${pages}페이지 ZIP 저장 완료`);
+  } catch (e) {
+    api.toast('페이지 ZIP을 만들지 못했습니다. 잠시 뒤 다시 시도해 주세요.');
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+async function bulkCatalog() {
+  if (!bulkRows.length) bulkRows = readBulkText();
+  if (!bulkRows.length) { api.toast('먼저 200개 상품을 붙여넣고 [200개 반영]을 눌러 주세요.'); return; }
+  if (blocked()) return;
+  const prog = $('flyerBulkProg');
+  try {
+    const list = bulkRows.map((r) => {
+      const cat = bulk.matchItem(r.item);
+      return { name: r.item, spec: r.spec, orig: r.orig, sale: r.sale, url: cat ? `photos/${cat.id}.jpg` : '' };
+    });
+    const code = await encodeCatalogData(data(), list);
+    const link = flyerPageUrl(code);
+    F.link = link;
+    F.linkKey = key();
+    $('linkInput').value = link;
+    $('linkNote').innerHTML = `${list.length}개 상품 · 길이 ${link.length}자 · 서버 저장 없이 <b>0원</b>으로 열리는 모바일 카탈로그입니다.`
+      + (link.length > 1200 ? ' 길어서 QR에는 담기 어렵습니다. 링크를 복사해 카톡·채널 게시물에 붙여 주세요.' : '');
+    $('linkSheet').classList.add('on');
+    $('btnQrSave').hidden = true;
+    if (link.length <= 1200) {
+      try {
+        await loadQr();
+        drawQr($('qrCanvas'), link, 236, 2);
+        const big = document.createElement('canvas');
+        drawQr(big, link, 760, 3);
+        F.qrDataUrl = big.toDataURL('image/png');
+        $('btnQrSave').hidden = false;
+        $('qrBox').classList.add('has-qr');
+        $('qrNote').textContent = '매장 입구·계산대에 붙일 QR입니다. 손님이 찍으면 전체 상품 카탈로그가 열립니다.';
+      } catch (e) { /* QR 생략 */ }
+    } else {
+      $('qrNote').textContent = `${list.length}개 전부는 QR 용량을 넘어 QR을 만들지 않았습니다. 링크 복사로 보내 주세요.`;
+      $('qrBox').classList.remove('has-qr');
+    }
+    if (prog) prog.textContent = `${list.length}개 전체 카탈로그 링크를 만들었습니다.`;
+    api.log('LINK', `${data().mart} · 카탈로그 ${list.length}개 ${link.length}자`);
+  } catch (e) {
+    api.toast('카탈로그 링크를 만들지 못했습니다.');
+  }
+}
+
+/* ── 야간(21:00~08:00) 경고 ── */
+function seoulHour() {
+  try {
+    return Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Seoul', hour: '2-digit', hour12: false }).format(new Date()));
+  } catch (e) {
+    return new Date().getHours();
+  }
+}
+function syncNightWarn() {
+  const el = $('nightWarn');
+  if (!el) return;
+  const h = seoulHour();
+  el.hidden = !(h >= 21 || h < 8);
+}
+
+/* ── 시즌 타이틀 배너 ── */
+export async function applySeasonBanner(item) {
+  const url = await seasonBlobUrl(item, 1200, 800, { label: false });
+  if (!url) throw new Error('season');
+  F.bannerItem = item;
+  F.bannerUrl = url;
+  F.bannerImg = await loadImg(url);
+  if (!F.title) {
+    F.title = item.title;
+    if ($('fTitle')) $('fTitle').value = item.title;
+  }
+  render();
+}
+export function clearFlyerBanner() {
+  F.bannerItem = null; F.bannerUrl = ''; F.bannerImg = null;
+  render();
+}
+
 /* ── 저장·공유 ── */
 function smsBytes(t) {
   let n = 0;
@@ -831,6 +1025,68 @@ export function initFlyer(apiRef) {
   bind('fPeriod', 'input', (e) => { F.period = e.target.value; render(); });
   bind('fContact', 'input', (e) => { F.contact = e.target.value; render(); });
   bind('fAddr', 'input', (e) => { F.addr = e.target.value; render(); });
+  if ($('fEventNote')) $('fEventNote').value = F.eventNote;
+  bind('fEventNote', 'input', (e) => { F.eventNote = e.target.value; render(); });
+  loadKakao();
+  bind('fKakao', 'input', (e) => { F.kakao = e.target.value.trim(); saveKakao(); });
+  bind('btnFlyerEvShow', 'click', () => {
+    F.eventShow = !F.eventShow;
+    const b = $('btnFlyerEvShow');
+    b.classList.toggle('on', F.eventShow);
+    b.setAttribute('aria-checked', String(F.eventShow));
+    const em = b.querySelector('em');
+    if (em) em.textContent = F.eventShow ? 'ON' : 'OFF';
+    render();
+  });
+
+  /* 200개 일괄 */
+  bind('btnFlyerBannerClear', 'click', () => { clearFlyerBanner(); api.toast('타이틀 배너를 없앴습니다.'); });
+  bind('btnFlyerBulkApply', 'click', () => applyBulkRows(readBulkText()));
+  bind('btnFlyerBulkZip', 'click', bulkPagesZip);
+  bind('btnFlyerBulkCat', 'click', bulkCatalog);
+  bind('btnFlyerBulkFile', 'click', () => $('flyerBulkFile').click());
+  bind('flyerBulkFile', 'change', async (e) => {
+    const f = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const rows = await bulk.parseFile(f);
+      applyBulkRows(rows);
+    } catch (err) {
+      api.toast('파일을 읽지 못했습니다. CSV로 다시 시도해 주세요.');
+    }
+  });
+
+  /* 0원 합법 전송 · 컴플라이언스 */
+  [['compAd', 'ad'], ['compBiz', 'biz'], ['compOptout', 'optout'], ['compConsent', 'consent']].forEach(([id, key]) => {
+    const el = $(id);
+    if (!el) return;
+    el.checked = F.comp[key] !== false;
+    el.addEventListener('change', () => { F.comp[key] = el.checked; render(); });
+  });
+  bind('btnKakaoPost', 'click', () => {
+    if (!F.link) api.toast('먼저 [🔗 마트 미니홈피 링크·QR]을 눌러 링크를 만들어 주세요. 링크 없이도 글은 복사됩니다.');
+    copyText(kakaoPostText(), '카톡채널 게시물 글');
+  });
+  bind('compShare', 'click', share);
+  bind('compQr', 'click', makeLink);
+  bind('compSmsCopy', 'click', () => {
+    const t = smsText({ ...data(), link: F.link || '' });
+    copyText(t, `문자용 문구(${smsBytes(t)}바이트)`);
+    const note = $('compByteNote');
+    if (note) note.textContent = `${smsBytes(t)}바이트 — 단문(90바이트) 기준입니다. 넘으면 장문(LMS)으로 보내세요.`;
+  });
+  bind('compLinkText', 'click', () => {
+    if (!F.link) {
+      api.toast('먼저 [🔗 웹 전단 링크·QR]을 눌러 링크를 만들어 주세요. 링크 없이도 문구는 복사됩니다.');
+    }
+    const t = smsText({ ...data(), link: F.link || '' });
+    copyText(t, `링크 포함 단문(${smsBytes(t)}바이트)`);
+    const note = $('compByteNote');
+    if (note) note.textContent = `${smsBytes(t)}바이트 · 링크 ${F.link ? '포함' : '미포함'} — 이미지 발송비 0원으로 같은 전단지를 보냅니다.`;
+  });
+  bind('compContacts', 'click', () => { api.openContacts?.(); });
+  syncNightWarn();
 
   bind('btnFlyerPct', 'click', () => {
     F.showPct = !F.showPct;
@@ -914,6 +1170,7 @@ export function initFlyer(apiRef) {
 
 export function openFlyer() {
   if (!canvas) { canvas = $('flyerCanvas'); initFlyer(api); }
+  loadKakao();
   if (!F.items[F.cells - 1] || !F.items[F.cells - 1].name) seedItems();
   render();
   loadMissing();

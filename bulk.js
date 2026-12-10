@@ -4,6 +4,7 @@ import { drawPop, encodeUnder1MB, kb } from './pop.js';
 import { templateById, allTemplates } from './registry.js';
 
 export const CSV_COLUMNS = ['품목명', '규격', '정상판매가', '할인판매가', '배지문구', '틀번호'];
+export const MAX_ROWS = 200;
 
 const CDN = {
   xlsx: 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js',
@@ -115,7 +116,39 @@ export function rowsFromMatrix(matrix) {
       tpl: hasHeader ? g('tpl') : String(r[5] ?? '').trim(),
     });
   });
-  return out.slice(0, 40);
+  return out.slice(0, MAX_ROWS);
+}
+
+/* ── 텍스트 붙여넣기: 한 줄에 「상품명, 정상가, 판매가」 ── */
+export function parseTextBulk(text, limit = MAX_ROWS) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  for (const raw of lines) {
+    const line = raw.trim();
+    if (!line || /^#/.test(line)) continue;
+    let cols;
+    if (/\t/.test(line)) cols = line.split('\t');
+    else if (/[,/|]/.test(line)) cols = line.split(/\s*[,/|]\s*/);
+    else {
+      const m = line.match(/^(.*?)\s+([\d,]+)\s*(?:원)?\s+([\d,]+)\s*(?:원)?\s*(.*)$/);
+      cols = m ? [m[1], m[2], m[3], m[4]] : [line];
+    }
+    cols = cols.map((c) => String(c == null ? '' : c).trim());
+    const name = cols[0] || '';
+    if (!name || /^(상품명|품목명|제품명|품목)$/.test(name)) continue;
+    const num = (v) => Number(String(v || '').replace(/[^\d]/g, '')) || 0;
+    out.push({
+      rowNo: out.length + 1,
+      item: name.slice(0, 24),
+      spec: (cols[3] || '').slice(0, 26),
+      orig: num(cols[1]),
+      sale: num(cols[2]),
+      badge: '',
+      tpl: '',
+    });
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export async function parseFile(file) {
@@ -176,6 +209,7 @@ export async function renderRows(rows, opts, onProgress) {
       badge: r.badge || `${mart} 특가세일!`,
       item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
       period, note: '', mart, trial: false, showPct,
+      style: opts.style, event: opts.event,
     }, img);
     const enc = await encodeUnder1MB(c);
     out.push({
@@ -188,16 +222,18 @@ export async function renderRows(rows, opts, onProgress) {
   return out;
 }
 
-export async function zipAndDownload(items, filename) {
+export async function zipAndDownload(items, filename, onProgress) {
   await loadScript('jszip');
   const zip = new window.JSZip();
   const folder = zip.folder('POP');
   const safe = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '');
   items.forEach((it, i) => {
-    const name = `${String(i + 1).padStart(2, '0')}_${safe(it.name)}_${Math.round(it.bytes / 1024)}KB.jpg`;
+    const name = `${String(i + 1).padStart(3, '0')}_${safe(it.name)}_${Math.round(it.bytes / 1024)}KB.jpg`;
     folder.file(name, it.blob);
   });
-  const blob = await zip.generateAsync({ type: 'blob' });
+  // JPEG는 재압축 효과가 없어 STORE로 묶는다 (CPU·메모리 절약)
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' },
+    (m) => { if (onProgress) onProgress(m.percent); });
   triggerDownload(blob, filename || `POP_일괄_${new Date().toISOString().slice(0, 10)}.zip`);
 }
 
