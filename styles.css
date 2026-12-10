@@ -574,6 +574,19 @@ a{color:inherit}
   .role-grid{grid-template-columns:1fr 1fr}
 }
 
+/* ── 전송 창 3종 ── */
+.send-tabs{display:flex; gap:6px; margin:12px 0 10px; flex-wrap:wrap}
+.send-tab{border:1px solid var(--line); background:#FFFDFA; border-radius:11px; padding:9px 12px; font-size:12.5px; font-weight:800; color:var(--ink-2); cursor:pointer; font-family:inherit; white-space:nowrap}
+.send-tab:hover{border-color:#E9B9BD}
+.send-tab.on{background:var(--ink); border-color:var(--ink); color:#fff}
+.send-pane{display:none; border-top:1px dashed var(--line); padding-top:10px}
+.send-pane.on{display:block}
+.send-meta{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px}
+.send-pane textarea{font-size:12.5px; line-height:1.65}
+#miniLink{font-size:11.5px; color:var(--ink-2)}
+#miniQrBox{margin-top:10px}
+.send-pane .qr-box{flex-direction:row}
+
 /* ── 시즌 대표이미지 ── */
 .mon-chips{display:flex; flex-wrap:wrap; gap:5px; margin-bottom:9px}
 .mon-chip{border:1px solid var(--line); background:#FFFDFA; border-radius:999px; padding:5px 10px; font-size:11.5px; font-weight:700; color:var(--ink-2); cursor:pointer; font-family:inherit; white-space:nowrap}

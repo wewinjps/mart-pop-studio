@@ -124,15 +124,60 @@ function saveKakao() {
   if (F.kakao) db[m] = F.kakao; else delete db[m];
   try { localStorage.setItem(KAKAO_KEY, JSON.stringify(db)); } catch (e) { /* 저장 불가 */ }
 }
-function kakaoPostText() {
+/* ── 전송 창 3종 (소식 · 메시지 · 미니홈피/QR) ── */
+let postTouched = false;
+
+function postParts() {
   const d = data();
-  // 채널 「소식」은 이미지 40장·링크 1개·본문 2,200자까지 (푸시 없음)
-  // 본문은 품목명을 빼는 안전 우회 문구로 만들고, 전체 목록은 미니홈피에서 연다
-  const out = [promoText({ ...d, link: F.link || '' }, { safe: true })];
-  out.push('');
-  if (d.kakao) out.push(`💬 채널 추가하고 새 소식 받기: ${d.kakao}`);
-  else out.push('· [행사 정보]에 카톡채널 주소를 넣으면 이 자리에 자동으로 붙습니다.');
-  return out.join('\n');
+  const title = `${d.mart || '마트'} · ${F.title || '특가 소식'}`.slice(0, 42);
+  let body = promoText({ ...d, link: F.link || '' }, { safe: true });
+  if (d.kakao) body += `\n\n💬 채널 추가하고 새 소식 받기: ${d.kakao}`;
+  if (body.length > 2200) body = body.slice(0, 2190) + '…';
+  return { title, body };
+}
+
+function msgParts() {
+  const d = data();
+  const sms = (F.comp.target || 'channel') === 'sms';
+  return { sms, text: sms ? smsText({ ...d, link: F.link || '' }) : promoText({ ...d, link: F.link || '' }, { safe: true }) };
+}
+
+function refreshSendText() {
+  const { title, body } = postParts();
+  if ($('postTitle') && !postTouched) $('postTitle').value = title;
+  if ($('postBody')) $('postBody').value = body;
+  if ($('postTitleLen')) $('postTitleLen').textContent = `제목 ${(($('postTitle') || {}).value || title).length}자`;
+  if ($('postBodyLen')) $('postBodyLen').textContent = `본문 ${body.length} / 2,200자`;
+  if ($('postLinkPill')) {
+    $('postLinkPill').textContent = F.link ? '링크 1개 ✓' : '링크 없음 · QR 창에서 만들기';
+    $('postLinkPill').className = 'size-pill ' + (F.link ? '' : 'warn');
+  }
+  const m = msgParts();
+  if ($('msgPreview')) $('msgPreview').value = m.text;
+  if ($('msgTargetPill')) {
+    $('msgTargetPill').textContent = m.sms ? '대상: 문자·비친구 (080 필수)' : '대상: 채널 친구 (080 불필요)';
+    $('msgTargetPill').className = 'size-pill ' + (m.sms && !F.comp.tel ? 'warn' : '');
+  }
+  if ($('msgTimePill')) {
+    const t = seoulMinutes();
+    const blockedNow = t >= 20 * 60 + 50 || t < 8 * 60;
+    $('msgTimePill').textContent = blockedNow ? '지금은 발송 제한 (20:50~08:00)' : '발송 가능 시간 ✓ 08:00~20:50';
+    $('msgTimePill').className = 'size-pill ' + (blockedNow ? 'warn' : '');
+  }
+}
+
+function setMiniLink(link) {
+  if ($('miniLink')) $('miniLink').value = link || '';
+}
+
+function sendTab(name) {
+  document.querySelectorAll('#sendTabs .send-tab').forEach((b) => {
+    const on = b.dataset.send === name;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  document.querySelectorAll('.send-pane').forEach((p) => p.classList.toggle('on', p.dataset.pane === name));
+  refreshSendText();
 }
 
 function syncTargetUI() {
@@ -189,6 +234,7 @@ function render() {
     scheduleSize();
     syncProductWarn();
     syncAiFlag();
+    refreshSendText();
   });
 }
 
@@ -992,8 +1038,9 @@ function drawQr(canvas, text, boxPx = 236, quiet = 2) {
   return { modules: n, px };
 }
 
-async function makeLink() {
+async function makeLink(opts = {}) {
   if (blocked()) return;
+  const openSheet = opts.sheet !== false;
   const btn = $('btnFlyerLink');
   btn.disabled = true;
   try {
@@ -1005,21 +1052,26 @@ async function makeLink() {
     $('linkInput').value = link;
     $('linkNote').innerHTML = `길이 ${link.length}자 · 내 전단지가 주소에 그대로 담겨 있어 <b>서버 저장·비용이 0원</b>입니다. `
       + (link.length > 900 ? '길어서 문자(SMS 90바이트)에는 넣을 수 없습니다. 카카오 텍스트·채널 게시물에 붙여넣으세요.' : '카카오 텍스트 본문에 붙여넣어도 됩니다.');
-    box.classList.add('on');
+    if (openSheet) box.classList.add('on');
     const cv = $('qrCanvas');
     try {
       await loadQr();
       drawQr(cv, link, 236, 2);
+      if ($('miniQrCanvas')) drawQr($('miniQrCanvas'), link, 236, 2);
       $('qrNote').textContent = '매장 계산대·입구에 붙여 둘 QR입니다. 손님이 찍으면 이 전단지가 바로 열립니다.';
+      if ($('miniQrNote')) $('miniQrNote').textContent = `매장 계산대·입구에 붙일 QR입니다 · 링크 ${link.length}자 · 손님이 찍으면 미니홈피가 열립니다.`;
       const big = document.createElement('canvas');
       drawQr(big, link, 760, 3);
       F.qrDataUrl = big.toDataURL('image/png');
       $('btnQrSave').hidden = false;
+      if ($('btnMiniQrSave')) $('btnMiniQrSave').hidden = false;
       $('qrBox').classList.add('has-qr');
+      $('miniQrBox')?.classList.add('has-qr');
     } catch (e) {
       $('qrNote').textContent = 'QR을 그리지 못했습니다. 링크 복사는 그대로 쓸 수 있습니다.';
       $('btnQrSave').hidden = true;
     }
+    setMiniLink(link);
     api.log('LINK', `${data().mart} · 웹 전단 링크 ${link.length}자`);
   } catch (e) {
     api.toast('링크를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.');
@@ -1167,8 +1219,49 @@ export function initFlyer(apiRef) {
     copyText(promoText({ ...data(), link: F.link || '' }, { safe: true }), '안전 우회 문구');
   });
   bind('btnKakaoPost', 'click', () => {
-    if (!F.link) api.toast('먼저 [🔗 마트 미니홈피 링크·QR]을 눌러 링크를 만들어 주세요. 링크 없이도 글은 복사됩니다.');
-    copyText(kakaoPostText(), '카톡채널 게시물 글');
+    const { title, body } = postParts();
+    if (!F.link) api.toast('링크가 없습니다. [🔗 미니홈피·QR] 창에서 링크를 먼저 만들어 주세요.');
+    copyText(`[${title}]\n\n${body}`, '채널 소식 원고');
+  });
+  bind('postTitle', 'input', () => {
+    postTouched = true;
+    if ($('postTitleLen')) $('postTitleLen').textContent = `제목 ${$('postTitle').value.length}자`;
+  });
+  bind('btnPostAi', 'click', async () => {
+    const btn = $('btnPostAi');
+    if (btn) btn.disabled = true;
+    try {
+      const d = data();
+      const res = await aiCopy({ mart: d.mart, item: F.title || '주말 특가', sale: 0, orig: 0 });
+      const t = `${d.mart || '마트'} · ${res.badge || res.note || F.title}`.slice(0, 42);
+      postTouched = true;
+      if ($('postTitle')) $('postTitle').value = t;
+      if ($('postTitleLen')) $('postTitleLen').textContent = `제목 ${t.length}자`;
+      api.toast(`소식 제목을 만들었습니다 · ${t}`);
+    } finally {
+      if (btn) btn.disabled = false;
+    }
+  });
+  document.querySelectorAll('#sendTabs .send-tab').forEach((b) => {
+    b.addEventListener('click', () => sendTab(b.dataset.send));
+  });
+  bind('btnMiniCopy', 'click', () => {
+    const v = $('miniLink') ? $('miniLink').value : '';
+    if (!v) { api.toast('먼저 미니홈피 링크를 만들어 주세요.'); return; }
+    copyText(v, '미니홈피 링크');
+  });
+  bind('btnMiniOpen', 'click', () => {
+    const v = $('miniLink') ? $('miniLink').value : '';
+    if (v) window.open(v, '_blank', 'noopener');
+    else api.toast('먼저 미니홈피 링크를 만들어 주세요.');
+  });
+  bind('btnMiniQrSave', 'click', () => {
+    if (!F.qrDataUrl) { api.toast('먼저 링크를 만들어 QR을 생성해 주세요.'); return; }
+    const a = document.createElement('a');
+    a.href = F.qrDataUrl;
+    a.download = `미니홈피QR_${(api.getMart() || '마트').replace(/\s+/g, '')}.png`;
+    document.body.appendChild(a); a.click(); a.remove();
+    api.toast('QR PNG를 저장했습니다.');
   });
   bind('compShare', 'click', share);
   bind('compQr', 'click', makeLink);
@@ -1240,7 +1333,7 @@ export function initFlyer(apiRef) {
     if (bytes > 90) api.toast(`단문(90바이트)보다 ${bytes - 90}바이트 깁니다. 짧은 링크를 넣거나 장문(LMS)으로 보내세요.`);
   });
   bind('btnFlyerAuto', 'click', autoPhotos);
-  bind('btnFlyerLink', 'click', makeLink);
+  bind('btnFlyerLink', 'click', () => makeLink({ sheet: false }));
   bind('btnFlyerLink2', 'click', makeLink);
   bind('linkCopy', 'click', copyLink);
   bind('linkClose', 'click', closeLink);

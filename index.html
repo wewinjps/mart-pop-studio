@@ -255,22 +255,69 @@
         </div>
 
         <div class="panel" style="margin-top:14px">
-          <h3><span class="n">4</span> 🔗 마트 미니홈피 + 카톡채널 0원 우회 전송</h3>
-          <p class="save-note" style="margin:0 0 10px">사진을 수백 명에게 각각 쏘지 않습니다. <b>① 카톡채널 게시물(0원)에 미니홈피 링크를 올리고 → ② 단문 문자로 링크 1줄만 보내고 → ③ 계산대 QR로 받는</b> 순서입니다.</p>
-          <div class="flow-mini">
-            <span><b>1</b> 채널 포스트 글 복사</span>
-            <span><b>2</b> 미니홈피 링크·QR</span>
-            <span><b>3</b> 단문 문자 1줄</span>
-          </div>
-          <div class="share-bar">
+          <h3><span class="n">4</span> 🔗 전송 창 — 마트 미니홈피 + 카톡채널 0원</h3>
+          <p class="save-note" style="margin:0 0 8px">사진을 수백 명에게 각각 쏘지 않습니다. <b>채널 「소식」에 미니홈피 링크를 올리고 → 문자로 링크 1줄 → 계산대 QR</b> 순서면 0원입니다.</p>
+          <div class="photo-row" style="margin-top:0">
             <button class="btn btn-primary btn-block" id="btnFlyerSave" type="button">📥 고화질 전단지 저장 (1MB 이하)</button>
-            <button class="btn btn-dark btn-block" id="btnFlyerShare" type="button">📤 모바일 바로 공유 (카톡·단톡방·오픈채팅 — 0원)</button>
-            <button class="btn btn-ghost btn-block" id="btnFlyerCopy" type="button">📝 카톡 홍보 문구 + 가격표 복사</button>
-            <button class="btn btn-ghost btn-block" id="btnFlyerSms" type="button">📋 단문 문자 1줄 복사 (링크 포함)</button>
-            <button class="btn btn-ghost btn-block" id="btnFlyerLink" type="button">🔗 마트 미니홈피 링크 + QR 만들기 (0원)</button>
-            <button class="btn btn-dark btn-block" id="btnKakaoPost" type="button">💬 카톡채널 게시물 글 복사 (미니홈피 링크 포함)</button>
-            <button class="btn btn-ghost btn-block" id="btnSafeCopy" type="button">🛡 안전 우회 문구 복사 (품목명 제외)</button>
           </div>
+          <div class="photo-row">
+            <button class="btn btn-dark btn-block" id="btnFlyerShare" type="button">📤 모바일 바로 공유 (카톡·단톡방 — 0원)</button>
+          </div>
+
+          <div class="send-tabs" id="sendTabs" role="tablist">
+            <button class="send-tab on" type="button" data-send="post" role="tab" aria-selected="true">📢 채널 소식 (0원)</button>
+            <button class="send-tab" type="button" data-send="msg" role="tab" aria-selected="false">💬 메시지·문자</button>
+            <button class="send-tab" type="button" data-send="qr" role="tab" aria-selected="false">🔗 미니홈피·QR</button>
+          </div>
+
+          <div class="send-pane on" data-pane="post">
+            <div class="send-meta">
+              <span class="size-pill" id="postTitleLen">제목 0자</span>
+              <span class="size-pill" id="postBodyLen">본문 0 / 2,200자</span>
+              <span class="size-pill load" id="postLinkPill">링크 1개</span>
+            </div>
+            <div class="mini" style="margin-bottom:8px"><label for="postTitle">소식 제목</label><input id="postTitle" type="text" maxlength="42"></div>
+            <textarea id="postBody" class="bulk-area" rows="8" readonly aria-label="채널 소식 본문"></textarea>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-primary" id="btnKakaoPost" type="button">📋 소식 원고 복사</button>
+              <button class="btn btn-sm btn-ghost" id="btnPostAi" type="button">🤖 캡틴 AI 제목</button>
+              <a class="btn btn-sm btn-dark" href="https://center-pf.kakao.com/" target="_blank" rel="noopener">채널 관리자센터 열기 ↗</a>
+            </div>
+            <p class="save-note">규격: 이미지 최대 <b>40장</b> · 링크 <b>1개</b> · 본문 <b>2,200자</b> · 카카오맵 동시 발행. 소식은 <b>푸시 알림이 가지 않으며</b>, 본문에서 제재 품목명은 자동으로 빠집니다. 붙여넣은 뒤 관리자센터에서 전단지 이미지를 첨부하세요.</p>
+          </div>
+
+          <div class="send-pane" data-pane="msg">
+            <div class="send-meta">
+              <span class="size-pill" id="msgTargetPill">대상: 채널 친구</span>
+              <span class="size-pill" id="msgTimePill">발송 가능 08:00~20:50</span>
+            </div>
+            <textarea id="msgPreview" class="bulk-area" rows="6" readonly aria-label="메시지 문구"></textarea>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-primary" id="btnFlyerSms" type="button">📋 단문(SMS) 1줄 복사</button>
+              <button class="btn btn-sm btn-ghost" id="btnSafeCopy" type="button">🛡 안전 우회 문구 복사</button>
+              <button class="btn btn-sm btn-ghost" id="btnFlyerCopy" type="button">📝 품목 포함 문구 복사</button>
+            </div>
+            <p class="save-note">친구 대상은 <b>080 불필요</b> — 본문에 “채널 홈에서 채널 차단” 안내가 들어갑니다. 비친구·문자 발송은 <b>080 수신거부 번호 필수</b>(컴플라이언스에서 입력).</p>
+          </div>
+
+          <div class="send-pane" data-pane="qr">
+            <div class="photo-row" style="margin-top:0">
+              <button class="btn btn-sm btn-primary" id="btnFlyerLink" type="button">🔗 미니홈피 링크 만들기 (0원)</button>
+              <button class="btn btn-sm btn-ghost" id="btnMiniOpen" type="button">새 창에서 열기</button>
+              <button class="btn btn-sm btn-ghost" id="btnMiniCopy" type="button">📋 링크 복사</button>
+            </div>
+            <input id="miniLink" class="in wide" type="text" readonly aria-label="미니홈피 링크" style="margin-top:8px">
+            <div class="qr-box" id="miniQrBox">
+              <canvas id="miniQrCanvas" width="236" height="236" aria-label="미니홈피 QR"></canvas>
+              <div>
+                <b>매장 계산대 · 입구 QR</b>
+                <p class="save-note" id="miniQrNote">링크를 만들면 QR이 함께 생깁니다. 인쇄해서 붙여 두세요.</p>
+                <button class="btn btn-sm btn-ghost" id="btnMiniQrSave" type="button" hidden>⬇ QR PNG 저장</button>
+              </div>
+            </div>
+            <p class="save-note">미니홈피에는 <b>행사정보 + 최대 200개 상품 전체 + 카톡채널 소식 받기 버튼</b>이 자동으로 들어갑니다. 상품이 많아 링크가 길면 QR 대신 링크 복사를 쓰세요.</p>
+          </div>
+
           <p class="save-note" id="flyerShareNote">휴대폰에서 <b>공유</b>를 누르면 카카오톡이 바로 열립니다. 컴퓨터에서는 공유 창이 없으니 저장한 뒤 카톡에 사진과 문구를 붙여넣으세요.</p>
         </div>
       </section>
