@@ -99,11 +99,26 @@ function seedItems() {
       name: cat.ko, spec: cat.spec, orig: cat.orig, sale: cat.sale,
       img: null, url: `photos/${cat.id}.jpg`, src: 'auto',
     };
-    loadImg(`photos/${cat.id}.jpg`).then((img) => {
-      const cur = F.items[i];
-      if (cur && cur.url === `photos/${cat.id}.jpg`) { cur.img = img; render(); }
-    }).catch(() => {});
   }
+}
+
+/* 화면을 열 때만 사진을 불러온다 (로그인 화면 트래픽 절약) */
+let loading = false;
+async function loadMissing() {
+  if (loading) return;
+  loading = true;
+  let n = 0;
+  for (let i = 0; i < F.cells; i++) {
+    const it = F.items[i];
+    if (!it.url || it.img) continue;
+    try { it.img = await loadImg(it.url); n++; } catch (e) { /* skip */ }
+  }
+  loading = false;
+  if (n) { refreshAllThumbs(); render(); }
+}
+
+function refreshAllThumbs() {
+  for (let i = 0; i < F.cells; i++) refreshThumb(i);
 }
 
 /* ── 렌더 ── */
@@ -129,6 +144,8 @@ function setPill(kind, text) {
   p.textContent = text;
 }
 async function measure() {
+  const screen = $('screenFlyer');
+  if (!screen || !screen.classList.contains('on')) return null;
   const s = ++seq;
   const k = key();
   try {
@@ -731,6 +748,7 @@ export function openFlyer() {
   if (!canvas) { canvas = $('flyerCanvas'); initFlyer(api); }
   if (!F.items[F.cells - 1] || !F.items[F.cells - 1].name) seedItems();
   render();
+  loadMissing();
 }
 
 export function flyerState() { return F; }
