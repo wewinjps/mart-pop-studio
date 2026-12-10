@@ -22,8 +22,12 @@ let gateTimer = null;
 let tapCount = 0;
 let tapAt = 0;
 let tapLast = 0;
-const TAP_WINDOW_MS = 2500;
-const TAP_GAP_MS = 1200;
+let tapCountedAt = 0;
+let tapTouchAt = 0;
+const TAP_WINDOW_MS = 6000;
+const TAP_GAP_MS = 2500;
+const TAP_DUP_MS = 150;
+const TAP_TOUCH_CLICK_MS = 700;
 let guardToken = '';
 let observer = null;
 let busy = false;
@@ -669,31 +673,55 @@ export function initAdmin(o) {
   opts = o || {};
 
   /* 로고 5탭 → 관리자 게이트.
-   * 모바일 인앱 브라우저(카카오톡 웹뷰)에서는 더블탭 줌 때문에 click이 씹히므로
-   * ① CSS touch-action:manipulation 으로 줌을 막고
-   * ② pointerup을 기준으로 세며(2.5초 안에 5탭), pointerup 뒤 따라오는 click은 무시한다.
-   * ③ 키보드 Enter/Space는 click만 오므로 그때는 click으로 센다. */
+   * 모바일 인앱 브라우저(카카오톡 웹뷰)·안드로이드 크롬에서는 더블탭 줌 때문에 click이 씹히고,
+   * 손가락이 미세하게 움직이면 pointerup 대신 pointercancel만 와서 탭이 통째로 사라진다.
+   * 그래서 touchend·pointerup·click을 모두 받아 세고, 한 번의 터치가 연달아 만드는
+   * 이벤트(touchend → pointerup → click)는 TAP_DUP_MS(150ms) 안이면 같은 탭으로 보고 버린다.
+   * 터치 뒤 조금 늦게 오는 click(웹뷰의 지연 click)도 같은 탭이므로 TAP_TOUCH_CLICK_MS까지 버린다.
+   * 세는 여유는 6초 창·2.5초 간격이라 천천히 다섯 번 눌러도 열린다. */
   const brand = $('brandBtn');
-  let lastPointerTap = 0;
+  const brandMark = brand ? brand.querySelector('.brand-mark') : null;
+  let pressTimer = 0;
+  const brandPress = () => {
+    if (!brandMark) return;
+    brandMark.classList.add('tap-press');
+    clearTimeout(pressTimer);
+    pressTimer = setTimeout(() => brandMark.classList.remove('tap-press'), 140);
+  };
   const brandTap = () => {
     const now = Date.now();
-    // 2.5초 안의 5탭을 기본으로 하고, 손가락이 느려도 탭 간격이 1.2초 안이면 이어 센다
+    if (now - tapCountedAt < TAP_DUP_MS) return; // 같은 터치의 중복 이벤트
     const fresh = !tapAt || (now - tapAt > TAP_WINDOW_MS && now - tapLast > TAP_GAP_MS);
     if (fresh) { tapAt = now; tapCount = 1; } else { tapCount += 1; }
     tapLast = now;
-    if (tapCount >= 5) { tapCount = 0; tapAt = 0; tapLast = 0; openGate(); }
+    tapCountedAt = now;
+    brandPress();
+    if (tapCount >= 5) {
+      tapCount = 0; tapAt = 0; tapLast = 0;
+      if (navigator.vibrate) { try { navigator.vibrate(12); } catch (_) {} }
+      openGate();
+    }
   };
   if (brand) {
+    brand.addEventListener('touchend', (e) => {
+      if (e.touches && e.touches.length > 1) return; // 손가락 여러 개는 세지 않음
+      tapTouchAt = Date.now();
+      brandTap();
+    }, { passive: true });
     brand.addEventListener('pointerup', (e) => {
       if (e.button != null && e.button !== 0) return;
-      lastPointerTap = Date.now();
+      if (e.pointerType === 'touch') tapTouchAt = Date.now();
       brandTap();
     });
-    brand.addEventListener('click', () => {
-      if (Date.now() - lastPointerTap < 800) return; // pointerup으로 이미 셈
-      brandTap();
+    brand.addEventListener('click', (e) => {
+      // 터치로 이미 센 탭이 뒤늦게 click으로 도착한 경우(웹뷰 지연 click)는 버린다.
+      if (Date.now() - tapTouchAt < TAP_TOUCH_CLICK_MS) return;
+      if (e.sourceCapabilities && e.sourceCapabilities.firesTouchEvents) return;
+      brandTap(); // 키보드 Enter/Space 등
     });
+    brand.addEventListener('pointerdown', (e) => { if (e.pointerType !== 'mouse') brandPress(); });
     brand.addEventListener('contextmenu', (e) => e.preventDefault());
+    brand.addEventListener('dragstart', (e) => e.preventDefault());
   }
 
   $('gateGo').addEventListener('click', tryUnlock);

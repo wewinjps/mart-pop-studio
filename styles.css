@@ -35,7 +35,11 @@ a{color:inherit}
   width:34px;height:34px;border-radius:10px;display:grid;place-items:center;flex:none;
   background:linear-gradient(150deg,#F5354A,#B31322); color:#fff; font-weight:800; font-size:13px; letter-spacing:.06em;
   box-shadow:0 4px 12px rgba(225,29,46,.28);
+  transition:transform .14s ease;
 }
+/* 로고를 누를 때만 아주 살짝 눌리는 느낌 — 5탭 관리자 진입의 조용한 피드백 */
+.brand:active .brand-mark,
+.brand-mark.tap-press{transform:scale(.92)}
 .brand-txt{display:flex; flex-direction:column; line-height:1.1; text-align:left}
 .brand-txt b{font-size:15px; font-weight:800; letter-spacing:-.02em}
 .brand-txt i{font-size:10.5px; font-style:normal; color:var(--muted); letter-spacing:.14em; font-weight:600}
