@@ -17,6 +17,7 @@ import { initAdmin } from './admin.js';
 import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeasonBanner as applyFlyerSeason } from './flyerui.js';
 import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
 import { initContacts, openContacts as openContactsScreen } from './contacts.js';
+import { initA4 } from './a4.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -182,21 +183,21 @@ async function enterStudio(mode, name, brn) {
   if (mode === 'trial') {
     const t = trialState();
     $('trialNoticeText').textContent = t.used >= 1
-      ? '체험 1회를 사용했습니다. 더 만들려면 마트명·사업자번호를 등록해 승인받으시거나 이용권을 신청해 주세요.'
-      : '비회원 체험 중입니다. 저장은 1회까지 가능하고, 등록·승인된 매장은 무제한입니다.';
+      ? '체험 1회를 사용했습니다. 더 만들려면 📝 가입 승인 요청을 보내 승인받으시거나 이용권을 신청해 주세요.'
+      : '비회원 체험 중입니다. 저장은 1회까지 가능하고, 가입 승인을 받은 매장은 무제한입니다.';
     $('trialNotice').classList.add('on');
     $('btnRegNotice').hidden = false;
-    $('btnRegNotice').textContent = '📝 등록하고 자동 로그인';
+    $('btnRegNotice').textContent = '📝 가입 승인 요청';
     $('btnTrialUpgrade').hidden = false;
   } else if (mode === 'guest') {
     const st = findStoreByName(state.name);
     const pending = !!(st && st.status === 'pending');
     $('trialNoticeText').textContent = pending
-      ? '등록 신청을 접수했습니다. 연합회 관리자 승인 후 1년 자동 로그인이 켜집니다. 승인 전에는 이 창을 닫으면 다시 코드를 넣어야 합니다.'
-      : '공용 코드로 임시 사용 중입니다. 마트명·사업자등록번호를 등록하고 승인받으면 1년 자동 로그인으로 편하게 이어서 쓸 수 있습니다.';
+      ? '승인 요청이 접수되어 있습니다. 관리자 승인 후 바로 이용하실 수 있고, 그때부터 이 기기에서 1년 자동 로그인됩니다.'
+      : '임시 사용 중입니다. 📝 가입 승인 요청을 보내 승인받으면 마트 이름만으로 1년 자동 로그인됩니다.';
     $('trialNotice').classList.add('on');
     $('btnRegNotice').hidden = false;
-    $('btnRegNotice').textContent = pending ? '📝 등록 진행 상황' : '📝 등록하고 자동 로그인';
+    $('btnRegNotice').textContent = pending ? '📝 승인 진행 상황' : '📝 가입 승인 요청';
     $('btnTrialUpgrade').hidden = true;
   } else {
     $('trialNotice').classList.remove('on');
@@ -336,7 +337,15 @@ function bindOnce() {
 function buildTemplateCards() {
   const box = $('templateRow');
   box.innerHTML = '';
+  let sepDone = false;
   allTemplates().forEach((t) => {
+    if (t.text && !sepDone) {
+      sepDone = true;
+      const sep = document.createElement('div');
+      sep.className = 'tpl-sep';
+      sep.textContent = '글자 전용 · 사진 없이 가격만 크게';
+      box.appendChild(sep);
+    }
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'tpl-card' + (state.pop.templateId === t.id ? ' on' : '');
@@ -360,6 +369,7 @@ function selectTemplate(id) {
     b.classList.toggle('on', b.dataset.tpl === id);
   });
   renderPreview();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
 }
 
 let thumbRaf = 0;
@@ -408,6 +418,7 @@ async function pickItem(it) {
   await ensurePhoto(it.ko, true);
   renderPreview();
   refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
 }
 
 /* ───────── 사진 ───────── */
@@ -1196,74 +1207,107 @@ function renameMart() {
   toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
 }
 
-/* ───────── 로그인 ───────── */
+/* ───────── 로그인 (마트 이름 한 칸) ───────── */
 function submitLogin(e) {
   if (e) e.preventDefault();
   loginClear();
-  const code = String($('joinCode').value || '').trim().toUpperCase();
   const name = clean($('martName').value);
-  const b = digits($('bizNo').value);
+  if (!name) return loginErr('마트 이름을 넣어 주세요.');
+  if (name.length < 2) return loginErr('마트 이름은 2자 이상이어야 합니다.');
 
-  if (!code) return loginErr('연합회 가입 코드를 입력해 주세요.');
-  if (name && name.length < 2) return loginErr('마트 이름은 2자 이상이거나 비워 두세요.');
-  if (b && b.length !== 10) return loginErr(`사업자등록번호는 숫자 10자리입니다. (지금 ${b.length}자리) — 모르면 비워 두세요.`);
-  if (b && !brnValid(b)) return loginErr('사업자등록번호가 올바르지 않습니다. 비워 두거나 정확한 10자리를 넣어 주세요.');
+  const st = findStoreByName(name);
 
-  const st = settings();
-  const byCode = stores().find((s) => String(s.code || '').toUpperCase() === code);
-
-  /* 1) 매장별 코드 — 그 가게로 바로 입장 */
-  if (byCode) {
-    if (byCode.status !== 'active') {
-      log('LOGIN', `정지 마트 코드 로그인 시도: ${byCode.name}`);
-      return loginErr('연합회 승인이 정지된 마트입니다. 연합회로 문의해 주세요.');
-    }
-    return memberIn(byCode.name, byCode.brn || '', `매장 코드 입장(${code})`, code);
+  /* 승인된 마트 — 바로 입장 + 이 기기 1년 자동 로그인 */
+  if (st && st.status === 'active') {
+    return memberIn(st.name, st.brn || '', '마트 이름 입장', st.code || '');
   }
-
-  /* 2) 공용 코드 — 마트명·사업자번호가 없으면 '미등록(guest)' 임시 상태.
-        이름+사업자번호를 내면 등록 신청(pending)이 접수되고, 관리자 승인 후 1년 자동 로그인이 켜진다. */
-  if (code === st.code) {
-    if (name && b) {
-      const same = findStore(name, b) || findStoreByName(name) || null;
-      if (same) {
-        if (same.status === 'active') return memberIn(same.name, same.brn || b, '공용 코드 · 승인 매장 입장', code);
-        if (same.status === 'pending') return guestIn(same.name, same.brn || b, '등록 승인 대기', true);
-        log('LOGIN', `정지 마트 로그인 시도: ${name}`);
-        return loginErr('연합회 승인이 정지된 마트입니다. 연합회로 문의해 주세요.');
-      }
-      requestStore(name, b);
-      log('STORE', `등록 신청: ${name} (${fmtBrn(b)})`);
-      return guestIn(name, b, '등록 신청 접수', true);
-    }
-    if (name) {
-      const same = findStoreByName(name);
-      if (same && same.status === 'active') return memberIn(same.name, same.brn || '', '공용 코드 입장', code);
-      if (same && same.status === 'pending') return guestIn(same.name, same.brn || '', '등록 승인 대기', true);
-    }
-    return guestIn(name || '우리마트', '', '공용 코드 임시 입장', false);
+  /* 승인 대기 — 요청은 접수된 상태, 승인 전에는 임시 사용 */
+  if (st && st.status === 'pending') {
+    log('LOGIN', `${st.name} 승인 대기 중 입장(임시)`);
+    return guestIn(st.name, st.brn || '', '승인 대기', true);
   }
-
-  log('FAIL', `가입 코드 불일치: ${code}`);
-  return loginErr('가입 코드가 맞지 않습니다. 연합회에서 받은 코드를 확인해 주세요.');
+  /* 승인 정지 */
+  if (st && st.status !== 'active') {
+    log('LOGIN', `정지 마트 로그인 시도: ${st.name}`);
+    return loginErr('연합회 승인이 정지된 마트입니다. 연합회로 문의해 주세요.');
+  }
+  /* 아직 신청하지 않은 이름 — 승인 요청 폼을 그 자리에서 펼친다 */
+  openReqPanel(name);
+  log('LOGIN', `미승인 마트 입장 시도: ${name}`);
+  return loginErr(`'${name}' 은(는) 아직 승인된 마트가 아닙니다. 아래 📝 가입 승인 요청을 보내 주세요.`);
 }
 
-/* 공용 코드만으로 들어온 미등록(임시) 입장 — 기기에 1년 저장하지 않는다 */
+/* 가입 승인 요청 폼 펼치기 — 예시 안내가 바로 보인다 */
+function openReqPanel(name) {
+  const p = $('loginReqPanel');
+  if (!p) return;
+  p.hidden = false;
+  if (name && $('reqName')) $('reqName').value = name;
+  setTimeout(() => { if ($('reqContact')) $('reqContact').focus(); }, 80);
+  if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+function fillReqExample() {
+  if ($('reqOrg')) $('reqOrg').value = '대경연합';
+  if ($('reqName')) $('reqName').value = clean($('martName').value) || 'OO마트';
+  if ($('reqContact')) $('reqContact').value = '홍길동 010-0000-0000';
+  if ($('reqMemo')) $('reqMemo').value = 'POP 스튜디오 가입 승인 부탁드립니다.';
+  $('reqMsg').className = 'msg on ok';
+  $('reqMsg').textContent = '예시를 채웠습니다. 소속·마트명·연락처만 실제 내용으로 고쳐 주세요.';
+}
+
+/* 승인 요청 제출 → pending 저장 */
+function submitRequest() {
+  const org = clean($('reqOrg').value);
+  const name = clean($('reqName').value);
+  const contact = clean($('reqContact').value);
+  const memo = clean($('reqMemo').value);
+  const m = $('reqMsg');
+  const say = (kind, t) => { m.className = 'msg on ' + kind; m.textContent = t; };
+  if (name.length < 2) { say('err', '마트명을 2자 이상 적어 주세요.'); $('reqName').focus(); return; }
+  if (!contact) { say('err', '담당자·연락처를 적어 주세요. 승인 연락에 필요합니다.'); $('reqContact').focus(); return; }
+  const st = requestStore(name, { org, contact, memo });
+  if (st.status === 'suspended') { say('err', '이 마트는 승인이 정지된 상태입니다. 연합회로 문의해 주세요.'); return; }
+  log('STORE', `가입 승인 요청: ${name} · ${org || '소속 미기재'} · ${contact}`);
+  say('ok', '승인 요청이 접수되었습니다. 관리자 승인 후 바로 이용하실 수 있습니다.');
+  toast('가입 승인 요청 접수 · 관리자 승인 대기');
+  if ($('martName')) $('martName').value = name;
+  renderSavedMarts();
+}
+
+/* 요청 내용을 메일 앱으로도 보내기 (다른 기기의 관리자에게 전달) */
+function mailRequest() {
+  const org = clean($('reqOrg').value);
+  const name = clean($('reqName').value);
+  const contact = clean($('reqContact').value);
+  const memo = clean($('reqMemo').value);
+  if (name.length < 2 || !contact) {
+    $('reqMsg').className = 'msg on err';
+    $('reqMsg').textContent = '마트명과 담당자·연락처를 먼저 적어 주세요.';
+    return;
+  }
+  const body = [`[마트연합회 POP 스튜디오 가입 승인 요청]`, `· 소속: ${org || '-'}`, `· 마트명: ${name}`, `· 담당자·연락처: ${contact}`, `· 요청 내용: ${memo || '-'}`, '', '(홈페이지 가입 승인 요청 화면에서 보냄)'].join('\n');
+  const subj = `[POP 스튜디오] ${name} 가입 승인 요청`;
+  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
+}
+
+/* 승인 대기·임시 입장 — 기기에 1년 저장하지 않는다 */
 function guestIn(name, brn, reason, requested) {
   state.mode = 'guest';
   state.name = name;
   state.brn = brn || '';
-  state.loginCode = settings().code;
+  state.loginCode = '';
   state.pop = makeDefaultPop(name);
-  setSession({ mode: 'guest', name, brn: brn || '', at: Date.now(), code: state.loginCode }, true);
+  setSession({ mode: 'guest', name, brn: brn || '', at: Date.now(), code: '' }, true);
   rememberMart({ name, brn: brn || '', mode: 'guest' });
   log('LOGIN', `${name} 임시 입장 · ${reason}`);
   loginClear();
   setMsg($('loginMsg'), 'ok', requested
-    ? '등록 신청을 접수했습니다. 연합회 관리자 승인 전까지는 임시로 사용하실 수 있습니다.'
-    : '공용 코드로 임시 입장했습니다. 마트명·사업자번호를 등록해 승인받으면 다음부터 자동 로그인됩니다.');
+    ? '승인 요청이 접수되어 있습니다. 관리자 승인 후 바로 이용하실 수 있습니다. 승인 전에는 임시로 사용하실 수 있습니다.'
+    : '임시로 입장했습니다. 가입 승인을 받으면 마트 이름만으로 1년 자동 로그인됩니다.');
   enterStudio('guest', name, brn || '');
-  toast(requested ? '등록 신청 접수 · 승인 대기 중' : '임시 입장 · 등록하면 1년 자동 로그인');
+  toast(requested ? '승인 대기 중 · 임시 사용' : '임시 입장 · 가입 승인 요청을 보내 주세요');
 }
 
 /* 등록 패널·상태 문구 동기화 (guest·trial 에서만 보인다) */
@@ -1273,33 +1317,32 @@ function syncRegPanel() {
   const show = state.mode === 'guest' || state.mode === 'trial';
   p.hidden = !show;
   if (!show) return;
-  const st = (state.brn && findStore(state.name, state.brn)) || findStoreByName(state.name) || null;
-  if ($('regName') && document.activeElement !== $('regName')) $('regName').value = state.name || '';
-  if ($('regBrn') && document.activeElement !== $('regBrn')) $('regBrn').value = fmtBrn(state.brn || '');
+  const st = findStoreByName(state.name) || null;
+  if ($('regName') && document.activeElement !== $('regName') && !$('regName').value) $('regName').value = state.name || '';
   const status = $('regStatus');
   if (status) {
     status.textContent = st && st.status === 'active' ? '✅ 승인 완료 — 1년 자동 로그인 사용 중입니다.'
       : st && st.status === 'pending' ? '⏳ 승인 대기 — 관리자 화면 [가입 매장]에서 승인하면 1년 자동 로그인이 켜집니다.'
       : st ? '⚠️ 이 마트는 승인이 정지된 상태입니다. 연합회로 문의해 주세요.'
-      : '아직 등록 전입니다. 마트 이름과 사업자등록번호 10자리를 넣고 [등록 신청]을 누르면 관리자 승인 후 1년 자동 로그인이 켜집니다.';
+      : '아직 요청 전입니다. 소속·마트명·담당자 연락처를 적고 [승인 요청 보내기]를 누르세요.';
   }
   const b = $('btnRegSubmit');
   if (b) {
-    b.textContent = st && st.status === 'pending' ? '등록 신청 다시 보내기' : '등록 신청';
+    b.textContent = st && st.status === 'pending' ? '승인 요청 다시 보내기' : '승인 요청 보내기';
     b.disabled = !!(st && st.status === 'active');
   }
 }
 
-/* 등록 신청 → pending 저장 (마트명 + 사업자번호 10자리) */
+/* 가입 승인 요청 → pending 저장 (소속·마트명·담당자 연락처·요청 내용) */
 function submitRegistration() {
   const name = clean($('regName').value) || state.name;
-  const brn = digits($('regBrn').value);
-  if (!name || name.length < 2) { toast('마트 이름을 2자 이상 적어 주세요.'); $('regName').focus(); return; }
-  if (brn.length !== 10) { toast(`사업자등록번호 숫자 10자리를 적어 주세요. (지금 ${brn.length}자리)`); $('regBrn').focus(); return; }
-  if (!brnValid(brn)) { toast('사업자등록번호가 올바르지 않습니다. 번호를 확인해 주세요.'); $('regBrn').focus(); return; }
-  const st = requestStore(name, brn);
+  const org = clean($('regOrg') ? $('regOrg').value : '');
+  const contact = clean($('regContact') ? $('regContact').value : '');
+  const memo = clean($('regMemo') ? $('regMemo').value : '');
+  if (!name || name.length < 2) { toast('마트명을 2자 이상 적어 주세요.'); if ($('regName')) $('regName').focus(); return; }
+  if (!contact) { toast('담당자·연락처를 적어 주세요.'); if ($('regContact')) $('regContact').focus(); return; }
+  const st = requestStore(name, { org, contact, memo });
   state.name = st.name || name;
-  state.brn = st.brn || brn;
   if (st.status === 'suspended') {
     syncRegPanel();
     toast('이 마트는 연합회 승인이 정지된 상태입니다. 연합회로 문의해 주세요.');
@@ -1307,22 +1350,19 @@ function submitRegistration() {
   }
   if (state.mode === 'guest' || state.mode === 'trial') {
     state.mode = 'guest';
-    setSession({ mode: 'guest', name: state.name, brn: state.brn, at: Date.now(), code: settings().code }, true);
-    rememberMart({ name: state.name, brn: state.brn, mode: 'guest' });
+    setSession({ mode: 'guest', name: state.name, brn: state.brn || '', at: Date.now(), code: '' }, true);
+    rememberMart({ name: state.name, brn: state.brn || '', mode: 'guest' });
   }
   $('martLabel').textContent = state.name;
   renderTopRight();
   if (st.status === 'active') { upgradeToMember(); return; }
   syncRegPanel();
-  const pending = st.status === 'pending';
-  $('trialNoticeText').textContent = pending
-    ? '등록 신청을 접수했습니다. 연합회 관리자 승인 후 1년 자동 로그인이 켜집니다. 승인 전에는 이 창을 닫으면 다시 코드를 넣어야 합니다.'
-    : '등록 신청을 보냈습니다. 관리자 확인 후 승인됩니다.';
+  $('trialNoticeText').textContent = '승인 요청이 접수되었습니다. 관리자 승인 후 바로 이용하실 수 있고, 그때부터 이 기기에서 1년 자동 로그인됩니다.';
   $('trialNotice').classList.add('on');
   $('btnRegNotice').hidden = false;
-  $('btnRegNotice').textContent = '📝 등록 진행 상황';
-  log('STORE', `${state.name} 등록 신청 · ${fmtBrn(state.brn)}`);
-  toast('등록 신청 완료 · 관리자 승인을 기다립니다.');
+  $('btnRegNotice').textContent = '📝 승인 진행 상황';
+  log('STORE', `${state.name} 가입 승인 요청 · ${org || '소속 미기재'} · ${contact}`);
+  toast('승인 요청 접수 · 관리자 승인 후 바로 이용');
 }
 
 /* 관리자 승인 확인 → 1년 자동 로그인(정회원)으로 승격 */
@@ -1380,10 +1420,10 @@ function showUpgrade(kind) {
   const h1 = $('screenUpgrade').querySelector('h1');
   if (kind === 'used') {
     h1.textContent = '무료 체험 1회를 모두 사용했습니다';
-    $('upgradeLead').textContent = '만든 POP는 이미 저장되었습니다. 더 만들려면 마트연합회 가입 코드를 받으시거나 비회원 이용권을 신청해 주세요. 회원 마트는 계속 0원입니다.';
+    $('upgradeLead').textContent = '만든 POP는 이미 저장되었습니다. 더 만들려면 📝 가입 승인 요청을 보내 승인받으시거나 비회원 이용권을 신청해 주세요. 회원 마트는 계속 0원입니다.';
   } else {
     h1.textContent = '마트연합회 비회원입니다';
-    $('upgradeLead').textContent = '체험 횟수를 모두 사용했습니다. 마트연합회 가입 코드를 받으면 지금 바로 무제한으로 이어서 만들 수 있습니다.';
+    $('upgradeLead').textContent = '체험 횟수를 모두 사용했습니다. 가입 승인을 받으면 마트 이름만 넣고 지금 바로 무제한으로 이어서 만들 수 있습니다.';
   }
   if (!$('planList').dataset.built) buildPlans();
   $('upName').value = state.name || '';
@@ -1459,8 +1499,7 @@ function renderSavedMarts() {
       : m.mode === 'guest' ? `${m.name} · 미등록` : `${m.name} · 체험`;
     b.addEventListener('click', () => {
       $('martName').value = m.name;
-      if (m.brn) $('bizNo').value = fmtBrn(m.brn);
-      ($('bizNo').value ? $('btnLogin') : $('bizNo')).focus();
+      $('btnLogin').focus();
     });
     wrap.appendChild(b);
   });
@@ -1770,21 +1809,21 @@ const admin = initAdmin({
 
 /* ───────── 부트 ───────── */
 async function boot() {
-  $('bizNo').addEventListener('input', (e) => {
-    e.target.value = fmtBrn(digits(e.target.value));
-    loginClear();
-  });
   $('upBiz').addEventListener('input', (e) => {
     e.target.value = fmtBrn(digits(e.target.value));
   });
   $('loginForm').addEventListener('submit', submitLogin);
   $('btnTrial').addEventListener('click', startTrial);
   $('btnRegGuide')?.addEventListener('click', () => {
-    if (!$('joinCode').value) $('joinCode').value = settings().code;
-    $('martName').focus();
-    setMsg($('loginMsg'), 'ok', '공용 코드 그대로, 마트 이름과 사업자등록번호 10자리를 넣고 [가입 코드로 시작]을 누르면 등록 신청이 접수됩니다. 관리자 승인 후 1년 자동 로그인이 켜집니다.');
-    $('martName').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    const p = $('loginReqPanel');
+    if (!p) return;
+    if (p.hidden) openReqPanel(clean($('martName').value));
+    else { p.hidden = true; $('btnRegGuide').textContent = '📝 가입 승인 요청'; return; }
+    $('btnRegGuide').textContent = '✕ 승인 요청 닫기';
   });
+  $('btnReqFill')?.addEventListener('click', fillReqExample);
+  $('btnReqSubmit')?.addEventListener('click', submitRequest);
+  $('btnReqMail')?.addEventListener('click', mailRequest);
   $('btnRegSubmit')?.addEventListener('click', submitRegistration);
   $('btnRegNotice')?.addEventListener('click', () => {
     const p = $('regPanel');
@@ -1792,9 +1831,6 @@ async function boot() {
     p.hidden = false;
     p.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setTimeout(() => { $('regName').focus(); }, 300);
-  });
-  $('regBrn')?.addEventListener('input', (e) => {
-    e.target.value = fmtBrn(digits(e.target.value));
   });
   /* 관리자 승인 감지 — 같은 기기에서 관리자가 승인하면 바로 정회원(1년 자동 로그인)으로 승격 */
   window.addEventListener('mps:stores', () => { if (state.screen === 'studio') syncRegPanel(); upgradeToMember(); });
@@ -1854,6 +1890,23 @@ async function boot() {
       });
     }
   }
+
+  initA4({
+    getPop: popData,
+    getImage: () => state.photo.img,
+    getKey: popKey,
+    getMart: () => state.name || '우리마트',
+    gate: () => state.mode === 'trial' && trialState().used >= 1,
+    onBlocked: () => showUpgrade('blocked'),
+    getBulkText: () => {
+      const ta = $('bulkText');
+      if (ta && ta.value.trim()) return ta.value;
+      const rows = (state.bulk && state.bulk.rows) || [];
+      return rows.map((r) => [r.item, r.orig, r.sale, r.spec].filter((v) => v !== '' && v != null).join(', ')).join('\n');
+    },
+    toast,
+    log,
+  });
 
   syncEnhanceBtn();
   initCaptain({

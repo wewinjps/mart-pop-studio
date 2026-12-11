@@ -464,44 +464,50 @@ function renderAll() {
 
 function renderStores() {
   const list = stores();
+  const raw = list.slice();
+  const order = { pending: 0, active: 1, suspended: 2 };
+  list.sort((a, b) => (order[a.status] ?? 3) - (order[b.status] ?? 3));
   const body = $('storeRows');
   body.innerHTML = '';
-  $('storeCount').textContent = `승인 마트 ${list.filter((s) => s.status === 'active').length}곳 · 승인 대기 ${list.filter((s) => s.status === 'pending').length}건 · 정지 ${list.filter((s) => s.status !== 'active' && s.status !== 'pending').length}곳 · 전체 ${list.length}건`;
+  $('storeCount').textContent = `승인 마트 ${raw.filter((s) => s.status === 'active').length}곳 · 승인 대기 ${raw.filter((s) => s.status === 'pending').length}건 · 정지 ${raw.filter((s) => s.status !== 'active' && s.status !== 'pending').length}곳 · 전체 ${raw.length}건`;
   if (!list.length) {
     const tr = el('tr');
-    const td = el('td', 'empty', '아직 승인된 마트가 없습니다.');
+    const td = el('td', 'empty', '아직 가입 신청한 마트가 없습니다.');
     td.colSpan = 6;
     tr.appendChild(td); body.appendChild(tr);
     return;
   }
-  list.forEach((s, idx) => {
+  list.forEach((s) => {
+    const idx = raw.indexOf(s);
     const tr = el('tr');
-    tr.appendChild(el('td', '', s.name + (s.demo ? ' (예시)' : '')));
-    tr.appendChild(el('td', 'mono', fmtBrn(s.brn)));
 
-    /* 매장별 가입 코드 — 누르면 복사 */
-    const codeTd = el('td', 'mono');
-    const code = String(s.code || '').toUpperCase();
-    const codeTag = el('span', code ? 'code-chip' : 'code-none', code || '미발급');
-    if (code) {
-      codeTag.title = '누르면 복사';
-      codeTag.addEventListener('click', () => {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(code).then(() => toast(`${s.name} 코드 ${code} 복사됨`)).catch(() => toast(code));
-        } else toast(code);
-      });
+    /* 마트명 + 소속 */
+    const nameTd = el('td');
+    const nm = el('b', '', s.name + (s.demo ? ' (예시)' : ''));
+    nm.style.fontSize = '12.5px';
+    nameTd.appendChild(nm);
+    if (s.org) {
+      const orgLine = el('span', 'sub', s.org);
+      orgLine.style.cssText = 'display:block;font-size:11px;color:var(--muted);margin-top:2px';
+      nameTd.appendChild(orgLine);
     }
-    codeTd.appendChild(codeTag);
-    tr.appendChild(codeTd);
+    tr.appendChild(nameTd);
+
+    tr.appendChild(el('td', '', s.contact || '—'));
+
+    /* 요청 내용 */
+    const memoTd = el('td', '', s.memo || '—');
+    memoTd.style.cssText = 'max-width:260px;white-space:normal;font-size:11.5px;line-height:1.5;color:var(--ink-2)';
+    tr.appendChild(memoTd);
 
     const stWrap = el('td');
     const stLabel = s.status === 'active' ? '승인' : s.status === 'pending' ? '승인 대기' : '정지';
     const st = el('span', 'state ' + (s.status === 'active' ? 'on' : s.status === 'pending' ? 'pending' : 'off'), stLabel);
-    if (s.status === 'pending' && s.requested) st.title = `신청 ${String(s.requested).slice(0, 16).replace('T', ' ')}`;
+    if (s.status === 'pending' && s.requested) st.title = `요청 ${String(s.requested).slice(0, 16).replace('T', ' ')}`;
     stWrap.appendChild(st);
     tr.appendChild(stWrap);
 
-    tr.appendChild(el('td', 'mono', String(s.created || '').slice(0, 10)));
+    tr.appendChild(el('td', 'mono', String(s.requested || s.created || '').slice(0, 10)));
 
     const act = el('td');
     const actWrap = el('div', 'act');
@@ -509,10 +515,6 @@ function renderStores() {
     bToggle.type = 'button';
     bToggle.addEventListener('click', () => toggleStore(idx));
     actWrap.appendChild(bToggle);
-    const bCode = el('button', '', code ? '코드 재발급' : '코드 발급');
-    bCode.type = 'button';
-    bCode.addEventListener('click', () => issueCode(idx));
-    actWrap.appendChild(bCode);
     const bDel = el('button', 'warn', '삭제');
     bDel.type = 'button';
     bDel.addEventListener('click', () => removeStore(idx));
@@ -579,36 +581,41 @@ function issueCode(idx) {
 
 function addStore() {
   const name = String($('storeAddName').value || '').trim().replace(/\s+/g, ' ');
-  const brn = digits($('storeAddBrn').value);
-  const rawCode = String($('storeAddCode').value || '').trim().toUpperCase();
+  const org = String(($('storeAddOrg') || {}).value || '').trim().replace(/\s+/g, ' ').slice(0, 30);
+  const contact = String(($('storeAddContact') || {}).value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
   const msg = $('storeMsg');
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
-  if (name.length < 2) return say('err', '마트 이름을 2자 이상 입력해 주세요.');
-  if (brn && brn.length !== 10) return say('err', '사업자등록번호는 숫자 10자리입니다. (모르면 비워 두세요)');
-  if (brn && !brnValid(brn)) return say('err', '사업자등록번호 체크섬이 맞지 않습니다. 번호를 확인해 주세요.');
-  if (rawCode && !/^[A-Z0-9-]{4,20}$/.test(rawCode)) return say('err', '매장 코드는 영문·숫자 4~20자로 정해 주세요.');
+  if (name.length < 2) return say('err', '마트명을 2자 이상 입력해 주세요.');
   const list = stores();
-  if (list.some((s) => s.name.replace(/\s+/g, ' ') === name)) return say('err', '이미 등록된 마트 이름입니다.');
-  if (rawCode && (list.some((s) => String(s.code || '').toUpperCase() === rawCode) || rawCode === settings().code)) {
-    return say('err', '다른 곳에서 쓰는 코드입니다. 다른 코드를 넣어 주세요.');
+  const i = list.findIndex((s) => s.name.replace(/\s+/g, ' ') === name);
+  if (i >= 0) {
+    /* 이미 신청해 둔 이름이면 그 자리에서 바로 승인 */
+    list[i].status = 'active';
+    if (org) list[i].org = org;
+    if (contact) list[i].contact = contact;
+    saveStores(list);
+    log('STORE', `${name} 승인 처리(기존 요청)`);
+    say('ok', `${name} 은(는) 이미 신청된 마트입니다. 바로 승인했습니다.`);
+    renderStores(); markTree($('adminRoot'));
+    return;
   }
-  const code = rawCode || genStoreCode();
-  list.push({ name, brn, code, status: 'active', plan: '연합회 정회원', created: new Date().toISOString() });
+  list.push({ name, org, contact, status: 'active', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() });
   saveStores(list);
-  log('STORE', `승인 마트 추가: ${name} (${brn ? fmtBrn(brn) : '사업자번호 없음'}) · 코드 ${code}`);
-  $('storeAddName').value = '';
-  $('storeAddBrn').value = '';
-  $('storeAddCode').value = '';
-  say('ok', `${name} 을(를) 추가했습니다. 가입 코드는 ${code} 입니다.`);
+  log('STORE', `승인 마트 추가: ${name}${org ? ' · ' + org : ''}${contact ? ' · ' + contact : ''}`);
+  if ($('storeAddName')) $('storeAddName').value = '';
+  if ($('storeAddOrg')) $('storeAddOrg').value = '';
+  if ($('storeAddContact')) $('storeAddContact').value = '';
+  say('ok', `${name} 을(를) 바로 승인했습니다. 이제 그 마트는 마트 이름만으로 입장합니다.`);
   renderStores();
   markTree($('adminRoot'));
 }
 
 function renderCode() {
-  $('curCode').textContent = settings().code;
+  if ($('curCode')) $('curCode').textContent = settings().code;
 }
 
 function changeCode() {
+  if (!$('newCode') || !$('codeMsg')) return;
   const v = String($('newCode').value || '').trim().toUpperCase();
   const msg = $('codeMsg');
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
@@ -836,13 +843,13 @@ function deleteTemplate(id) {
 }
 
 function restoreTemplates() {
-  if (!window.confirm('추가한 POP 틀을 모두 지우고 기본 10종만 남길까요?')) return;
+  if (!window.confirm('추가한 POP 틀을 모두 지우고 기본 틀만 남길까요?')) return;
   saveCustomTemplates([]);
   editingId = '';
-  log('CODE', 'POP 틀 추가분 전체 삭제 · 기본 10종 복원');
+  log('CODE', 'POP 틀 추가분 전체 삭제 · 기본 틀 복원');
   renderTemplates();
   markTree($('adminRoot'));
-  toast('기본 10종으로 되돌렸습니다.');
+  toast('기본 틀로 되돌렸습니다.');
 }
 
 
@@ -1221,11 +1228,7 @@ export function initAdmin(o) {
     if (typeof opts.onTool === 'function') opts.onTool(b.dataset.open);
   }));
   $('btnAddStore').addEventListener('click', addStore);
-  $('btnSetCode').addEventListener('click', changeCode);
-  $('storeAddBrn').addEventListener('input', (e) => {
-    const d = digits(e.target.value).slice(0, 10);
-    e.target.value = fmtBrn(d);
-  });
+  $('btnSetCode')?.addEventListener('click', changeCode);
   $('btnSaveTpl').addEventListener('click', saveTemplate);
   $('btnTplNew').addEventListener('click', () => {
     editingId = '';

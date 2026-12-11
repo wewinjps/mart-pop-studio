@@ -79,26 +79,39 @@ export function stores() {
 }
 export function saveStores(list) { write(K.stores, list); emit('mps:stores'); }
 
-/* 마트명 + 사업자번호 등록 신청(pending) — 관리자가 승인해야 1년 자동 로그인이 켜진다 */
-export function requestStore(name, brn) {
+/* 가입 승인 요청(pending) — 소속·마트명·담당자 연락처·요청 내용을 그대로 보관한다.
+ * 관리자가 [가입 매장] 탭에서 승인하면 active 가 되고, 그 이름으로 입장하면 1년 자동 로그인이 켜진다.
+ * (2번째 인자는 예전 호출(saveStore(name, '사업자번호'))도 받아 준다) */
+export function requestStore(name, opts) {
   const nm = String(name || '').trim().replace(/\s+/g, ' ');
-  const b = digits(brn);
+  const o = (typeof opts === 'string' || typeof opts === 'number') ? { brn: opts } : (opts || {});
+  const b = digits(o.brn);
+  const cut = (v, n) => String(v == null ? '' : v).trim().replace(/\s+/g, ' ').slice(0, n);
   const list = stores();
-  const i = list.findIndex((s) => (b && digits(s.brn) === b) || String(s.name).replace(/\s+/g, ' ') === nm);
+  const i = list.findIndex((s) => (b && digits(s.brn) === b) || (nm && String(s.name).replace(/\s+/g, ' ') === nm));
   if (i >= 0) {
     const s = list[i];
     if (s.status !== 'active') {
       s.requested = new Date().toISOString();
       s.status = s.status === 'suspended' ? 'suspended' : 'pending';
       s.brn = s.brn || b;
+      if (o.org) s.org = cut(o.org, 30);
+      if (o.contact) s.contact = cut(o.contact, 40);
+      if (o.memo) s.memo = cut(o.memo, 300);
+      s.reqCount = (s.reqCount || 0) + 1;
       saveStores(list);
+      log('STORE', `가입 승인 요청 갱신(승인 대기): ${s.name}${o.contact ? ' · ' + cut(o.contact, 40) : ''}`);
     }
     return s;
   }
-  const s = { name: nm, brn: b, status: 'pending', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() };
+  const s = {
+    name: nm, brn: b, org: cut(o.org, 30), contact: cut(o.contact, 40), memo: cut(o.memo, 300),
+    status: 'pending', plan: '연합회 정회원', reqCount: 1,
+    requested: new Date().toISOString(), created: new Date().toISOString(),
+  };
   list.push(s);
   saveStores(list);
-  log('STORE', `등록 신청(승인 대기): ${nm} (${b ? fmtBrn(b) : '사업자번호 없음'})`);
+  log('STORE', `가입 승인 요청: ${nm} · 소속 ${s.org || '미기재'} · ${s.contact || '연락처 미기재'}`);
   return s;
 }
 
