@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=1.4.1">
+<link rel="stylesheet" href="styles.css?v=1.5.0">
 </head>
 <body>
 
@@ -33,37 +33,35 @@
     <section class="hero">
       <div class="hero-copy">
         <h1>동네 마트의 특가 POP,<br><em>1분</em>이면 붙입니다.</h1>
-        <p>마트 이름과 사업자등록번호만 넣으면, 오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑아 드립니다. 마트연합회 회원 마트는 <b>평생 0원</b>입니다.</p>
+        <p>오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑아 드립니다. 마트연합회 회원 가게는 <b>평생 0원</b>입니다.</p>
         <ul class="hero-points">
-          <li>트랙 1 · 매장 POP</li>
-          <li>트랙 2 · 📱 카톡 전단지</li>
+          <li>매장 POP 제작</li>
           <li>1MB 이하 초고화질 JPEG</li>
           <li>결제 정보 입력 없음</li>
         </ul>
-        <p class="hero-demo">처음이신가요? 마트 이름 · 사업자등록번호 10자리 · 연합회 가입 코드를 넣으면 첫 등록과 동시에 무료 이용이 시작됩니다. <b>매장 POP</b>용 틀 10종과 <b>카톡 전단지</b>(4·6·9칸)가 기본으로 들어 있고, 관리자가 새 틀을 계속 추가합니다.</p>
       </div>
 
       <div class="card form-card">
-        <h2>마트 로그인 · 첫 등록</h2>
-        <p class="sub">아이디는 <b>마트 이름</b>입니다. 예: 그린마트</p>
+        <h2>가입 코드로 로그인</h2>
+        <p class="sub">연합회 가입 코드를 넣어 주세요.</p>
         <div class="msg" id="loginMsg" role="alert"></div>
         <form id="loginForm" autocomplete="off" novalidate>
           <div class="field">
-            <label for="martName">마트 이름 <span>(아이디)</span></label>
-            <input id="martName" name="martName" type="text" placeholder="예: 그린마트" maxlength="20" autocomplete="organization" enterkeyhint="next">
+            <label for="joinCode">연합회 가입 코드 <span>(필수)</span></label>
+            <input id="joinCode" name="joinCode" type="text" placeholder="가입 코드" maxlength="20" autocapitalize="characters" autocomplete="off" enterkeyhint="go" autofocus>
+            <p class="hint">한 번 로그인한 기기는 다음 방문 때 자동으로 열립니다.</p>
           </div>
           <div class="field">
-            <label for="bizNo">사업자등록번호 <span>(10자리)</span></label>
-            <input id="bizNo" name="bizNo" type="tel" inputmode="numeric" placeholder="000-00-00000" maxlength="12" autocomplete="off" enterkeyhint="next">
-            <p class="hint">국세청 사업자등록증의 10자리. 체크섬까지 자동 검증합니다.</p>
+            <label for="martName">마트 이름 <span>(선택)</span></label>
+            <input id="martName" name="martName" type="text" placeholder="마트 이름" maxlength="20" autocomplete="organization" enterkeyhint="next">
+            <p class="hint">비우면 '우리마트'로 시작하고, 작업실에서 바꿀 수 있습니다.</p>
           </div>
           <div class="field">
-            <label for="joinCode">연합회 가입 코드</label>
-            <input id="joinCode" name="joinCode" type="text" placeholder="예: MART2026" maxlength="20" autocapitalize="characters" enterkeyhint="go">
-            <p class="hint">연합회에서 안내받은 코드입니다. 신규 데모 기본 코드는 <b>MART2026</b>이며, 관리자가 코드를 바꾸면 안내받은 코드를 넣으세요. <b>이미 승인된 마트</b>는 코드 없이 사업자등록번호만으로 입장됩니다.</p>
+            <label for="bizNo">사업자등록번호 <span>(선택)</span></label>
+            <input id="bizNo" name="bizNo" type="tel" inputmode="numeric" placeholder="사업자등록번호" maxlength="12" autocomplete="off" enterkeyhint="go">
           </div>
           <div class="form-actions">
-            <button class="btn btn-primary btn-block" id="btnLogin" type="submit">마트연합회 회원으로 시작</button>
+            <button class="btn btn-primary btn-block" id="btnLogin" type="submit">가입 코드로 시작</button>
           </div>
         </form>
         <div class="or">또는</div>
@@ -88,7 +86,7 @@
 <main class="screen" id="screenStudio">
   <div class="wrap">
     <div class="studio-head">
-      <h1><span class="mart" id="martLabel">마트</span> POP 스튜디오</h1>
+      <h1><button class="mart" id="martLabel" type="button" title="눌러서 마트 이름 바꾸기">마트</button> POP 스튜디오</h1>
       <button class="btn btn-sm btn-ghost" id="btnBulk" type="button">📊 엑셀·CSV 일괄 제작</button>
       <button class="btn btn-sm btn-ghost" id="btnContacts" type="button">📱 POS 연락처 추출</button>
       <button class="btn btn-sm btn-ghost" id="btnHelp" type="button">💬 고객센터</button>
@@ -482,14 +480,14 @@
     <div class="upgrade">
       <span class="upgrade-badge">마트연합회 비회원 — 유료 플랜 안내</span>
       <h1>무료 체험 1회를 모두 사용했습니다</h1>
-      <p class="lead" id="upgradeLead">만든 POP는 그대로 저장하실 수 있습니다. 더 만들려면 마트연합회 가입 코드를 받으시거나 비회원 이용권을 신청해 주세요. 회원 마트는 계속 0원입니다.</p>
+      <p class="lead" id="upgradeLead">만든 POP는 그대로 저장하실 수 있습니다. 더 만들려면 마트 이름 · 사업자등록번호만 넣고 회원으로 시작하세요. 회원 마트는 계속 0원입니다.</p>
 
       <div class="plans" id="planList"></div>
 
       <div class="upgrade-grid">
         <div class="card request">
           <h3>이용권 · 가입 문의</h3>
-          <p class="sub">이 화면에서는 결제가 이뤄지지 않습니다. 아래 내용을 보내 주시면 연합회에서 가입 코드와 이용 조건을 안내드립니다.</p>
+          <p class="sub">이 화면에서는 결제가 이뤄지지 않습니다. 아래 내용을 보내 주시면 연합회에서 이용 조건을 안내드립니다.</p>
           <div class="req-row">
             <input id="upName" type="text" placeholder="마트 이름" maxlength="20">
             <input id="upBiz" type="tel" inputmode="numeric" placeholder="사업자등록번호 10자리" maxlength="12">
@@ -509,8 +507,8 @@
         </div>
 
         <div class="card request">
-          <h3>이미 가입 코드를 받으셨나요?</h3>
-          <p class="sub">로그인 화면에서 마트 이름 · 사업자등록번호 · 가입 코드를 넣으면 즉시 회원으로 전환되고, 체험 제한 없이 계속 쓰실 수 있습니다.</p>
+          <h3>회원 마트로 바로 시작하기</h3>
+          <p class="sub">로그인 화면에서 <b>마트 이름 + 사업자등록번호 10자리</b>만 넣으면 가입 코드 없이 즉시 회원 마트로 등록되고, 체험 제한 없이 계속 쓰실 수 있습니다.</p>
           <div class="actions">
             <button class="btn btn-dark" id="btnBackLogin" type="button">로그인 화면으로</button>
             <button class="btn btn-ghost" id="btnBackStudio" type="button">만든 POP 다시 보기</button>
@@ -702,7 +700,7 @@
         <details open><summary>사진이 POP에 안 들어가요</summary><p>사진마다 보안 설정이 달라 홈페이지가 직접 가져오지 못하는 경우가 있습니다. 구글에서 찾은 사진은 길게 눌러 저장한 뒤 <b>📎 사진 업로드</b>, 또는 복사해서 <b>Ctrl+V</b>로 붙여넣으면 들어갑니다.</p></details>
         <details><summary>저장 파일이 1MB가 넘어요</summary><p>이 앱은 저장 전에 자동으로 품질과 해상도를 낮춰 1MB 아래로 맞춥니다. 미리보기 아래 <b>용량 배지</b>에 실제 KB가 표시되고, ‘1MB 이하 ✓’가 뜨면 그대로 저장하시면 됩니다.</p></details>
         <details><summary>AI 문구가 안 나와요</summary><p>무료 AI가 잠시 붐빌 때가 있습니다. 그때는 내장 문구 엔진이 자동으로 대신 만들고, 버튼을 다시 누를 때마다 다른 문구가 나옵니다.</p></details>
-        <details><summary>로그인이 안 돼요</summary><p>사업자등록번호 10자리의 체크섬까지 확인합니다. 숫자 10자리를 정확히 넣었는지, 가입 코드가 맞는지 확인해 주세요. 승인된 마트는 코드 없이 입장됩니다.</p></details>
+        <details><summary>로그인이 안 돼요</summary><p>사업자등록번호 10자리의 체크섬까지 확인합니다. 숫자 10자리를 정확히 넣었는지 확인해 주세요. 가입 코드는 필요 없고, 마트 이름 + 사업자등록번호만으로 바로 등록·입장됩니다.</p></details>
         <details><summary>엑셀로 여러 장 만들 수 있나요?</summary><p>스튜디오의 <b>📊 엑셀·CSV 일괄 제작</b>에서 샘플 양식을 받아 채운 뒤 올리면 한 번에 최대 40장을 만들고 ZIP으로 받을 수 있습니다.</p></details>
         <details><summary>카톡 전단지는 어떻게 보내나요?</summary><p>트랙 2에서 전단지를 만들고 <b>📤 모바일 바로 공유</b>를 누르면 카카오톡이 열립니다. 단톡방·오픈채팅·1:1은 <b>0원</b>, 채널 게시물도 <b>0원</b>입니다. 지금 쓰는 5원대 텍스트 메시지에는 <b>🔗 웹 전단 링크</b> 한 줄만 붙이면 이미지 발송비 없이 같은 전단지를 보낼 수 있습니다.</p></details>
         <details><summary>웹 전단 링크는 어떻게 0원인가요?</summary><p>전단지 내용을 그림이 아니라 <b>주소 안에</b> 담습니다. 서버에 저장하는 것이 없어 비용이 들지 않고, 링크를 열면 그 자리에서 전단지가 그려집니다. 매장 QR도 같은 원리입니다. (직접 올린 사진은 링크에 담기지 않습니다)</p></details>
@@ -801,12 +799,21 @@
   <div class="gate">
     <div class="lock-ico">🔒</div>
     <h2 id="gateTitle">관리자 확인</h2>
-    <p>마트연합회 운영자 전용입니다. 비밀번호를 입력하세요.</p>
+    <p id="gateLead">마트연합회 운영자 전용입니다. 비밀번호를 입력하세요.</p>
     <input id="gateInput" type="password" inputmode="numeric" autocomplete="off" maxlength="12" aria-label="관리자 비밀번호">
     <div class="msg" id="gateMsg" role="alert"></div>
     <div class="actions">
       <button class="btn btn-ghost" id="gateCancel" type="button">닫기</button>
       <button class="btn btn-dark" id="gateGo" type="button">확인</button>
+    </div>
+    <button class="btn btn-ghost btn-block gate-bio" id="gateBio" type="button" hidden>👆 지문으로 열기</button>
+    <div class="gate-or" id="gateOr" hidden><span>또는 3×3 패턴</span></div>
+    <div class="pat-wrap" id="gatePatWrap" hidden>
+      <div class="pat-pad" id="gatePad" role="application" aria-label="3×3 패턴 자물쇠">
+        <canvas class="pat-canvas" id="gatePadCanvas"></canvas>
+        <span class="pat-dot" data-i="0"></span><span class="pat-dot" data-i="1"></span><span class="pat-dot" data-i="2"></span><span class="pat-dot" data-i="3"></span><span class="pat-dot" data-i="4"></span><span class="pat-dot" data-i="5"></span><span class="pat-dot" data-i="6"></span><span class="pat-dot" data-i="7"></span><span class="pat-dot" data-i="8"></span>
+      </div>
+      <div class="pat-status" id="gatePatStatus">점 4개 이상을 이어 그리세요</div>
     </div>
   </div>
 </div>
@@ -827,26 +834,29 @@
     <button class="tab" data-tab="security" role="tab">보안 · 로그</button>
     <button class="tab" data-tab="templates" role="tab">🔄 POP 틀</button>
     <button class="tab" data-tab="complaints" role="tab">📋 불편사항</button>
+    <button class="admin-tool" data-open="flyer" type="button">📱 카톡 전단지 <i>개발중</i></button>
+    <button class="admin-tool" data-open="contacts" type="button">👥 POS·고객관리</button>
   </div>
   <div class="admin-body">
     <div class="admin-in" id="adminRoot">
       <div class="tabpane on" data-pane="stores">
         <div class="abox">
-          <h3>승인 마트 추가</h3>
-          <p class="sub">승인 목록에 있는 마트는 가입 코드 없이 마트 이름 + 사업자등록번호로 입장합니다. 사업자등록번호는 체크섬으로 검증됩니다.</p>
+          <h3>승인 마트 추가 · 매장 코드 발급</h3>
+          <p class="sub">마트 이름으로 가게를 등록하고 <b>매장 코드</b>를 만들면, 그 가게는 코드 한 칸만 넣고 바로 로그인합니다. 코드를 비우면 목록에만 추가됩니다.</p>
           <div class="add-row">
             <input id="storeAddName" type="text" placeholder="마트 이름 (예: 행복마트)" maxlength="20">
-            <input id="storeAddBrn" type="tel" inputmode="numeric" placeholder="사업자등록번호 10자리" maxlength="12">
+            <input id="storeAddBrn" type="tel" inputmode="numeric" placeholder="사업자등록번호 10자리 (선택)" maxlength="12">
+            <input id="storeAddCode" type="text" placeholder="매장 코드 (선택)" maxlength="20" autocapitalize="characters">
             <button class="btn btn-dark" id="btnAddStore" type="button">승인 추가</button>
           </div>
           <div class="msg" id="storeMsg" role="alert" style="margin:12px 0 0"></div>
         </div>
         <div class="abox">
-          <h3>연합회 가입 코드</h3>
-          <p class="sub">신규 마트가 첫 등록 때 입력하는 공용 코드입니다. 바꾸면 이전 코드는 즉시 무효가 됩니다.</p>
+          <h3>연합회 공용 가입 코드</h3>
+          <p class="sub">모든 회원 가게가 함께 쓰는 기본 코드입니다(신규 데모 기본 <b>MART2026</b>). 가게별 코드는 아래 <b>승인 마트 목록</b>에서 <b>코드 발급</b>으로 만들거나 바꾸세요.</p>
           <div class="code-row">
             <span class="cur">현재 코드 <b id="curCode">—</b></span>
-            <input id="newCode" type="text" placeholder="새 코드" maxlength="20" autocapitalize="characters">
+            <input id="newCode" type="text" placeholder="새 공용 코드" maxlength="20" autocapitalize="characters">
             <button class="btn btn-ghost btn-sm" id="btnSetCode" type="button" style="height:44px">변경</button>
           </div>
           <div class="msg" id="codeMsg" role="alert" style="margin:12px 0 0"></div>
@@ -855,7 +865,7 @@
           <h3>승인 마트 목록</h3>
           <p class="sub" id="storeCount">—</p>
           <table class="tbl">
-            <thead><tr><th>마트</th><th>사업자등록번호</th><th>상태</th><th>등록</th><th></th></tr></thead>
+            <thead><tr><th>마트</th><th>사업자등록번호</th><th>가입 코드</th><th>상태</th><th>등록</th><th></th></tr></thead>
             <tbody id="storeRows"></tbody>
           </table>
         </div>
@@ -883,10 +893,34 @@
           <p class="sub">아래 항목은 이 화면에서 실제로 동작 중인 보호 장치입니다.</p>
           <div class="sec-grid">
             <div class="sec-item"><b>비밀번호 저장 방식 <span class="ok">PBKDF2-SHA256</span></b><span>솔트 + 15만 회 반복 해시. 평문은 코드·화면·저장소 어디에도 없습니다.</span></div>
-            <div class="sec-item"><b>오입력 잠금 <span class="ok">5회 / 15분</span></b><span>5회 연속 실패 시 15분 잠금. 남은 시간은 게이트에 표시됩니다.</span></div>
-            <div class="sec-item"><b>세션 자동 잠금 <span class="ok">15분</span></b><span>무동작 15분이면 잠금. 새로고침해도 관리자 세션은 복구되지 않습니다.</span></div>
+            <div class="sec-item"><b>오입력 잠금 <span class="ok">5회 / 15분</span></b><span>비밀번호·패턴 모두 5회 연속 실패 시 15분 잠금. 남은 시간은 잠금 화면에 표시됩니다.</span></div>
+            <div class="sec-item"><b>기기 자동 기억 <span id="trustState">—</span></b><span>한 번 인증한 기기는 30일 동안 로고 5탭·?adm=1 진입 때 비밀번호 없이 열립니다. 위의 <b>잠그기</b>를 누르면 기억이 지워집니다.</span></div>
+            <div class="sec-item"><b>세션 자동 잠금 <span class="ok">15분</span></b><span>무동작 15분이면 화면을 가립니다. 같은 기기에서는 다시 5탭으로 열면 인증 없이 이어집니다.</span></div>
             <div class="sec-item"><b>화면 변조 감시 <span class="ok">ON</span></b><span>관리자 패널 DOM 변조가 감지되면 즉시 잠그고 기록합니다.</span></div>
           </div>
+        </div>
+        <div class="abox">
+          <h3>이 기기 인증 · 잠금 방식</h3>
+          <p class="sub">등록하면 다음부터 로고 5탭·?adm=1 잠금 화면에서 비밀번호(100458) 없이 👆 지문이나 3×3 패턴으로 바로 열 수 있습니다. 한 번 인증한 기기는 30일 동안 기억되고, 위의 <b>잠그기</b>를 누르면 기억이 지워집니다.</p>
+          <div class="sec-grid">
+            <div class="sec-item"><b>지문 · 생체인증 <span id="bioBadge">—</span></b><span id="bioHelp">이 기기의 지문·얼굴인식(WebAuthn)으로 관리자 잠금을 열 수 있습니다.</span></div>
+            <div class="sec-item"><b>3×3 패턴 자물쇠 <span id="patBadge">—</span></b><span id="patHelp">최소 4점을 이어 만든 나만의 패턴으로 엽니다.</span></div>
+          </div>
+          <div class="act" style="margin-top:12px">
+            <button id="btnBioReg" type="button">👆 이 기기 지문 등록</button>
+            <button id="btnBioDel" type="button" class="warn" hidden>지문 해제</button>
+            <button id="btnPatReg" type="button">◈ 3×3 패턴 등록</button>
+            <button id="btnPatDel" type="button" class="warn" hidden>패턴 해제</button>
+            <button id="btnTrustDel" type="button" class="warn">기기 기억 지우기</button>
+          </div>
+          <div class="pat-wrap" id="setPatWrap" hidden>
+            <div class="pat-pad" id="setPatPad" role="application" aria-label="3×3 패턴 등록">
+              <canvas class="pat-canvas" id="setPatCanvas"></canvas>
+              <span class="pat-dot" data-i="0"></span><span class="pat-dot" data-i="1"></span><span class="pat-dot" data-i="2"></span><span class="pat-dot" data-i="3"></span><span class="pat-dot" data-i="4"></span><span class="pat-dot" data-i="5"></span><span class="pat-dot" data-i="6"></span><span class="pat-dot" data-i="7"></span><span class="pat-dot" data-i="8"></span>
+            </div>
+            <div class="pat-status" id="setPatStatus">패턴을 그리세요 (최소 4점) → 한 번 더 확인</div>
+          </div>
+          <div class="msg" id="lockMethodMsg" role="status"></div>
         </div>
         <div class="abox">
           <h3>보안 로그</h3>
@@ -971,6 +1005,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=1.4.1"></script>
+<script type="module" src="app.js?v=1.5.0"></script>
 </body>
 </html>

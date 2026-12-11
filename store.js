@@ -10,6 +10,9 @@ export const K = {
   session: P + 'session',
   templates: P + 'templates',
   complaints: P + 'complaints',
+  adminTrust: P + 'adminTrust',
+  patternLock: P + 'patternLock',
+  bioCred: P + 'bioCred',
 };
 
 export const DEFAULT_CODE = 'MART2026';
@@ -178,16 +181,69 @@ export function updateComplaint(id, patch) {
   return list[i];
 }
 
-/* ── 세션(탭 유지) ── */
+/* ── 세션(기기 기억) ──
+ * 예전에는 sessionStorage(탭 닫으면 사라짐)라서 새로 접속할 때마다 다시 로그인해야 했다.
+ * 이제는 localStorage에 1년 만료로 저장하고, 쓸 때마다 만료를 다시 늘린다(슬라이딩).
+ * 별도 로그아웃(clearSession)을 누르기 전까지는 로그인 화면을 건너뛴다. */
+export const SESSION_DAYS = 365;
+
 export function getSession() {
-  try {
-    const raw = sessionStorage.getItem(K.session);
-    return raw ? JSON.parse(raw) : null;
-  } catch (e) { return null; }
+  const now = Date.now();
+  let s = read(K.session, null);
+  if (s && s.exp && s.exp <= now) { s = null; try { localStorage.removeItem(K.session); } catch (e) {} }
+  if (!s) {
+    // 이전 버전(sessionStorage 시절) 세션 이어받기
+    try {
+      const raw = sessionStorage.getItem(K.session);
+      if (raw) s = JSON.parse(raw);
+    } catch (e) {}
+  }
+  if (!s || !s.mode || !s.name) return null;
+  const out = { mode: s.mode, name: s.name, brn: s.brn || '', at: s.at || now };
+  // 남은 기간이 30일보다 짧으면 다시 1년으로 연장해, 오래 쓰는 기기는 만료되지 않게 한다
+  if (!s.exp || s.exp - now < 30 * 864e5) setSession(out);
+  return out;
 }
+
 export function setSession(s) {
-  try { sessionStorage.setItem(K.session, JSON.stringify(s)); } catch (e) {}
+  const data = { mode: s.mode, name: s.name || '', brn: s.brn || '', at: s.at || Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 };
+  try { localStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
+  try { sessionStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
 }
+
 export function clearSession() {
+  try { localStorage.removeItem(K.session); } catch (e) {}
   try { sessionStorage.removeItem(K.session); } catch (e) {}
+}
+
+/* ── 관리자 기기 기억 (30일) ──
+ * 비밀번호로 한 번 잠금 해제한 기기는 30일 동안 5탭·?adm=1 진입 때 비밀번호 없이 열린다.
+ * '잠그기'(수동 잠금)를 누르면 이 기억을 지워 다음부터 비밀번호를 받는다. */
+export const ADMIN_TRUST_DAYS = 30;
+
+function randToken() {
+  try {
+    const b = new Uint8Array(16);
+    (self.crypto || window.crypto).getRandomValues(b);
+    return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
+  } catch (e) {
+    return Math.random().toString(36).slice(2) + Date.now().toString(36);
+  }
+}
+
+export function getAdminTrust() {
+  const t = read(K.adminTrust, null);
+  if (!t || !t.token) return null;
+  if (!t.exp || t.exp <= Date.now()) { clearAdminTrust(); return null; }
+  return t;
+}
+
+export function setAdminTrust() {
+  const t = { token: randToken(), at: Date.now(), exp: Date.now() + ADMIN_TRUST_DAYS * 864e5 };
+  write(K.adminTrust, t);
+  return t;
+}
+
+export function clearAdminTrust() {
+  try { localStorage.removeItem(K.adminTrust); } catch (e) {}
 }

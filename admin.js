@@ -3,6 +3,7 @@ import {
   stores, saveStores, settings, setCode, brnValid, fmtBrn, digits,
   log, getLogs, clearLogs, authState, authFail, authReset, MAX_FAILS, LOCK_MS,
   customTemplates, saveCustomTemplates, complaints, updateComplaint,
+  read, write, K, getAdminTrust, setAdminTrust, clearAdminTrust, ADMIN_TRUST_DAYS,
 } from './store.js';
 import { LAYOUT_KINDS, drawThumb } from './pop.js';
 import { allTemplates, baseTemplates } from './registry.js';
@@ -46,13 +47,208 @@ function constEq(a, b) {
   return diff === 0;
 }
 
+async function pbkdf2(text, salt) {
+  const enc = new TextEncoder();
+  const key = await crypto.subtle.importKey('raw', enc.encode(text), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'PBKDF2', salt, iterations: 150000, hash: 'SHA-256' }, key, 256);
+  return new Uint8Array(bits);
+}
+
 async function verifyPassword(pw) {
   if (!crypto || !crypto.subtle) throw new Error('이 브라우저는 보안 로그인(WebCrypto)을 지원하지 않습니다.');
-  const enc = new TextEncoder();
-  const key = await crypto.subtle.importKey('raw', enc.encode(pw), 'PBKDF2', false, ['deriveBits']);
-  const bits = await crypto.subtle.deriveBits(
-    { name: 'PBKDF2', salt: b64ToBytes(SALT_B64), iterations: 150000, hash: 'SHA-256' }, key, 256);
-  return constEq(new Uint8Array(bits), b64ToBytes(HASH_B64));
+  return constEq(await pbkdf2(pw, b64ToBytes(SALT_B64)), b64ToBytes(HASH_B64));
+}
+
+/* ── 3×3 패턴 자물쇠 ──
+ * 패턴은 점 번호를 이은 문자열("0-1-2-5")로 만들어 PBKDF2-SHA256(16바이트 솔트, 15만 회)로만 저장한다.
+ * 원본 패턴은 어디에도 남지 않고, 비교는 해시로만 한다. */
+const PATTERN_MIN = 4;
+
+function b64(bytes) {
+  let s = '';
+  for (let i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]);
+  return btoa(s);
+}
+function b64url(bytes) {
+  return b64(bytes).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function fromB64url(str) {
+  let s = String(str).replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  return b64ToBytes(s);
+}
+function randBytes(n) {
+  const b = new Uint8Array(n);
+  crypto.getRandomValues(b);
+  return b;
+}
+
+function getPattern() {
+  const p = read(K.patternLock, null);
+  return p && p.hash && p.salt ? p : null;
+}
+async function savePattern(seq) {
+  const salt = randBytes(16);
+  const hash = await pbkdf2(seq.join('-'), salt);
+  write(K.patternLock, { salt: b64(salt), hash: b64(hash), dots: seq.length, at: new Date().toISOString() });
+}
+function clearPattern() {
+  try { localStorage.removeItem(K.patternLock); } catch (e) {}
+}
+async function verifyPattern(seq) {
+  const p = getPattern();
+  if (!p) return false;
+  return constEq(await pbkdf2(seq.join('-'), b64ToBytes(p.salt)), b64ToBytes(p.hash));
+}
+
+/* ── 지문·생체인증 (WebAuthn 플랫폼 인증기) ──
+ * 서버 없는 HTTPS 사이트라 등록·인증은 모두 이 기기 안에서 끝난다(공개키는 기기 보안칩이 보관).
+ * credential ID만 localStorage에 남기고, 인증은 항상 '사용자 확인 필수(userVerification: required)'로 요청한다. */
+const RP_NAME = '마트연합회 POP 스튜디오';
+
+function getBio() {
+  const c = read(K.bioCred, null);
+  return c && c.id ? c : null;
+}
+function clearBio() {
+  try { localStorage.removeItem(K.bioCred); } catch (e) {}
+}
+async function bioAvailable() {
+  try {
+    if (!window.PublicKeyCredential) return false;
+    if (!/^https:$/.test(location.protocol) && location.hostname !== 'localhost') return false;
+    if (typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable !== 'function') return false;
+    return !!(await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable());
+  } catch (e) { return false; }
+}
+async function bioRegister() {
+  if (!window.PublicKeyCredential || !navigator.credentials) throw new Error('이 브라우저는 지문 인증(WebAuthn)을 지원하지 않습니다.');
+  const cred = await navigator.credentials.create({
+    publicKey: {
+      challenge: randBytes(32),
+      rp: { name: RP_NAME, id: location.hostname },
+      user: { id: randBytes(16), name: 'mart-union-admin', displayName: '마트연합회 관리자' },
+      pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+      authenticatorSelection: {
+        authenticatorAttachment: 'platform',
+        userVerification: 'required',
+        residentKey: 'preferred',
+        requireResidentKey: false,
+      },
+      timeout: 60000,
+      attestation: 'none',
+    },
+  });
+  if (!cred || !cred.rawId) throw new Error('지문 등록이 완료되지 않았습니다.');
+  write(K.bioCred, { id: b64url(new Uint8Array(cred.rawId)), at: new Date().toISOString() });
+  return true;
+}
+async function bioAssert() {
+  const c = getBio();
+  if (!c) throw new Error('이 기기에 등록된 지문이 없습니다.');
+  const res = await navigator.credentials.get({
+    publicKey: {
+      challenge: randBytes(32),
+      rpId: location.hostname,
+      allowCredentials: [{ type: 'public-key', id: fromB64url(c.id) }],
+      userVerification: 'required',
+      timeout: 60000,
+    },
+  });
+  return !!res;
+}
+
+/* 3×3 패턴 패드 (잠금 화면·설정 공용) */
+function initPad(pad, canvas, onDone) {
+  if (!pad || !canvas) return null;
+  const dots = Array.from(pad.querySelectorAll('.pat-dot'));
+  const ctx = canvas.getContext('2d');
+  let rects = [];
+  let seq = [];
+  let drawing = false;
+  let clearTimer = 0;
+
+  function sizeCanvas() {
+    const r = pad.getBoundingClientRect();
+    const dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.max(1, Math.round(r.width * dpr));
+    canvas.height = Math.max(1, Math.round(r.height * dpr));
+    canvas.style.width = `${r.width}px`;
+    canvas.style.height = `${r.height}px`;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function cacheRects() {
+    rects = dots.map((d) => {
+      const r = d.getBoundingClientRect();
+      return { x: r.left + r.width / 2, y: r.top + r.height / 2, r: Math.max(14, r.width / 2) };
+    });
+  }
+  function paint() {
+    const r = pad.getBoundingClientRect();
+    ctx.clearRect(0, 0, r.width, r.height);
+    if (!seq.length) return;
+    ctx.strokeStyle = 'rgba(225,29,46,.72)';
+    ctx.lineWidth = 5;
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    seq.forEach((i, k) => {
+      const p = rects[i];
+      if (!p) return;
+      const x = p.x - r.left, y = p.y - r.top;
+      if (k === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.stroke();
+  }
+  function mark() {
+    dots.forEach((d, i) => d.classList.toggle('on', seq.includes(i)));
+  }
+  function hit(x, y) {
+    for (let i = 0; i < rects.length; i++) {
+      const p = rects[i];
+      const dx = x - p.x, dy = y - p.y;
+      const reach = p.r * 2.2;
+      if (dx * dx + dy * dy <= reach * reach) return i;
+    }
+    return -1;
+  }
+  function begin(e) {
+    if (drawing) return;
+    drawing = true;
+    clearInterval(clearTimer);
+    seq = [];
+    sizeCanvas();
+    cacheRects();
+    mark();
+    paint();
+    try { pad.setPointerCapture(e.pointerId); } catch (_) {}
+    add(e);
+  }
+  function add(e) {
+    if (!drawing) return;
+    const i = hit(e.clientX, e.clientY);
+    if (i >= 0 && !seq.includes(i)) { seq.push(i); mark(); paint(); }
+  }
+  function finish(e) {
+    if (!drawing) return;
+    drawing = false;
+    try { if (e && e.pointerId != null) pad.releasePointerCapture(e.pointerId); } catch (_) {}
+    const out = seq.slice();
+    clearTimer = setTimeout(() => { seq = []; mark(); paint(); }, 320);
+    if (out.length) onDone(out);
+  }
+
+  pad.addEventListener('pointerdown', begin);
+  pad.addEventListener('pointermove', add);
+  pad.addEventListener('pointerup', finish);
+  pad.addEventListener('pointercancel', finish);
+  pad.addEventListener('contextmenu', (e) => e.preventDefault());
+  window.addEventListener('resize', () => { if (pad.offsetParent) { sizeCanvas(); cacheRects(); } });
+  return {
+    reset() { seq = []; drawing = false; mark(); paint(); },
+    refresh() { if (pad.offsetParent) { sizeCanvas(); cacheRects(); } },
+  };
 }
 
 /* ── 게이트 ── */
@@ -67,11 +263,18 @@ function fmtLeft(ms) {
   return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
 }
 
+function adminTrusted() {
+  const t = getAdminTrust();
+  return !!(t && t.token);
+}
+
 function refreshGateLock() {
   const a = authState();
   const locked = a.lockUntil && a.lockUntil > Date.now();
   $('gateInput').disabled = !!locked;
   $('gateGo').disabled = !!locked;
+  const patWrap = $('gatePatWrap');
+  if (patWrap) patWrap.classList.toggle('locked', !!locked);
   if (locked) {
     gateMsg(`비밀번호를 5회 잘못 입력했습니다.<br>잠금 해제까지 <span class="lock-timer">${fmtLeft(a.lockUntil - Date.now())}</span>`, 'err');
   }
@@ -79,9 +282,17 @@ function refreshGateLock() {
 }
 
 function openGate() {
+  /* 이 기기에서 한 번 인증했으면(30일 기억) 비밀번호 창 없이 바로 관리자 화면 */
+  if (adminTrusted()) {
+    closeGate();
+    log('UNLOCK', '기기 기억(30일)으로 관리자 잠금 해제 — 비밀번호 없이 진입');
+    unlock(false);
+    return;
+  }
   $('adminGate').classList.add('on');
   $('gateInput').value = '';
   gateMsg('');
+  refreshLockMethods();
   const locked = refreshGateLock();
   if (!locked) setTimeout(() => $('gateInput').focus(), 60);
   clearInterval(gateTimer);
@@ -142,7 +353,8 @@ async function tryUnlock() {
 }
 
 /* ── 세션 ── */
-function unlock() {
+function unlock(remember) {
+  if (remember !== false) setAdminTrust(); // 이 기기를 30일 기억
   unlocked = true;
   lastActivity = Date.now();
   guardToken = Math.random().toString(36).slice(2) + Date.now().toString(36);
@@ -150,20 +362,23 @@ function unlock() {
   $('adminPanel').classList.add('on');
   $('adminPanel').setAttribute('aria-hidden', 'false');
   renderAll();
+  refreshLockSettings();
   startTick();
   startGuard();
-  log('UNLOCK', '관리자 잠금 해제 · 세션 시작 (자동 잠금 15분)');
+  log('UNLOCK', '관리자 잠금 해제 · 세션 시작 (자동 잠금 15분 · 기기 기억 30일)');
 }
 
-function lock(reason, silent) {
+function lock(reason, silent, forget) {
   if (!unlocked) return;
   unlocked = false;
+  if (forget) clearAdminTrust(); // 수동 잠금 = 이 기기 기억도 삭제
   stopTick();
   stopGuard();
   $('adminPanel').classList.remove('on');
   $('adminPanel').setAttribute('aria-hidden', 'true');
-  if (reason) log('SYS', `관리자 잠금 — ${reason}`);
-  if (!silent) toast('관리자 화면을 잠갔습니다.');
+  document.body.classList.remove('admin-mode'); // 관리자 전용 도구(전단지·POS)도 함께 숨긴다
+  if (reason) log('SYS', `관리자 잠금 — ${reason}${forget ? ' (기기 기억 삭제)' : ''}`);
+  if (!silent) toast(forget ? '관리자 화면을 잠갔습니다. 이 기기의 자동 기억도 지워졌습니다.' : '관리자 화면을 잠갔습니다.');
 }
 
 function startTick() {
@@ -254,7 +469,7 @@ function renderStores() {
   if (!list.length) {
     const tr = el('tr');
     const td = el('td', 'empty', '아직 승인된 마트가 없습니다.');
-    td.colSpan = 5;
+    td.colSpan = 6;
     tr.appendChild(td); body.appendChild(tr);
     return;
   }
@@ -262,6 +477,21 @@ function renderStores() {
     const tr = el('tr');
     tr.appendChild(el('td', '', s.name + (s.demo ? ' (예시)' : '')));
     tr.appendChild(el('td', 'mono', fmtBrn(s.brn)));
+
+    /* 매장별 가입 코드 — 누르면 복사 */
+    const codeTd = el('td', 'mono');
+    const code = String(s.code || '').toUpperCase();
+    const codeTag = el('span', code ? 'code-chip' : 'code-none', code || '미발급');
+    if (code) {
+      codeTag.title = '누르면 복사';
+      codeTag.addEventListener('click', () => {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => toast(`${s.name} 코드 ${code} 복사됨`)).catch(() => toast(code));
+        } else toast(code);
+      });
+    }
+    codeTd.appendChild(codeTag);
+    tr.appendChild(codeTd);
 
     const stWrap = el('td');
     const st = el('span', 'state ' + (s.status === 'active' ? 'on' : 'off'), s.status === 'active' ? '승인' : '정지');
@@ -276,6 +506,10 @@ function renderStores() {
     bToggle.type = 'button';
     bToggle.addEventListener('click', () => toggleStore(idx));
     actWrap.appendChild(bToggle);
+    const bCode = el('button', '', code ? '코드 재발급' : '코드 발급');
+    bCode.type = 'button';
+    bCode.addEventListener('click', () => issueCode(idx));
+    actWrap.appendChild(bCode);
     const bDel = el('button', 'warn', '삭제');
     bDel.type = 'button';
     bDel.addEventListener('click', () => removeStore(idx));
@@ -311,24 +545,57 @@ function removeStore(idx) {
   toast('삭제했습니다.');
 }
 
+function genStoreCode() {
+  const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const wrong = stores().map((s) => String(s.code || '').toUpperCase());
+  for (let tries = 0; tries < 50; tries++) {
+    const r = new Uint32Array(6);
+    crypto.getRandomValues(r);
+    let out = '';
+    for (let i = 0; i < 6; i++) out += A[r[i] % A.length];
+    if (!wrong.includes(out) && out !== settings().code) return out;
+  }
+  return `M${Date.now().toString(36).toUpperCase().slice(-5)}`;
+}
+
+function issueCode(idx) {
+  const list = stores();
+  const s = list[idx];
+  if (!s) return;
+  const code = genStoreCode();
+  if (s.code && !window.confirm(`${s.name} 의 기존 코드 ${s.code} 를 새 코드 ${code} 로 바꿀까요?\n이전 코드는 즉시 무효가 됩니다.`)) return;
+  s.code = code;
+  s.codeAt = new Date().toISOString();
+  saveStores(list);
+  log('CODE', `${s.name} 매장 코드 발급 → ${code}`);
+  renderStores();
+  markTree($('adminRoot'));
+  toast(`${s.name} 가입 코드: ${code}`);
+}
+
 function addStore() {
   const name = String($('storeAddName').value || '').trim().replace(/\s+/g, ' ');
   const brn = digits($('storeAddBrn').value);
+  const rawCode = String($('storeAddCode').value || '').trim().toUpperCase();
   const msg = $('storeMsg');
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
   if (name.length < 2) return say('err', '마트 이름을 2자 이상 입력해 주세요.');
-  if (brn.length !== 10) return say('err', '사업자등록번호 10자리를 입력해 주세요.');
-  if (!brnValid(brn)) return say('err', '사업자등록번호 체크섬이 맞지 않습니다. 번호를 확인해 주세요.');
+  if (brn && brn.length !== 10) return say('err', '사업자등록번호는 숫자 10자리입니다. (모르면 비워 두세요)');
+  if (brn && !brnValid(brn)) return say('err', '사업자등록번호 체크섬이 맞지 않습니다. 번호를 확인해 주세요.');
+  if (rawCode && !/^[A-Z0-9-]{4,20}$/.test(rawCode)) return say('err', '매장 코드는 영문·숫자 4~20자로 정해 주세요.');
   const list = stores();
-  if (list.some((s) => s.name.replace(/\s+/g, ' ') === name && digits(s.brn) === brn)) {
-    return say('err', '이미 등록된 마트입니다.');
+  if (list.some((s) => s.name.replace(/\s+/g, ' ') === name)) return say('err', '이미 등록된 마트 이름입니다.');
+  if (rawCode && (list.some((s) => String(s.code || '').toUpperCase() === rawCode) || rawCode === settings().code)) {
+    return say('err', '다른 곳에서 쓰는 코드입니다. 다른 코드를 넣어 주세요.');
   }
-  list.push({ name, brn, status: 'active', plan: '연합회 정회원', created: new Date().toISOString() });
+  const code = rawCode || genStoreCode();
+  list.push({ name, brn, code, status: 'active', plan: '연합회 정회원', created: new Date().toISOString() });
   saveStores(list);
-  log('STORE', `승인 마트 추가: ${name} (${fmtBrn(brn)})`);
+  log('STORE', `승인 마트 추가: ${name} (${brn ? fmtBrn(brn) : '사업자번호 없음'}) · 코드 ${code}`);
   $('storeAddName').value = '';
   $('storeAddBrn').value = '';
-  say('ok', `${name} 을(를) 승인 목록에 추가했습니다. 이제 가입 코드 없이 입장합니다.`);
+  $('storeAddCode').value = '';
+  say('ok', `${name} 을(를) 추가했습니다. 가입 코드는 ${code} 입니다.`);
   renderStores();
   markTree($('adminRoot'));
 }
@@ -343,12 +610,13 @@ function changeCode() {
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
   if (!/^[A-Z0-9-]{4,20}$/.test(v)) return say('err', '코드는 영문·숫자 4~20자로 정해 주세요.');
   if (v === settings().code) return say('err', '지금과 같은 코드입니다.');
+  if (stores().some((s) => String(s.code || '').toUpperCase() === v)) return say('err', '매장별 코드로 쓰이는 값입니다. 다른 코드를 정해 주세요.');
   setCode(v);
   $('newCode').value = '';
   renderCode();
   markTree($('adminRoot'));
-  say('ok', `가입 코드를 ${v} 로 바꿨습니다. 이전 코드는 즉시 무효입니다.`);
-  toast('가입 코드를 변경했습니다.');
+  say('ok', `공용 가입 코드를 ${v} 로 바꿨습니다. 이전 코드는 즉시 무효입니다.`);
+  toast('공용 가입 코드를 변경했습니다.');
 }
 
 function renderLogs() {
@@ -668,6 +936,73 @@ function mailAllComplaints() {
   window.location.href = `mailto:wewinjps@gmail.com?subject=${encodeURIComponent(`[POP 스튜디오] 불편 접수 ${list.length}건`)}&body=${encodeURIComponent(body)}`;
 }
 
+function lockMsg(kind, t) {
+  const m = $('lockMethodMsg');
+  if (!m) return;
+  m.className = 'msg on ' + kind;
+  m.textContent = t;
+}
+
+/* ── 잠금 화면 구성(지문·패턴) ── */
+let gatePadApi = null;
+
+async function refreshLockMethods() {
+  const hasPat = !!getPattern();
+  const hasBio = !!getBio() && (await bioAvailable());
+  const bioBtn = $('gateBio');
+  const patWrap = $('gatePatWrap');
+  const orEl = $('gateOr');
+  const lead = $('gateLead');
+  if (bioBtn) bioBtn.hidden = !hasBio;
+  if (patWrap) {
+    patWrap.hidden = !hasPat;
+    if (hasPat && gatePadApi) setTimeout(() => gatePadApi.refresh(), 30);
+  }
+  if (orEl) orEl.hidden = !(hasPat || hasBio);
+  if (lead) {
+    lead.textContent = hasPat
+      ? '비밀번호를 입력하거나, 아래 3×3 패드에 패턴을 그리세요.'
+      : (hasBio ? '비밀번호를 입력하거나, 👆 지문으로 바로 열 수 있습니다.' : '마트연합회 운영자 전용입니다. 비밀번호를 입력하세요.');
+  }
+}
+
+/* ── 보안 탭: 이 기기 인증 상태 ── */
+async function refreshLockSettings() {
+  const t = getAdminTrust();
+  if ($('trustState')) {
+    $('trustState').textContent = t ? `${Math.max(1, Math.ceil((t.exp - Date.now()) / 864e5))}일 남음` : '꺼짐';
+    $('trustState').className = t ? 'ok' : 'off';
+  }
+  const pat = getPattern();
+  if ($('patBadge')) {
+    $('patBadge').textContent = pat ? `등록됨 · ${pat.dots}점` : '미등록';
+    $('patBadge').className = pat ? 'ok' : 'off';
+  }
+  if ($('patHelp')) {
+    $('patHelp').textContent = pat
+      ? '잠금 화면 패드에 같은 패턴을 그리면 열립니다. 비밀번호와 같은 5회/15분 잠금이 적용됩니다.'
+      : '등록하면 잠금 화면에 패드가 나오고, 비밀번호 대신 패턴으로 바로 열 수 있습니다. (최소 4점) ';
+  }
+  if ($('btnPatDel')) $('btnPatDel').hidden = !pat;
+  if ($('btnPatReg')) $('btnPatReg').hidden = !!pat;
+
+  const reg = getBio();
+  const avail = await bioAvailable();
+  if ($('bioBadge')) {
+    $('bioBadge').textContent = reg ? '등록됨' : (avail ? '등록 가능' : '지원 안 됨');
+    $('bioBadge').className = reg ? 'ok' : 'off';
+  }
+  if ($('bioHelp')) {
+    $('bioHelp').textContent = !avail
+      ? '이 브라우저·기기에서는 지문 인증을 쓸 수 없습니다. HTTPS·Chrome/Safari 최신버전에서 이 기기에 지문을 먼저 등록해 두세요.'
+      : (reg
+        ? '잠금 화면에서 👆 버튼을 누르고 지문을 인식하면 바로 열립니다.'
+        : '이 기기의 지문·얼굴인식으로 관리자 잠금을 열 수 있습니다.');
+  }
+  if ($('btnBioReg')) $('btnBioReg').hidden = !avail || !!reg;
+  if ($('btnBioDel')) $('btnBioDel').hidden = !reg;
+}
+
 /* ── 초기화 ── */
 export function initAdmin(o) {
   opts = o || {};
@@ -729,13 +1064,147 @@ export function initAdmin(o) {
   $('gateCancel').addEventListener('click', closeGate);
   $('adminGate').addEventListener('click', (e) => { if (e.target === $('adminGate')) closeGate(); });
 
+  /* 잠금 화면 — 3×3 패턴 패드 */
+  const patSay = (id) => (t, k) => {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = t;
+    el.className = 'pat-status' + (k ? ' ' + k : '');
+  };
+  const gatePatSay = patSay('gatePatStatus');
+  gatePadApi = initPad($('gatePad'), $('gatePadCanvas'), async (seq) => {
+    const a = authState();
+    if (a.lockUntil && a.lockUntil > Date.now()) { refreshGateLock(); gatePatSay('오입력 5회 — 15분 뒤에 다시 해 주세요.', 'err'); return; }
+    if (seq.length < PATTERN_MIN) { gatePatSay(`점 ${PATTERN_MIN}개 이상을 이어 그리세요. (지금 ${seq.length}개)`, 'err'); return; }
+    gatePatSay('확인 중…');
+    try {
+      if (await verifyPattern(seq)) {
+        authReset();
+        closeGate();
+        unlock();
+        return;
+      }
+      const st = authFail();
+      if (st.lockUntil && st.lockUntil > Date.now()) {
+        refreshGateLock();
+        gatePatSay('패턴 5회 오류 — 15분 잠금', 'err');
+        openGate();
+      } else {
+        gatePatSay(`패턴이 맞지 않습니다. ${MAX_FAILS - st.fails}회 남았습니다.`, 'err');
+      }
+    } catch (e) {
+      gatePatSay(e && e.message ? e.message : '확인 중 오류가 발생했습니다.', 'err');
+    }
+  });
+
+  /* 잠금 화면 — 지문 */
+  if ($('gateBio')) {
+    $('gateBio').addEventListener('click', async () => {
+      const a = authState();
+      if (a.lockUntil && a.lockUntil > Date.now()) { refreshGateLock(); return; }
+      const btn = $('gateBio');
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '👆 지문 확인 중…';
+      try {
+        if (await bioAssert()) { authReset(); closeGate(); unlock(); }
+      } catch (e) {
+        gateMsg(e && e.name === 'NotAllowedError'
+          ? '지문 인식이 취소되었습니다. 다시 눌러 주세요.'
+          : ((e && e.message) || '지문 인증에 실패했습니다.'), 'err');
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    });
+  }
+
+  /* 보안 탭 — 패턴·지문·기기 기억 설정 */
+  let patFirst = null;
+  const setPatSay = patSay('setPatStatus');
+  initPad($('setPatPad'), $('setPatCanvas'), async (seq) => {
+    if (seq.length < PATTERN_MIN) { patFirst = null; setPatSay(`점 ${PATTERN_MIN}개 이상을 이어 그리세요. (지금 ${seq.length}개)`, 'err'); return; }
+    if (!patFirst) { patFirst = seq.slice(); setPatSay('한 번 더 같은 패턴을 그려 확인해 주세요.', 'info'); return; }
+    if (patFirst.join('-') !== seq.join('-')) { patFirst = null; setPatSay('두 번 그린 패턴이 다릅니다. 처음부터 다시 그려 주세요.', 'err'); return; }
+    patFirst = null;
+    try {
+      await savePattern(seq);
+      $('setPatWrap').hidden = true;
+      lockMsg('ok', '3×3 패턴을 등록했습니다. 잠금 화면에서 패턴으로 바로 열 수 있습니다.');
+      log('PATTERN', `관리자 3×3 패턴 등록 (${seq.length}점)`);
+    } catch (e) {
+      lockMsg('err', '패턴 저장에 실패했습니다. 브라우저 저장 공간을 확인해 주세요.');
+    }
+    refreshLockSettings();
+    markTree($('adminRoot'));
+  });
+  $('btnPatReg').addEventListener('click', () => {
+    patFirst = null;
+    $('setPatWrap').hidden = false;
+    setPatSay(`패턴을 그리세요 (최소 ${PATTERN_MIN}점) → 한 번 더 확인`, '');
+    setTimeout(() => { const w = $('setPatWrap'); if (w.scrollIntoView) w.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 30);
+  });
+  $('btnPatDel').addEventListener('click', () => {
+    if (!window.confirm('3×3 패턴을 해제할까요? 비밀번호로만 열게 됩니다.')) return;
+    clearPattern();
+    patFirst = null;
+    $('setPatWrap').hidden = true;
+    lockMsg('ok', '3×3 패턴을 해제했습니다.');
+    log('PATTERN', '관리자 3×3 패턴 해제');
+    refreshLockSettings();
+    markTree($('adminRoot'));
+  });
+  $('btnBioReg').addEventListener('click', async () => {
+    const btn = $('btnBioReg');
+    btn.disabled = true;
+    try {
+      await bioRegister();
+      lockMsg('ok', '이 기기 지문을 등록했습니다. 잠금 화면에서 👆 지문으로 바로 열 수 있습니다.');
+      log('BIO', '관리자 지문(WebAuthn) 등록');
+    } catch (e) {
+      const m = e && e.name === 'NotAllowedError'
+        ? '지문 등록이 취소되었습니다. 다시 시도해 주세요.'
+        : ((e && e.message) || '지문 등록에 실패했습니다.');
+      lockMsg('err', m);
+    } finally {
+      btn.disabled = false;
+      refreshLockSettings();
+      markTree($('adminRoot'));
+    }
+  });
+  $('btnBioDel').addEventListener('click', () => {
+    if (!window.confirm('이 기기의 지문 인증을 해제할까요?')) return;
+    clearBio();
+    lockMsg('ok', '지문 인증을 해제했습니다.');
+    log('BIO', '관리자 지문(WebAuthn) 해제');
+    refreshLockSettings();
+    markTree($('adminRoot'));
+  });
+  if ($('btnTrustDel')) {
+    $('btnTrustDel').addEventListener('click', () => {
+      if (!window.confirm('이 기기의 관리자 자동 기억(30일)을 지울까요? 다시 들어올 때 비밀번호·패턴·지문이 필요합니다.')) return;
+      clearAdminTrust();
+      lockMsg('ok', '이 기기의 관리자 자동 기억을 지웠습니다.');
+      log('SYS', '관리자 기기 기억(30일) 삭제');
+      refreshLockSettings();
+    });
+  }
+  refreshLockSettings();
+
   document.querySelectorAll('.tab').forEach((b) => b.addEventListener('click', () => setTab(b.dataset.tab)));
+  /* 관리자 전용 도구(카톡 전단지·POS·고객관리) 열기 */
+  document.querySelectorAll('.admin-tool').forEach((b) => b.addEventListener('click', () => {
+    const panel = $('adminPanel');
+    panel.classList.remove('on');
+    panel.setAttribute('aria-hidden', 'true');
+    if (typeof opts.onTool === 'function') opts.onTool(b.dataset.open);
+  }));
   $('btnAddStore').addEventListener('click', addStore);
+  $('btnSetCode').addEventListener('click', changeCode);
   $('storeAddBrn').addEventListener('input', (e) => {
     const d = digits(e.target.value).slice(0, 10);
     e.target.value = fmtBrn(d);
   });
-  $('btnSetCode').addEventListener('click', changeCode);
   $('btnSaveTpl').addEventListener('click', saveTemplate);
   $('btnTplNew').addEventListener('click', () => {
     editingId = '';
@@ -755,7 +1224,7 @@ export function initAdmin(o) {
     if (!window.confirm('보안 로그를 모두 지울까요? 되돌릴 수 없습니다.')) return;
     clearLogs(); renderLogs(); markTree($('adminRoot')); toast('로그를 비웠습니다.');
   });
-  $('btnAdminLock').addEventListener('click', () => lock('운영자 수동 잠금'));
+  $('btnAdminLock').addEventListener('click', () => lock('운영자 수동 잠금', false, true));
   $('btnAdminStudio').addEventListener('click', () => {
     $('adminPanel').classList.remove('on');
     $('adminPanel').setAttribute('aria-hidden', 'true');

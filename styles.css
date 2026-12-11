@@ -125,6 +125,10 @@ a{color:inherit}
 .studio-head{display:flex; align-items:flex-end; gap:14px; flex-wrap:wrap; margin:2px 0 16px}
 .studio-head h1{margin:0; font-size:clamp(21px,2.6vw,28px); letter-spacing:-.03em}
 .studio-head .mart{color:var(--red)}
+button.mart{background:none; border:0; padding:0 2px; font:inherit; color:var(--red); cursor:pointer;
+  border-bottom:2px dotted rgba(225,29,46,.4); -webkit-tap-highlight-color:transparent}
+button.mart:hover{border-bottom-color:var(--red)}
+button.mart:active{transform:scale(.99)}
 .studio-head .meta{font-size:12.5px; color:var(--muted); margin-left:auto; display:flex; gap:8px; align-items:center; flex-wrap:wrap}
 .notice{
   display:none;margin:0 0 14px;padding:12px 14px;border-radius:13px;font-size:13px;font-weight:600;
@@ -271,7 +275,7 @@ a{color:inherit}
 .overlay{position:fixed; inset:0; z-index:90; display:none; align-items:center; justify-content:center; padding:18px;
   background:rgba(14,16,21,.62); backdrop-filter:blur(6px)}
 .overlay.on{display:flex}
-.gate{width:100%; max-width:360px; background:#fff; border-radius:20px; padding:24px; box-shadow:var(--shadow-lg); animation:pop .18s ease-out}
+.gate{width:100%; max-width:360px; background:#fff; border-radius:20px; padding:24px; box-shadow:var(--shadow-lg); animation:pop .18s ease-out; max-height:94vh; overflow:auto}
 @keyframes pop{from{transform:scale(.96); opacity:0} to{transform:scale(1); opacity:1}}
 .gate .lock-ico{width:44px;height:44px;border-radius:13px;background:#14161C;color:#fff;display:grid;place-items:center;font-size:19px;margin-bottom:14px}
 .gate h2{margin:0 0 6px; font-size:18px; letter-spacing:-.02em}
@@ -282,6 +286,24 @@ a{color:inherit}
 .gate .actions{display:flex; gap:8px; margin-top:14px}
 .gate .actions .btn{flex:1}
 .gate .lock-timer{font-variant-numeric:tabular-nums; font-weight:800; color:var(--red-d)}
+
+/* 잠금 화면 — 지문 · 3×3 패턴 */
+.gate-bio{margin-top:10px}
+.gate-or{display:flex; align-items:center; gap:10px; margin:14px 0 10px; color:var(--muted); font-size:11.5px; font-weight:700}
+.gate-or::before,.gate-or::after{content:''; flex:1; height:1px; background:var(--line)}
+.pat-wrap[hidden]{display:none}
+.pat-wrap.locked{opacity:.45; pointer-events:none; filter:grayscale(1)}
+.pat-pad{position:relative; width:100%; max-width:252px; aspect-ratio:1/1; margin:0 auto; display:grid;
+  grid-template-columns:repeat(3,1fr); grid-template-rows:repeat(3,1fr); gap:6px; padding:12px;
+  border-radius:16px; background:#FFF7F7; border:1px solid var(--line);
+  touch-action:none; -webkit-user-select:none; user-select:none; cursor:crosshair}
+.pat-canvas{position:absolute; inset:0; width:100%; height:100%; pointer-events:none; z-index:2}
+.pat-dot{position:relative; z-index:1; display:block; width:22px; height:22px; margin:auto; border-radius:50%;
+  background:#E5DAD8; transition:background .12s ease, transform .12s ease, box-shadow .12s ease}
+.pat-dot.on{background:var(--red); transform:scale(1.3); box-shadow:0 0 0 8px rgba(225,29,46,.14)}
+.pat-status{font-size:11.5px; font-weight:700; color:var(--muted); text-align:center; margin-top:9px}
+.pat-status.err{color:#A3121F}
+.pat-status.info{color:#0B6A40}
 
 /* ── 관리자 패널 ── */
 .admin{position:fixed; inset:0; z-index:95; background:#F6F4EF; display:none; flex-direction:column}
@@ -302,7 +324,7 @@ a{color:inherit}
 .abox{background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px; margin-bottom:14px}
 .abox h3{margin:0 0 4px; font-size:14px}
 .abox .sub{margin:0 0 14px; font-size:12px; color:var(--muted); line-height:1.55}
-.abox .add-row{display:grid; grid-template-columns:1fr 1fr auto; gap:8px}
+.abox .add-row{display:grid; grid-template-columns:1fr 1fr 1fr auto; gap:8px}
 .abox .add-row input{height:44px; border:1px solid var(--line); border-radius:11px; padding:0 12px; font-size:14px; font-family:inherit; background:#FFFDFA; min-width:0}
 .abox .add-row .btn{height:44px}
 .tbl{width:100%; border-collapse:collapse; font-size:13px}
@@ -334,6 +356,7 @@ a{color:inherit}
 .sec-item b{display:block; font-size:12px; margin-bottom:3px}
 .sec-item span{font-size:11.5px; color:var(--muted); line-height:1.5}
 .sec-item .ok{color:#0B6A40; font-weight:800}
+.sec-item .off{color:#A3121F; font-weight:800}
 
 /* ── 토스트 ── */
 .toast-wrap{position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:120; display:flex; flex-direction:column; gap:8px; align-items:center; pointer-events:none; width:calc(100% - 32px); max-width:420px}
@@ -417,6 +440,18 @@ a{color:inherit}
 .track-tab.on{background:var(--ink); box-shadow:0 6px 16px rgba(20,22,28,.18)}
 .track-tab.on b{color:#FFD9DC}
 .track-tab.on span{color:#fff}
+
+/* 일반 사용자 화면에는 POP 트랙만 — 카톡 전단지·POS는 관리자 모드 전용 */
+.track-tab[data-track="flyer"]{display:none}
+#btnContacts{display:none}
+body.admin-mode .track-tab[data-track="flyer"]{display:flex}
+body.admin-mode #btnContacts{display:inline-flex}
+
+/* 관리자 전용 도구 버튼 (관리자 탭 바) */
+.admin-tool{display:inline-flex; align-items:center; gap:5px; border:1px solid #E9C9A8; background:#FFF6E8; color:#8A5A12;
+  border-radius:999px; padding:7px 13px; font-size:12px; font-weight:800; font-family:inherit; cursor:pointer; white-space:nowrap}
+.admin-tool i{font-style:normal; font-size:10px; font-weight:800; color:#B07A2A}
+.admin-tool:hover{background:#FFEFD6}
 
 /* 칸·테마 */
 .cell-row{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:10px}
