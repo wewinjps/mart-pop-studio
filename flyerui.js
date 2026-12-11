@@ -941,6 +941,7 @@ async function save() {
   if (enc.blob.size > MAX_BYTES) { api.toast('1MB를 넘어 저장을 멈췄습니다.'); return; }
   download(enc.blob, flyerFileName(data()));
   api.log('FLYER', `${data().mart} · ${F.cells}칸 · ${F.title} · ${kb(enc.blob.size)} · ${api.getMode()}`);
+  api.bumpWorks?.('flyer');
   api.toast(`전단지 저장 완료 · ${kb(enc.blob.size)}`);
   api.consumeTrial?.();
 }

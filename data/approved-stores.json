@@ -1,0 +1,11 @@
+{
+  "app": "mart-pop-studio",
+  "kind": "approved-stores",
+  "version": "1.5.7",
+  "updated": "2026-12-11",
+  "memo": "관리자 화면 [승인 목록 기기 간 공유]에서 내보낸 파일을 이 자리에 덮어쓰면 모든 마트 기기에 승인 목록이 반영됩니다. phone(숫자만)이 곧 비밀번호입니다.",
+  "stores": [
+    { "name": "예시마트", "org": "대경마트연합회", "phone": "", "status": "active", "plan": "연합회 정회원", "demo": true },
+    { "name": "데모마트", "org": "대경마트연합회", "phone": "", "status": "active", "plan": "연합회 정회원", "demo": true }
+  ]
+}

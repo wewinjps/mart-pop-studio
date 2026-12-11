@@ -5,7 +5,7 @@ export const BRAND = {
   studio: 'POP 스튜디오',
   mark: 'MU',
   contact: 'wewinjps@gmail.com',
-  version: '1.5.6',
+  version: '1.5.7',
 };
 
 /* 품목 카탈로그: 사진 파일은 photos/<id>.jpg (Pollinations 실사 생성·저장소 동봉) */
@@ -92,7 +92,7 @@ export const PLANS = [
   {
     id: 'member', tag: '추천', name: '연합회 가입 마트',
     price: '0원', period: '평생 무료',
-    lines: ['마트 이름 + 사업자등록번호로 즉시 로그인', 'POP 틀 15종(글자 전용 5종) 무제한 · 저장 무제한', '1MB 이하 JPEG · A4 1·2·4·6·8분할 인쇄', 'AI 문구·사진 생성 무제한 요청'],
+    lines: ['아이디=마트 이름 · 비밀번호=등록 전화번호로 로그인', 'POP 틀 15종(글자 전용 5종) 무제한 · 저장 무제한', '1MB 이하 JPEG · A4 1·2·4·6·8분할 인쇄', 'AI 문구·사진 생성 무제한 요청'],
   },
   {
     id: 'trial', name: '비회원 체험',

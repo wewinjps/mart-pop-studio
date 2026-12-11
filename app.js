@@ -4,6 +4,9 @@ import {
   digits, fmtBrn, brnValid, settings, stores, saveStores, findStore, findStoreByName, requestStore,
   log, trialState, trialConsume, marts, rememberMart, getSession, setSession, clearSession,
   complaints, addComplaint, updateComplaint,
+  phoneDigits, fmtPhone, maskPhone, orgMatches, storePhone, phoneOk,
+  works, bumpWorks, donateState, setDonateLocal, syncDonationState, syncPublishedStores,
+  pwfindState, pwfindFail, pwfindReset,
 } from './store.js';
 import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES, FONTS, fontById } from './pop.js';
 import { loadTemplates, allTemplates, templateById, templateIndex } from './registry.js';
@@ -52,6 +55,7 @@ function showScreen(name) {
   showCaptainFab(name === 'studio' || name === 'flyer');
   window.scrollTo(0, 0);
   renderTopRight();
+  renderDonateHub();
 }
 
 function toast(text, ms = 2600) {
@@ -1116,6 +1120,7 @@ async function savePop() {
   setTimeout(() => URL.revokeObjectURL(objUrl), 8000);
 
   log('POP', `${state.name} · ${state.pop.item} · ${state.pop.templateId} · ${kb(enc.blob.size)} · ${state.mode}`);
+  bumpWorks('pop');
 
   if (state.mode === 'trial') {
     trialConsume(state.name);
@@ -1207,31 +1212,47 @@ function renameMart() {
   toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
 }
 
-/* ───────── 로그인 (마트 이름 한 칸) ───────── */
+/* ───────── 로그인 (아이디 = 마트 이름 · 비밀번호 = 전화번호) ───────── */
 function submitLogin(e) {
   if (e) e.preventDefault();
   loginClear();
   const name = clean($('martName').value);
-  if (!name) return loginErr('마트 이름을 넣어 주세요.');
-  if (name.length < 2) return loginErr('마트 이름은 2자 이상이어야 합니다.');
+  const pw = $('martPw') ? $('martPw').value : '';
+  if (!name) {
+    if ($('martPw')) $('martPw').value = '';
+    return loginErr('마트 이름을 넣어 주세요.');
+  }
+  if (name.length < 2) {
+    if ($('martPw')) $('martPw').value = '';
+    return loginErr('마트 이름은 2자 이상이어야 합니다.');
+  }
 
   const st = findStoreByName(name);
 
-  /* 승인된 마트 — 바로 입장 + 이 기기 1년 자동 로그인 */
+  /* 승인된 마트 — 아이디 + 비밀번호(전화번호) 확인 후 이 기기 1년 자동 로그인 */
   if (st && st.status === 'active') {
-    return memberIn(st.name, st.brn || '', '마트 이름 입장', st.code || '');
+    if (!phoneOk(st, pw)) {
+      log('LOGIN', `${st.name} 비밀번호 불일치`);
+      if ($('martPw')) { $('martPw').value = ''; $('martPw').focus(); }
+      return loginErr('비밀번호(가입 때 적은 전화번호)가 맞지 않습니다. 🔎 아래 「비밀번호 찾기(무료)」로 뒷자리를 확인해 보세요.');
+    }
+    if ($('martPw')) $('martPw').value = '';
+    return memberIn(st.name, st.brn || '', '아이디·비밀번호 입장', st.code || '');
   }
   /* 승인 대기 — 요청은 접수된 상태, 승인 전에는 임시 사용 */
   if (st && st.status === 'pending') {
+    if ($('martPw')) $('martPw').value = '';
     log('LOGIN', `${st.name} 승인 대기 중 입장(임시)`);
     return guestIn(st.name, st.brn || '', '승인 대기', true);
   }
   /* 승인 정지 */
   if (st && st.status !== 'active') {
+    if ($('martPw')) $('martPw').value = '';
     log('LOGIN', `정지 마트 로그인 시도: ${st.name}`);
     return loginErr('연합회 승인이 정지된 마트입니다. 연합회로 문의해 주세요.');
   }
   /* 아직 신청하지 않은 이름 — 승인 요청 폼을 그 자리에서 펼친다 */
+  if ($('martPw')) $('martPw').value = '';
   openReqPanel(name);
   log('LOGIN', `미승인 마트 입장 시도: ${name}`);
   return loginErr(`'${name}' 은(는) 아직 승인된 마트가 아닙니다. 아래 📝 가입 승인 요청을 보내 주세요.`);
@@ -1243,52 +1264,68 @@ function openReqPanel(name) {
   if (!p) return;
   p.hidden = false;
   if (name && $('reqName')) $('reqName').value = name;
-  setTimeout(() => { if ($('reqContact')) $('reqContact').focus(); }, 80);
+  setTimeout(() => { if ($('reqOrg')) $('reqOrg').focus(); }, 80);
   if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
 }
 
-function fillReqExample() {
-  if ($('reqOrg')) $('reqOrg').value = '대경연합';
-  if ($('reqName')) $('reqName').value = clean($('martName').value) || 'OO마트';
-  if ($('reqContact')) $('reqContact').value = '홍길동 010-0000-0000';
-  if ($('reqMemo')) $('reqMemo').value = 'POP 스튜디오 가입 승인 부탁드립니다.';
-  $('reqMsg').className = 'msg on ok';
-  $('reqMsg').textContent = '예시를 채웠습니다. 소속·마트명·연락처만 실제 내용으로 고쳐 주세요.';
+/* 승인 요청 3칸 읽기 — ① 마트이름 ② 소속 연합회 ③ 전화번호 */
+function readReqFields(prefix) {
+  const g = (k) => ($(prefix + k) ? clean($(prefix + k).value) : '');
+  return { name: g('Name'), org: g('Org'), phone: g('Phone') };
 }
 
-/* 승인 요청 제출 → pending 저장 */
+function reqIssue(f) {
+  if (f.name.length < 2) return { field: 'Name', msg: '마트이름을 2자 이상 적어 주세요.' };
+  if (!f.org) return { field: 'Org', msg: '소속 연합회를 적어 주세요. (예: 대경마트연합회)' };
+  if (phoneDigits(f.phone).length < 9) return { field: 'Phone', msg: '전화번호를 숫자로 9자리 이상 적어 주세요. 이 번호가 비밀번호가 됩니다.' };
+  return null;
+}
+
+function fillReqExample() {
+  if ($('reqName')) $('reqName').value = clean($('martName').value) || 'OO마트';
+  if ($('reqOrg')) $('reqOrg').value = '대경마트연합회';
+  if ($('reqPhone')) $('reqPhone').value = '010-0000-0000';
+  setMsg($('reqMsg'), 'ok', '예시를 채웠습니다. 마트이름·소속 연합회·전화번호만 실제 내용으로 고쳐 주세요.');
+}
+
+/* 승인 요청 제출 → pending 저장 (마트이름·소속 연합회·전화번호) */
 function submitRequest() {
-  const org = clean($('reqOrg').value);
-  const name = clean($('reqName').value);
-  const contact = clean($('reqContact').value);
-  const memo = clean($('reqMemo').value);
+  const f = readReqFields('req');
   const m = $('reqMsg');
   const say = (kind, t) => { m.className = 'msg on ' + kind; m.textContent = t; };
-  if (name.length < 2) { say('err', '마트명을 2자 이상 적어 주세요.'); $('reqName').focus(); return; }
-  if (!contact) { say('err', '담당자·연락처를 적어 주세요. 승인 연락에 필요합니다.'); $('reqContact').focus(); return; }
-  const st = requestStore(name, { org, contact, memo });
+  const bad = reqIssue(f);
+  if (bad) { say('err', bad.msg); if ($('req' + bad.field)) $('req' + bad.field).focus(); return; }
+  const ph = phoneDigits(f.phone);
+  const st = requestStore(f.name, { org: f.org, phone: ph });
   if (st.status === 'suspended') { say('err', '이 마트는 승인이 정지된 상태입니다. 연합회로 문의해 주세요.'); return; }
-  log('STORE', `가입 승인 요청: ${name} · ${org || '소속 미기재'} · ${contact}`);
-  say('ok', '승인 요청이 접수되었습니다. 관리자 승인 후 바로 이용하실 수 있습니다.');
+  log('STORE', `가입 승인 요청: ${f.name} · ${f.org} · ${maskPhone(ph)}`);
+  say('ok', '승인 요청이 접수되었습니다. 관리자 승인 뒤에는 아이디=마트이름, 비밀번호=이 전화번호로 로그인됩니다.');
   toast('가입 승인 요청 접수 · 관리자 승인 대기');
-  if ($('martName')) $('martName').value = name;
+  if ($('martName')) $('martName').value = f.name;
+  if ($('martPw')) $('martPw').value = ph;
   renderSavedMarts();
 }
 
 /* 요청 내용을 메일 앱으로도 보내기 (다른 기기의 관리자에게 전달) */
+function requestMailText(f, kind) {
+  const ph = phoneDigits(f.phone);
+  return [
+    '[마트연합회 POP 스튜디오] ' + (kind || '가입 승인 요청'),
+    `· 마트이름: ${f.name || '-'}`,
+    `· 소속 연합회: ${f.org || '-'}`,
+    `· 전화번호: ${ph ? fmtPhone(ph) : '-'}`,
+    '',
+    '(홈페이지 가입 승인 요청 화면에서 보냄)',
+  ].join('\n');
+}
+
 function mailRequest() {
-  const org = clean($('reqOrg').value);
-  const name = clean($('reqName').value);
-  const contact = clean($('reqContact').value);
-  const memo = clean($('reqMemo').value);
-  if (name.length < 2 || !contact) {
-    $('reqMsg').className = 'msg on err';
-    $('reqMsg').textContent = '마트명과 담당자·연락처를 먼저 적어 주세요.';
-    return;
-  }
-  const body = [`[마트연합회 POP 스튜디오 가입 승인 요청]`, `· 소속: ${org || '-'}`, `· 마트명: ${name}`, `· 담당자·연락처: ${contact}`, `· 요청 내용: ${memo || '-'}`, '', '(홈페이지 가입 승인 요청 화면에서 보냄)'].join('\n');
-  const subj = `[POP 스튜디오] ${name} 가입 승인 요청`;
-  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(body)}`;
+  const f = readReqFields('req');
+  const m = $('reqMsg');
+  const bad = reqIssue(f);
+  if (bad) { m.className = 'msg on err'; m.textContent = bad.msg; if ($('req' + bad.field)) $('req' + bad.field).focus(); return; }
+  const subj = `[POP 스튜디오] ${f.name} 가입 승인 요청`;
+  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(requestMailText(f))}`;
   toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
 }
 
@@ -1319,12 +1356,14 @@ function syncRegPanel() {
   if (!show) return;
   const st = findStoreByName(state.name) || null;
   if ($('regName') && document.activeElement !== $('regName') && !$('regName').value) $('regName').value = state.name || '';
+  if (st && $('regOrg') && document.activeElement !== $('regOrg') && !$('regOrg').value) $('regOrg').value = st.org || '';
+  if (st && $('regPhone') && document.activeElement !== $('regPhone') && !$('regPhone').value) $('regPhone').value = fmtPhone(storePhone(st));
   const status = $('regStatus');
   if (status) {
     status.textContent = st && st.status === 'active' ? '✅ 승인 완료 — 1년 자동 로그인 사용 중입니다.'
       : st && st.status === 'pending' ? '⏳ 승인 대기 — 관리자 화면 [가입 매장]에서 승인하면 1년 자동 로그인이 켜집니다.'
       : st ? '⚠️ 이 마트는 승인이 정지된 상태입니다. 연합회로 문의해 주세요.'
-      : '아직 요청 전입니다. 소속·마트명·담당자 연락처를 적고 [승인 요청 보내기]를 누르세요.';
+      : '아직 요청 전입니다. ① 마트이름 ② 소속 연합회 ③ 전화번호를 적고 [승인 요청 보내기]를 누르세요.';
   }
   const b = $('btnRegSubmit');
   if (b) {
@@ -1333,15 +1372,14 @@ function syncRegPanel() {
   }
 }
 
-/* 가입 승인 요청 → pending 저장 (소속·마트명·담당자 연락처·요청 내용) */
+/* 가입 승인 요청 → pending 저장 (마트이름·소속 연합회·전화번호) */
 function submitRegistration() {
-  const name = clean($('regName').value) || state.name;
-  const org = clean($('regOrg') ? $('regOrg').value : '');
-  const contact = clean($('regContact') ? $('regContact').value : '');
-  const memo = clean($('regMemo') ? $('regMemo').value : '');
-  if (!name || name.length < 2) { toast('마트명을 2자 이상 적어 주세요.'); if ($('regName')) $('regName').focus(); return; }
-  if (!contact) { toast('담당자·연락처를 적어 주세요.'); if ($('regContact')) $('regContact').focus(); return; }
-  const st = requestStore(name, { org, contact, memo });
+  const f = readReqFields('reg');
+  const name = f.name || state.name;
+  const bad = reqIssue({ ...f, name });
+  if (bad) { toast(bad.msg); if ($('reg' + bad.field)) $('reg' + bad.field).focus(); return; }
+  const ph = phoneDigits(f.phone);
+  const st = requestStore(name, { org: f.org, phone: ph });
   state.name = st.name || name;
   if (st.status === 'suspended') {
     syncRegPanel();
@@ -1357,11 +1395,11 @@ function submitRegistration() {
   renderTopRight();
   if (st.status === 'active') { upgradeToMember(); return; }
   syncRegPanel();
-  $('trialNoticeText').textContent = '승인 요청이 접수되었습니다. 관리자 승인 후 바로 이용하실 수 있고, 그때부터 이 기기에서 1년 자동 로그인됩니다.';
+  $('trialNoticeText').textContent = '승인 요청이 접수되었습니다. 관리자 승인 뒤에는 아이디=마트이름, 비밀번호=이 전화번호로 바로 로그인됩니다.';
   $('trialNotice').classList.add('on');
   $('btnRegNotice').hidden = false;
   $('btnRegNotice').textContent = '📝 승인 진행 상황';
-  log('STORE', `${state.name} 가입 승인 요청 · ${org || '소속 미기재'} · ${contact}`);
+  log('STORE', `${state.name} 가입 승인 요청 · ${f.org} · ${maskPhone(ph)}`);
   toast('승인 요청 접수 · 관리자 승인 후 바로 이용');
 }
 
@@ -1503,6 +1541,179 @@ function renderSavedMarts() {
     });
     wrap.appendChild(b);
   });
+}
+
+/* ───────── 무료 비밀번호 찾기 (마트이름 + 소속 연합회) ───────── */
+function openPwFind(open) {
+  const p = $('pwFindPanel');
+  if (!p) return;
+  p.hidden = !open;
+  if (!open) return;
+  if ($('findName') && !$('findName').value) $('findName').value = clean($('martName').value);
+  if ($('findOrg') && !$('findOrg').value) {
+    const st = findStoreByName(clean($('findName').value));
+    if (st && st.org) $('findOrg').value = st.org;
+  }
+  updateFindQuota();
+  setTimeout(() => { if ($('findName')) $('findName').focus(); }, 60);
+}
+
+function updateFindQuota() {
+  const q = $('findQuota');
+  if (!q) return;
+  const s = pwfindState();
+  q.textContent = s.left > 0 ? `남은 조회 ${s.left}회` : '조회 한도 초과 — 10분 뒤 다시';
+}
+
+function findSay(kind, text) {
+  const m = $('findMsg');
+  if (m) { m.className = 'msg' + (text ? ' on ' + kind : ''); m.textContent = text || ''; }
+}
+
+function clearFindResult() {
+  const box = $('findResult');
+  if (!box) return;
+  box.hidden = true;
+  box.classList.remove('find-warn');
+  box.innerHTML = '';
+}
+
+/* 결과 카드 — 전체 번호는 절대 그리지 않는다(가림 표시만) */
+function renderFindResult(kind, st) {
+  const box = $('findResult');
+  if (!box) return;
+  box.innerHTML = '';
+  box.classList.toggle('find-warn', kind !== 'ok');
+  const add = (tag, cls, text) => {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    box.appendChild(e);
+    return e;
+  };
+  if (kind === 'ok' && st) {
+    const ph = storePhone(st);
+    const p = add('p');
+    p.append('비밀번호는 가입할 때 등록하신 ');
+    const b = document.createElement('b');
+    b.textContent = '전화번호';
+    p.append(b, '입니다.');
+    add('div', 'phone', maskPhone(ph));
+    add('p', '', '보안을 위해 전체 번호는 가려 두었습니다. 뒤 4자리를 보고 기억나시면 그대로 입력해 주세요. 하이픈은 있어도 없어도 됩니다.');
+    const btn = add('button', 'btn btn-primary btn-sm find-use', '이 마트로 로그인 화면 채우기');
+    btn.type = 'button';
+    btn.addEventListener('click', () => {
+      if ($('martName')) $('martName').value = st.name;
+      openPwFind(false);
+      if ($('martPw')) { $('martPw').value = ''; $('martPw').focus(); }
+      setMsg($('loginMsg'), 'ok', `${st.name} · 비밀번호(전화번호)를 입력해 주세요.`);
+    });
+  } else {
+    add('p', '', '이 마트는 아직 등록된 전화번호가 없습니다. 아래 무료 확인 요청을 보내 주시면 관리자가 등록해 드립니다.');
+  }
+  box.hidden = false;
+}
+
+function findPw() {
+  clearFindResult();
+  const name = clean($('findName') ? $('findName').value : '');
+  const org = clean($('findOrg') ? $('findOrg').value : '');
+  if (name.length < 2) { findSay('err', '마트 이름을 2자 이상 적어 주세요.'); if ($('findName')) $('findName').focus(); return; }
+  if (!org) { findSay('err', '소속 연합회를 적어 주세요. (예: 대경마트연합회)'); if ($('findOrg')) $('findOrg').focus(); return; }
+  const q = pwfindState();
+  updateFindQuota();
+  if (q.left <= 0) {
+    findSay('err', '무료 조회를 8회 모두 썼습니다. 10분 뒤에 다시 하시거나 아래 [📧 확인 요청 메일]을 이용해 주세요.');
+    return;
+  }
+  const st = findStoreByName(name);
+  if (!st || st.status === 'suspended') {
+    pwfindFail();
+    updateFindQuota();
+    log('LOGIN', `비밀번호 찾기 실패(미등록·정지): ${name}`);
+    findSay('err', `'${name}' 은(는) 등록된 마트가 아닙니다. 마트 이름을 확인하시거나 아래 무료 확인 요청을 이용해 주세요.`);
+    return;
+  }
+  if (!orgMatches(st.org, org)) {
+    pwfindFail();
+    updateFindQuota();
+    log('LOGIN', `비밀번호 찾기 실패(소속 불일치): ${name}`);
+    findSay('err', '소속 연합회가 등록된 내용과 다릅니다. 정확한 연합회 이름을 넣어 주세요.');
+    return;
+  }
+  pwfindReset();
+  updateFindQuota();
+  const ph = storePhone(st);
+  if (!ph) {
+    log('LOGIN', `${st.name} 비밀번호 찾기 — 등록 번호 없음`);
+    findSay('warn', '마트는 확인되었지만 등록된 전화번호가 없습니다.');
+    renderFindResult('nophone', st);
+    return;
+  }
+  log('LOGIN', `${st.name} 비밀번호 찾기(무료) — ${maskPhone(ph)} 표시`);
+  findSay('ok', `${st.name} 확인되었습니다. 아래 뒷자리를 보고 비밀번호를 입력해 주세요. (무료)`);
+  renderFindResult('ok', st);
+}
+
+function findRequestText() {
+  const name = clean($('findName') ? $('findName').value : '') || clean($('martName').value);
+  const org = clean($('findOrg') ? $('findOrg').value : '');
+  return [
+    '[마트연합회 POP 스튜디오] 비밀번호(전화번호) 확인 요청',
+    `· 마트이름: ${name || '(미입력)'}`,
+    `· 소속 연합회: ${org || '(미입력)'}`,
+    '· 요청: 가입할 때 등록한 전화번호(비밀번호)를 알려 주세요.',
+    '',
+    '(로그인 화면 「비밀번호 찾기(무료)」에서 보냄)',
+  ].join('\n');
+}
+
+function findMail() {
+  const name = clean($('findName') ? $('findName').value : '') || '마트';
+  const subj = `[POP 스튜디오] ${name} 비밀번호(전화번호) 확인 요청`;
+  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(findRequestText())}`;
+  toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
+}
+
+async function findCopy() {
+  const text = findRequestText();
+  try {
+    await navigator.clipboard.writeText(text);
+    findSay('ok', '확인 요청 내용을 복사했습니다. 캡틴(관리자)에게 붙여넣어 주세요.');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); findSay('ok', '확인 요청 내용을 복사했습니다.'); }
+    catch (err) { findSay('err', '복사가 막혔습니다. 아래 요청 내용을 직접 적어 주세요: ' + text.replace(/\n/g, ' / ')); }
+    ta.remove();
+  }
+}
+
+/* ───────── 💝 선행·짤푼 기부금 모음함 (기본 잠금) ───────── */
+function renderDonateHub() {
+  const sec = $('donateHub');
+  if (!sec) return;
+  const s = donateState();
+  const adminPreview = state.mode === 'admin';
+  const open = s.open || adminPreview;
+  sec.dataset.state = open ? 'open' : 'locked';
+  if ($('dhubLocked')) $('dhubLocked').hidden = open;
+  if ($('dhubOpen')) $('dhubOpen').hidden = !open;
+  if (!open) return;
+  const w = works();
+  if ($('dhPop')) $('dhPop').textContent = String(w.pop);
+  if ($('dhFlyer')) $('dhFlyer').textContent = String(w.flyer);
+  if ($('dhPoint')) $('dhPoint').textContent = `${(w.pop + w.flyer) * 10} P`;
+  if ($('dhMart')) $('dhMart').textContent = state.name || '—';
+  if ($('dhubBadge')) $('dhubBadge').textContent = !s.open && adminPreview ? '관리자 미리보기' : '참여 현황';
+}
+
+function donateLockedTap() {
+  toast('선행·짤푼 기부금 모음함은 오픈 준비 중입니다. 연합회 관리자가 공개하면 바로 열립니다.');
 }
 
 /* ───────── 할인율 토글 ───────── */
@@ -1795,6 +2006,7 @@ const admin = initAdmin({
     if (state.mode !== 'admin') return;
     state.mode = 'member';
     renderTopRight();
+    renderDonateHub();
   },
   /* 관리자 전용 도구 — 일반 사용자 화면에는 노출되지 않는다 */
   async onTool(kind) {
@@ -1813,6 +2025,33 @@ async function boot() {
     e.target.value = fmtBrn(digits(e.target.value));
   });
   $('loginForm').addEventListener('submit', submitLogin);
+  $('martPw')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLogin(e); });
+  $('btnFindPw')?.addEventListener('click', () => {
+    const p = $('pwFindPanel');
+    if (!p) return;
+    openPwFind(p.hidden);
+    if (!p.hidden) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  });
+  $('btnFindPwGo')?.addEventListener('click', findPw);
+  $('btnFindMail')?.addEventListener('click', findMail);
+  $('btnFindCopy')?.addEventListener('click', findCopy);
+  $('btnFindClose')?.addEventListener('click', () => { openPwFind(false); clearFindResult(); findSay('', ''); });
+  ['findName', 'findOrg'].forEach((id) => $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findPw(); } }));
+  ['reqPhone', 'regPhone'].forEach((id) => $(id)?.addEventListener('blur', (e) => {
+    const d = phoneDigits(e.target.value);
+    if (d.length >= 9) e.target.value = fmtPhone(d);
+  }));
+  $('btnDhubLocked')?.addEventListener('click', donateLockedTap);
+  $('btnRegMail')?.addEventListener('click', () => {
+    const f = readReqFields('reg');
+    if (reqIssue({ ...f, name: f.name || state.name })) return toast('① 마트이름 ② 소속 연합회 ③ 전화번호를 먼저 적어 주세요.');
+    const subj = `[POP 스튜디오] ${f.name || state.name} 가입 승인 요청`;
+    window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(requestMailText(f))}`;
+    toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
+  });
+  window.addEventListener('mps:donate', renderDonateHub);
+  window.addEventListener('mps:works', () => { if (!$('donateHub').hidden) renderDonateHub(); });
+  renderDonateHub();
   $('btnTrial').addEventListener('click', startTrial);
   $('btnRegGuide')?.addEventListener('click', () => {
     const p = $('loginReqPanel');
@@ -1848,6 +2087,12 @@ async function boot() {
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
   initContacts({ toast, log, getMart: () => state.name || '우리마트' });
   renderSavedMarts();
+  /* 승인 목록·기부금 모음함 공개 상태를 저장소에서 받아 로컬에 합치기 (실패해도 그대로 진행) */
+  await Promise.all([
+    syncPublishedStores().catch(() => {}),
+    syncDonationState().catch(() => {}),
+  ]);
+  renderDonateHub();
   const sess = liveSession();
   if (!sess) {
     showScreen('login');
@@ -1879,6 +2124,7 @@ async function boot() {
     },
     toast,
     log,
+    bumpWorks,
     openContacts: () => { openContactsScreen(); showScreen('contacts'); },
   });
 

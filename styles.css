@@ -767,3 +767,83 @@ body.admin-mode #btnContacts{display:inline-flex}
 .req-panel .in:focus, .reg-panel .in:focus{outline:0; border-color:#F0A3A9; box-shadow:0 0 0 3px rgba(225,29,46,.08)}
 .req-panel .bulk-area, .reg-panel .bulk-area{min-height:70px; font-size:13px}
 .req-panel .msg{margin-top:8px}
+
+/* ── v1.5.7 · 가입 승인 3칸(마트이름·소속 연합회·전화번호) ── */
+.req-grid{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-bottom:8px}
+.req-grid.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.req-grid .mini{min-width:0}
+.reg-panel .req-grid{margin-bottom:6px}
+@media (max-width:640px){
+  .req-grid, .req-grid.two{grid-template-columns:1fr}
+}
+
+/* ── v1.5.7 · 무료 비밀번호 찾기 ── */
+.findpw-link{display:block; width:100%; margin:10px 0 0; text-align:center; font-size:12.5px; color:var(--ink-2); background:none; border:0; cursor:pointer; padding:6px 0; font-family:inherit; text-decoration:underline; text-underline-offset:3px}
+.findpw-link b{color:var(--red)}
+.pwfind{margin:12px 0 0; border:1px solid #E7DCF6; border-radius:14px; padding:12px; background:#FCFAFF; text-align:left}
+.pwfind h3{margin:0 0 6px; font-size:14px; font-weight:800; display:flex; align-items:center; gap:6px}
+.pwfind h3 em{font-style:normal; font-size:10.5px; font-weight:800; color:#5B3BA8; background:#EDE4FF; border-radius:999px; padding:2px 8px}
+.pwfind .sub{margin:0 0 10px; font-size:11.5px; line-height:1.6; color:var(--muted)}
+.pwfind .mini label{font-size:11.5px}
+.pwfind .in{width:100%; height:44px; border:1px solid var(--line); border-radius:11px; padding:0 12px; font-family:inherit; font-size:14px; background:#fff; min-width:0}
+.pwfind .in:focus{outline:0; border-color:#B79BEA; box-shadow:0 0 0 3px rgba(91,59,168,.08)}
+.find-actions{align-items:center; gap:10px; flex-wrap:wrap; margin:2px 0 0}
+.find-actions .lock-hint{font-size:11px; color:var(--muted)}
+.pwfind .msg{margin-top:8px}
+.find-result{margin-top:10px; border:1px solid #CDEBD8; border-radius:12px; padding:11px 12px; background:#F4FCF7}
+.find-result p{margin:0 0 6px; font-size:12.5px; line-height:1.6; color:var(--ink-2)}
+.find-result .phone{font-size:20px; font-weight:800; letter-spacing:.02em; color:#0E7C4A; margin:2px 0 6px}
+.find-result .find-use{width:100%; margin-top:4px}
+.find-result .find-warn{border-color:#F4DCB4; background:#FFF8EC}
+.find-help{margin-top:12px; border-top:1px dashed var(--line); padding-top:10px}
+.find-help b{display:block; font-size:12px; font-weight:800; color:var(--ink); margin-bottom:4px}
+.find-help p{margin:0 0 8px; font-size:11.5px; line-height:1.6; color:var(--muted)}
+.find-help .photo-row{flex-wrap:wrap}
+
+/* ── 관리자 · 승인 목록 공유 · 기부금 모음함 스위치 ── */
+.abox code{font-size:11.5px; background:#F4F1EA; border-radius:5px; padding:1px 5px}
+.store-phone{font-variant-numeric:tabular-nums; white-space:nowrap}
+.donate-state{margin-top:4px; font-size:12.5px; font-weight:800; color:var(--ink-2)}
+.donate-state .on{color:#0E7C4A}
+.donate-state .off{color:#8A5A12}
+
+/* ── 기부금 모음함 (화면 맨 아래 · 기본 잠금) ── */
+.dhub{margin:0; padding:26px 0 30px; background:linear-gradient(180deg,rgba(255,255,255,0),#FFF6F7 40%,#FFF1F2); border-top:1px solid rgba(225,29,46,.10)}
+.dhub .wrap{display:block}
+.dhub-locked{display:flex; align-items:center; gap:14px; flex-wrap:wrap; background:#fff; border:1px dashed #E9C6CA; border-radius:18px; padding:16px 18px; box-shadow:0 6px 18px rgba(22,18,12,.05)}
+.dhub-lockmark{font-size:26px; line-height:1; flex:none; filter:grayscale(.15)}
+.dhub-locked-txt{flex:1 1 260px; min-width:0}
+.dhub-locked h2{margin:0 0 4px; font-size:15px; font-weight:800; letter-spacing:-.01em; display:flex; align-items:center; gap:8px; flex-wrap:wrap}
+.dhub-locked h2 em{font-style:normal; font-size:10.5px; font-weight:800; color:#8A5A12; background:#FFF1D6; border:1px solid #F4DCB4; border-radius:999px; padding:2px 8px}
+.dhub-locked p{margin:0; font-size:12px; line-height:1.6; color:var(--muted)}
+.dhub-locked .btn{flex:none}
+.dhub-open{background:#fff; border:1px solid #F2DDE0; border-radius:20px; padding:18px; box-shadow:0 10px 28px rgba(22,18,12,.06)}
+.dhub-head{display:flex; align-items:flex-start; gap:12px; flex-wrap:wrap; margin-bottom:12px}
+.dhub-head > div{flex:1 1 260px; min-width:0}
+.dhub-head h2{margin:0 0 5px; font-size:17px; font-weight:800; letter-spacing:-.02em}
+.dhub-head p{margin:0; font-size:12px; line-height:1.65; color:var(--muted)}
+.dhub-badge{flex:none; font-size:10.5px; font-weight:800; color:#0E7C4A; background:#EAF7EF; border:1px solid #CDEBD8; border-radius:999px; padding:4px 10px}
+.dhub-stats{display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:12px}
+.dhub-stat{border:1px solid var(--line); border-radius:12px; padding:10px 8px; text-align:center; background:#FFFDF9; min-width:0}
+.dhub-stat b{display:block; font-size:17px; font-weight:800; color:var(--ink); letter-spacing:-.02em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.dhub-stat span{display:block; margin-top:3px; font-size:10.5px; color:var(--muted); line-height:1.35}
+.dhub-links{display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px}
+.dhub-link{display:flex; flex-direction:column; gap:2px; border:1px solid #E9DFC9; border-radius:14px; padding:12px 14px; background:linear-gradient(150deg,#FFFDF7,#FFF6E9); text-decoration:none; color:inherit; transition:transform .12s ease, box-shadow .18s ease}
+.dhub-link:hover{box-shadow:0 8px 20px rgba(22,18,12,.10); transform:translateY(-1px)}
+.dhub-ico{font-size:18px; line-height:1}
+.dhub-link b{font-size:13.5px; font-weight:800}
+.dhub-link span{font-size:11.5px; color:var(--muted)}
+.dhub-link i{font-style:normal; font-size:11.5px; font-weight:800; color:var(--red); margin-top:3px}
+.dhub-notes{margin:0; padding-left:16px; font-size:11.5px; line-height:1.75; color:var(--muted)}
+.dhub-notes li{margin-bottom:2px}
+.site-foot{padding:14px 0 26px; background:#FFF1F2; border-top:1px solid rgba(225,29,46,.08)}
+.site-foot .wrap{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:11px; color:#9A8D8D}
+@media (max-width:640px){
+  .dhub{padding:18px 0 22px}
+  .dhub-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .dhub-links{grid-template-columns:1fr}
+  .dhub-locked{padding:14px}
+  .dhub-locked .btn{width:100%}
+  .dhub-open{padding:14px}
+  .site-foot .wrap{justify-content:center; text-align:center}
+}

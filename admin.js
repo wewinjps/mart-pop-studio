@@ -4,6 +4,7 @@ import {
   log, getLogs, clearLogs, authState, authFail, authReset, MAX_FAILS, LOCK_MS,
   customTemplates, saveCustomTemplates, complaints, updateComplaint,
   read, write, K, getAdminTrust, setAdminTrust, clearAdminTrust, ADMIN_TRUST_DAYS,
+  phoneDigits, fmtPhone, storePhone, storeRecord, donateState, setDonateLocal,
 } from './store.js';
 import { LAYOUT_KINDS, drawThumb } from './pop.js';
 import { allTemplates, baseTemplates } from './registry.js';
@@ -411,6 +412,14 @@ function startGuard() {
   observer = new MutationObserver((muts) => {
     if (!unlocked) return;
     for (const m of muts) {
+      /* 본문(body) 바로 아래 변화 — 다운로드 링크·토스트 같은 정상 요소가 붙고 빠진다.
+       * 여기서는 관리자 패널이 통째로 빠지는 경우만 변조로 본다. */
+      if (m.target === document.body) {
+        for (const n of m.removedNodes) {
+          if (n.nodeType === 1 && (n.id === 'adminPanel' || n.id === 'adminRoot')) return tamper('관리자 패널 제거');
+        }
+        continue;
+      }
       if (m.type === 'childList') {
         for (const n of m.addedNodes) {
           if (n.nodeType === 1 && n.dataset.mps !== '1') return tamper('허가되지 않은 DOM 삽입');
@@ -459,6 +468,7 @@ function renderAll() {
   renderLogs();
   renderTemplates();
   renderComplaints();
+  renderDonateAdmin();
   markTree($('adminRoot'));
 }
 
@@ -481,24 +491,21 @@ function renderStores() {
     const idx = raw.indexOf(s);
     const tr = el('tr');
 
-    /* 마트명 + 소속 */
+    /* 마트이름 */
     const nameTd = el('td');
     const nm = el('b', '', s.name + (s.demo ? ' (예시)' : ''));
     nm.style.fontSize = '12.5px';
     nameTd.appendChild(nm);
-    if (s.org) {
-      const orgLine = el('span', 'sub', s.org);
-      orgLine.style.cssText = 'display:block;font-size:11px;color:var(--muted);margin-top:2px';
-      nameTd.appendChild(orgLine);
-    }
     tr.appendChild(nameTd);
 
-    tr.appendChild(el('td', '', s.contact || '—'));
+    /* 소속 연합회 */
+    tr.appendChild(el('td', 'clip', s.org || '—'));
 
-    /* 요청 내용 */
-    const memoTd = el('td', '', s.memo || '—');
-    memoTd.style.cssText = 'max-width:260px;white-space:normal;font-size:11.5px;line-height:1.5;color:var(--ink-2)';
-    tr.appendChild(memoTd);
+    /* 전화번호 = 비밀번호 */
+    const ph = storePhone(s);
+    const phoneTd = el('td', 'mono store-phone', ph ? fmtPhone(ph) : '미등록');
+    if (!ph) phoneTd.title = '전화번호가 없으면 마트 이름만으로 입장합니다. 전화번호를 넣고 다시 승인하면 비밀번호가 잠깁니다.';
+    tr.appendChild(phoneTd);
 
     const stWrap = el('td');
     const stLabel = s.status === 'active' ? '승인' : s.status === 'pending' ? '승인 대기' : '정지';
@@ -515,6 +522,11 @@ function renderStores() {
     bToggle.type = 'button';
     bToggle.addEventListener('click', () => toggleStore(idx));
     actWrap.appendChild(bToggle);
+    const bEdit = el('button', '', '번호');
+    bEdit.type = 'button';
+    bEdit.title = '이 마트의 소속·전화번호(비밀번호) 바꾸기';
+    bEdit.addEventListener('click', () => editStore(idx));
+    actWrap.appendChild(bEdit);
     const bDel = el('button', 'warn', '삭제');
     bDel.type = 'button';
     bDel.addEventListener('click', () => removeStore(idx));
@@ -580,34 +592,186 @@ function issueCode(idx) {
 }
 
 function addStore() {
-  const name = String($('storeAddName').value || '').trim().replace(/\s+/g, ' ');
+  const name = String($('storeAddName').value || '').trim().replace(/\s+/g, ' ').slice(0, 20);
   const org = String(($('storeAddOrg') || {}).value || '').trim().replace(/\s+/g, ' ').slice(0, 30);
-  const contact = String(($('storeAddContact') || {}).value || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+  const ph = phoneDigits(($('storeAddPhone') || {}).value || '');
   const msg = $('storeMsg');
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
-  if (name.length < 2) return say('err', '마트명을 2자 이상 입력해 주세요.');
+  if (name.length < 2) return say('err', '마트이름을 2자 이상 입력해 주세요.');
+  if (!org) return say('err', '소속 연합회를 입력해 주세요. (예: 대경마트연합회)');
+  if (ph.length < 9) return say('err', '전화번호를 숫자로 9자리 이상 입력해 주세요. 이 번호가 비밀번호가 됩니다.');
   const list = stores();
   const i = list.findIndex((s) => s.name.replace(/\s+/g, ' ') === name);
   if (i >= 0) {
-    /* 이미 신청해 둔 이름이면 그 자리에서 바로 승인 */
+    /* 이미 신청해 둔 이름이면 그 자리에서 바로 승인 + 입력한 값으로 보정 */
     list[i].status = 'active';
-    if (org) list[i].org = org;
-    if (contact) list[i].contact = contact;
+    list[i].org = org;
+    list[i].phone = ph;
+    list[i].contact = fmtPhone(ph);
     saveStores(list);
-    log('STORE', `${name} 승인 처리(기존 요청)`);
-    say('ok', `${name} 은(는) 이미 신청된 마트입니다. 바로 승인했습니다.`);
+    log('STORE', `${name} 승인 처리(기존 요청) · ${org} · ${fmtPhone(ph)}`);
+    say('ok', `${name} 은(는) 이미 신청된 마트입니다. 바로 승인했습니다. 아이디=마트이름, 비밀번호=${fmtPhone(ph)}`);
     renderStores(); markTree($('adminRoot'));
     return;
   }
-  list.push({ name, org, contact, status: 'active', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() });
+  list.push({ name, org, phone: ph, contact: fmtPhone(ph), status: 'active', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() });
   saveStores(list);
-  log('STORE', `승인 마트 추가: ${name}${org ? ' · ' + org : ''}${contact ? ' · ' + contact : ''}`);
+  log('STORE', `승인 마트 추가: ${name} · ${org} · ${fmtPhone(ph)}`);
   if ($('storeAddName')) $('storeAddName').value = '';
   if ($('storeAddOrg')) $('storeAddOrg').value = '';
-  if ($('storeAddContact')) $('storeAddContact').value = '';
-  say('ok', `${name} 을(를) 바로 승인했습니다. 이제 그 마트는 마트 이름만으로 입장합니다.`);
+  if ($('storeAddPhone')) $('storeAddPhone').value = '';
+  say('ok', `${name} 을(를) 바로 승인했습니다. 이제 그 마트는 아이디=마트이름, 비밀번호=${fmtPhone(ph)} 로 입장합니다.`);
   renderStores();
   markTree($('adminRoot'));
+}
+
+/* 승인 매장의 소속·전화번호(비밀번호) 수정 */
+function editStore(idx) {
+  const list = stores();
+  const s = list[idx];
+  if (!s) return;
+  const org = window.prompt(`${s.name} 의 소속 연합회`, s.org || '');
+  if (org == null) return;
+  const phv = window.prompt(`${s.name} 의 전화번호(비밀번호로 씀)`, storePhone(s) || '');
+  if (phv == null) return;
+  const ph = phoneDigits(phv);
+  if (ph && ph.length < 9) return toast('전화번호는 숫자 9자리 이상으로 넣어 주세요.');
+  s.org = String(org).trim().replace(/\s+/g, ' ').slice(0, 30);
+  s.phone = ph;
+  s.contact = fmtPhone(ph);
+  saveStores(list);
+  log('STORE', `${s.name} 정보 수정 · ${s.org || '소속 미기재'} · ${ph ? fmtPhone(ph) : '번호 삭제'}`);
+  renderStores();
+  markTree($('adminRoot'));
+  toast(`${s.name} 의 소속·전화번호를 바꿨습니다.`);
+}
+
+/* ── 승인 목록 내보내기 · 불러오기 · JSON 복사 ── */
+function storesJson() {
+  const rows = stores().map((s) => {
+    const r = storeRecord(s);
+    return { name: r.name, org: r.org, phone: r.phone, status: r.status, plan: r.plan, demo: !!r.demo };
+  });
+  return JSON.stringify({ app: 'mart-pop-studio', kind: 'approved-stores', version: '1.5.7', updated: new Date().toISOString().slice(0, 10), stores: rows }, null, 2);
+}
+
+function storeIoMsg(kind, t) {
+  const m = $('storeIoMsg');
+  if (!m) return;
+  m.className = 'msg on ' + kind;
+  m.textContent = t;
+}
+
+function exportStores() {
+  const blob = new Blob([storesJson()], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `mart-pop-approved-stores-${new Date().toISOString().slice(0, 10)}.json`;
+  a.rel = 'noopener';
+  a.click(); // body에 붙이지 않고 바로 내려받는다(관리자 화면 무결성 감시와 충돌 없게)
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  log('STORE', `승인 목록 JSON 내보내기 (${stores().length}건)`);
+  storeIoMsg('ok', '내려받았습니다. 이 파일을 저장소의 data/approved-stores.json 으로 올리면 모든 기기에 반영됩니다.');
+  markTree($('adminRoot'));
+}
+
+function importStoresFile(file) {
+  if (!file) return;
+  const rd = new FileReader();
+  rd.onload = () => {
+    try {
+      const data = JSON.parse(String(rd.result || '[]'));
+      const rows = Array.isArray(data) ? data : (data && data.stores) || [];
+      if (!Array.isArray(rows) || !rows.length) throw new Error('승인 목록이 비어 있습니다.');
+      const list = stores();
+      let added = 0;
+      let updated = 0;
+      rows.forEach((r) => {
+        const rec = storeRecord(r);
+        if (rec.name.length < 2) return;
+        const i = list.findIndex((s) => s.name.replace(/\s+/g, ' ').toLowerCase() === rec.name.toLowerCase());
+        if (i < 0) { list.push(rec); added += 1; return; }
+        list[i] = { ...list[i], ...rec };
+        updated += 1;
+      });
+      saveStores(list);
+      log('STORE', `승인 목록 불러오기 — 추가 ${added} · 갱신 ${updated}`);
+      renderStores();
+      markTree($('adminRoot'));
+      storeIoMsg('ok', `불러왔습니다. 추가 ${added}건 · 갱신 ${updated}건.`);
+    } catch (e) {
+      storeIoMsg('err', `파일을 읽지 못했습니다. ${(e && e.message) || ''}`);
+    }
+  };
+  rd.readAsText(file);
+}
+
+async function copyStoresJson() {
+  const text = storesJson();
+  try {
+    await navigator.clipboard.writeText(text);
+    storeIoMsg('ok', '승인 목록 JSON을 복사했습니다. data/approved-stores.json 에 붙여 넣어 주세요.');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); storeIoMsg('ok', '승인 목록 JSON을 복사했습니다.'); }
+    catch (err) { storeIoMsg('err', '복사가 막혔습니다. [내보내기]로 파일을 받아 주세요.'); }
+    ta.remove();
+  }
+}
+
+/* ── 기부금 모음함 공개 전환 (기본: 잠금) ── */
+function renderDonateAdmin() {
+  const stateEl = $('donateAdminState');
+  const btn = $('btnDonateToggle');
+  if (!stateEl) return;
+  const s = donateState();
+  stateEl.innerHTML = '';
+  const a = el('span', s.open ? 'on' : 'off', s.open ? '🔓 공개 중' : '🔒 잠김 — 오픈 준비 중');
+  stateEl.appendChild(a);
+  const where = el('span', '', s.serverOpen ? ' · 모든 기기 공개 (data/donation.json)' : s.localOpen ? ' · 이 기기에서 공개' : ' · 이 기기 잠금 (기본값)');
+  where.style.cssText = 'font-weight:600;color:var(--muted)';
+  stateEl.appendChild(where);
+  if (btn) btn.textContent = s.open ? '🔒 기부금 모음함 다시 잠그기' : '🔓 기부금 모음함 열기';
+}
+
+function toggleDonate() {
+  const s = donateState();
+  if (s.serverOpen) {
+    showDonateMsg('err', '지금은 data/donation.json 이 열림(true) 상태라 모든 기기에서 공개 중입니다. 닫으려면 그 파일을 false 로 바꿔 주세요.');
+    return;
+  }
+  const next = !s.localOpen;
+  setDonateLocal(next);
+  log('DONATE', `기부금 모음함 ${next ? '공개' : '잠금'} (이 기기)`);
+  renderDonateAdmin();
+  markTree($('adminRoot'));
+  toast(next ? '이 기기에서 기부금 모음함을 열었습니다.' : '이 기기에서 기부금 모음함을 잠갔습니다.');
+  showDonateMsg('ok', next
+    ? '화면 맨 아래 「선행·짤푼 기부금 모음함」이 이 기기에서 열렸습니다. 모든 마트에 공개하려면 [공개 상태 파일 복사]로 받은 내용을 data/donation.json 에 넣어 주세요.'
+    : '이 기기에서 다시 잠갔습니다. 기본값(잠금)과 같습니다.');
+}
+
+function showDonateMsg(kind, t) {
+  const m = $('donateMsg');
+  if (!m) return;
+  m.className = 'msg on ' + kind;
+  m.textContent = t;
+}
+
+async function copyDonateJson() {
+  const s = donateState();
+  const text = JSON.stringify({ open: s.open, updated: new Date().toISOString().slice(0, 10) }, null, 2);
+  try {
+    await navigator.clipboard.writeText(text);
+    showDonateMsg('ok', `복사했습니다: ${text.replace(/\s+/g, ' ')} — data/donation.json 에 넣으면 모든 기기에 적용됩니다.`);
+  } catch (e) {
+    showDonateMsg('err', '복사가 막혔습니다. 내용: ' + text.replace(/\s+/g, ' '));
+  }
 }
 
 function renderCode() {
@@ -655,9 +819,7 @@ function exportLogs() {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(blob);
   a.download = `mart-union-security-log-${new Date().toISOString().slice(0, 10)}.json`;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
+  a.click(); // body에 붙이지 않고 내려받는다
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
   log('SYS', '보안 로그 JSON 내보내기');
   renderLogs();
@@ -1228,6 +1390,16 @@ export function initAdmin(o) {
     if (typeof opts.onTool === 'function') opts.onTool(b.dataset.open);
   }));
   $('btnAddStore').addEventListener('click', addStore);
+  $('btnStoresExport')?.addEventListener('click', exportStores);
+  $('btnStoresCopy')?.addEventListener('click', copyStoresJson);
+  $('btnStoresImport')?.addEventListener('click', () => $('storeImportFile') && $('storeImportFile').click());
+  $('storeImportFile')?.addEventListener('change', (e) => {
+    const f = e.target && e.target.files && e.target.files[0];
+    if (f) importStoresFile(f);
+    e.target.value = '';
+  });
+  $('btnDonateToggle')?.addEventListener('click', toggleDonate);
+  $('btnDonateCopy')?.addEventListener('click', copyDonateJson);
   $('btnSetCode')?.addEventListener('click', changeCode);
   $('btnSaveTpl').addEventListener('click', saveTemplate);
   $('btnTplNew').addEventListener('click', () => {
