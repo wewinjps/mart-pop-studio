@@ -1060,6 +1060,23 @@ export function initAdmin(o) {
     brand.addEventListener('dragstart', (e) => e.preventDefault());
   }
 
+  /* 상단 열쇠(🔑) 버튼 — 언제든 한 번 누르면 관리자 게이트.
+   * 이 기기에서 30일 기억되어 있으면 openGate()가 곷바로 관리자 화면을 연다.
+   * 비밀번호(100458)·등록된 패턴·지문 없이는 관리자 화면에 들어갈 수 없다. */
+  const keyBtn = $('btnAdminKey');
+  if (keyBtn) {
+    let keyAt = 0;
+    const keyOpen = (e) => {
+      if (e) { e.preventDefault(); e.stopPropagation(); }
+      const now = Date.now();
+      if (now - keyAt < 120) return; // 한 번 누를 때 중복 이벤트 방지
+      keyAt = now;
+      if (navigator.vibrate) { try { navigator.vibrate(8); } catch (_) {} }
+      openGate();
+    };
+    keyBtn.addEventListener('click', keyOpen);
+  }
+
   $('gateGo').addEventListener('click', tryUnlock);
   $('gateInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') tryUnlock(); });
   $('gateCancel').addEventListener('click', closeGate);
@@ -1245,6 +1262,7 @@ export function initAdmin(o) {
       if (q.get('adm') === '1') openGate();
     },
     tapBrand() { /* 실제 탭 처리는 위 이벤트에서 */ },
+    openGate: () => openGate(),
     isUnlocked: () => unlocked,
     reopen() {
       if (!unlocked) return;

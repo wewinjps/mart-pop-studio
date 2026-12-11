@@ -44,6 +44,18 @@ a{color:inherit}
 .brand-txt b{font-size:15px; font-weight:800; letter-spacing:-.02em}
 .brand-txt i{font-size:10.5px; font-style:normal; color:var(--muted); letter-spacing:.14em; font-weight:600}
 .top-right{margin-left:auto; display:flex; align-items:center; gap:8px; min-width:0}
+/* 상단 우측 열쇠 버튼 — 한 번 누르면 관리자 게이트(기억된 기기는 관리자 화면) */
+.admin-key-btn{
+  flex:none; width:34px; height:34px; padding:0; border-radius:10px;
+  display:grid; place-items:center; cursor:pointer; line-height:1;
+  font-size:15px; background:#fff; border:1px solid var(--line); color:var(--ink-2);
+  box-shadow:0 1px 2px rgba(20,22,28,.05);
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  transition:transform .12s ease, background .16s ease, border-color .16s ease;
+}
+.admin-key-btn:hover{background:#FFFDF9; border-color:rgba(225,29,46,.28)}
+.admin-key-btn:active{transform:scale(.92)}
+.admin-key-btn:focus-visible{outline:2px solid rgba(225,29,46,.45); outline-offset:2px}
 .chip{
   display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 11px;
   font-size:12px;font-weight:700;background:#fff;border:1px solid var(--line);color:var(--ink-2);white-space:nowrap
