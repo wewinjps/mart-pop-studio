@@ -403,7 +403,7 @@ export function initA4(opts) {
   /* 현재 상품·틀이 바뀌면 A4 미리보기를 조용히 다시 만든다 */
   let reTimer = 0;
   window.addEventListener('mps:pop-changed', () => {
-    if (S.fill !== 'current' || !S.pages.length) return;
+    if (!S.pages.length) return;
     clearTimeout(reTimer);
     reTimer = setTimeout(() => { if (!S.busy) buildPages(true); }, 500);
   });

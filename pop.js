@@ -1029,7 +1029,7 @@ function L_tyellow(ctx, W, H, s, img, t) {
   ctx.restore();
 
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
-    centerStrike(ctx, won(s.orig) + '원', W / 2, 636, 64, 'rgba(20,20,20,.42)');
+    centerStrike(ctx, won(s.orig) + '원', W / 2, 636, 64, 'rgba(20,20,20,.55)');
   });
 
   if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, W - 190, 800, 104, pctOff(s.orig, s.sale), ink, bg));
