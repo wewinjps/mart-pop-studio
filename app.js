@@ -1589,6 +1589,12 @@ const admin = initAdmin({
     if (!state.pop) state.pop = makeDefaultPop(state.name);
     enterStudio('admin', state.name, '');
   },
+  /* 관리자 잠금 — 작업실 화면도 일반 모드로 돌아간다(관리자 칩·도구 숨김) */
+  onLock() {
+    if (state.mode !== 'admin') return;
+    state.mode = 'member';
+    renderTopRight();
+  },
   /* 관리자 전용 도구 — 일반 사용자 화면에는 노출되지 않는다 */
   async onTool(kind) {
     state.mode = 'admin';

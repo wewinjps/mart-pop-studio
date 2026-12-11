@@ -377,6 +377,7 @@ function lock(reason, silent, forget) {
   $('adminPanel').classList.remove('on');
   $('adminPanel').setAttribute('aria-hidden', 'true');
   document.body.classList.remove('admin-mode'); // 관리자 전용 도구(전단지·POS)도 함께 숨긴다
+  if (typeof opts.onLock === 'function') opts.onLock();
   if (reason) log('SYS', `관리자 잠금 — ${reason}${forget ? ' (기기 기억 삭제)' : ''}`);
   if (!silent) toast(forget ? '관리자 화면을 잠갔습니다. 이 기기의 자동 기억도 지워졌습니다.' : '관리자 화면을 잠갔습니다.');
 }
