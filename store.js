@@ -436,7 +436,7 @@ export function bumpWorks(kind) {
 }
 
 /* ── 선행·짤푼 기부금 모음함 공개 상태 ──
- * 기본값은 '잠금(오픈 준비 중)'이다. 관리자 모드(100458)의 스위치로 이 기기에서 열 수 있고,
+ * 기본값은 '잠금(오픈 준비 중)'이다. 관리자 모드의 스위치로 이 기기에서 열 수 있고,
  * 저장소의 data/donation.json 에 { "open": true } 를 올리면 모든 기기에서 열린다. */
 export const DONATION_DB_URL = 'data/donation.json';
 
