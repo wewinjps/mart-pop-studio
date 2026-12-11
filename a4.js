@@ -63,20 +63,22 @@ function cellRects(split) {
   return out;
 }
 
-function drawCutMarks(ctx, split) {
+function drawCutMarks(ctx, split, used) {
   const iw = PAGE_W - MARGIN * 2;
   const ih = PAGE_H - MARGIN * 2;
   const cw = (iw - GUTTER * (split.cols - 1)) / split.cols;
   const ch = (ih - GUTTER * (split.rows - 1)) / split.rows;
+  const rowsUsed = Math.max(1, Math.ceil((used || split.n) / split.cols));
+  const bottomY = MARGIN + (rowsUsed - 1) * (ch + GUTTER) + ch + 10;
   ctx.save();
   ctx.strokeStyle = '#8A909C';
   ctx.lineWidth = 2;
   ctx.setLineDash([11, 9]);
   for (let c = 1; c < split.cols; c++) {
     const x = MARGIN + c * (cw + GUTTER) - GUTTER / 2;
-    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, PAGE_H - 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, Math.min(bottomY, PAGE_H - 4)); ctx.stroke();
   }
-  for (let r = 1; r < split.rows; r++) {
+  for (let r = 1; r < rowsUsed; r++) {
     const y = MARGIN + r * (ch + GUTTER) - GUTTER / 2;
     ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(PAGE_W - 4, y); ctx.stroke();
   }
@@ -124,7 +126,7 @@ function renderPage(chunk, cells) {
     ctx.drawImage(off, dx, dy, dw, dh);
   });
 
-  if (S.cut && cells.length > 1) drawCutMarks(ctx, splitByN(cells.length));
+  if (S.cut && cells.length > 1) drawCutMarks(ctx, splitByN(cells.length), chunk.length);
   return canvas;
 }
 
