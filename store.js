@@ -199,14 +199,14 @@ export function getSession() {
     } catch (e) {}
   }
   if (!s || !s.mode || !s.name) return null;
-  const out = { mode: s.mode, name: s.name, brn: s.brn || '', at: s.at || now };
+  const out = { mode: s.mode, name: s.name, brn: s.brn || '', code: s.code || '', at: s.at || now };
   // 남은 기간이 30일보다 짧으면 다시 1년으로 연장해, 오래 쓰는 기기는 만료되지 않게 한다
   if (!s.exp || s.exp - now < 30 * 864e5) setSession(out);
   return out;
 }
 
 export function setSession(s) {
-  const data = { mode: s.mode, name: s.name || '', brn: s.brn || '', at: s.at || Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 };
+  const data = { mode: s.mode, name: s.name || '', brn: s.brn || '', code: s.code || '', at: s.at || Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 };
   try { localStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
   try { sessionStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
 }
