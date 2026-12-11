@@ -1634,18 +1634,17 @@ async function boot() {
   if (!sess) {
     showScreen('login');
     if (window.__mpsLoginNotice) { setMsg($('loginMsg'), 'err', window.__mpsLoginNotice); window.__mpsLoginNotice = ''; }
-  }
-
-  // 동적 POP 틀 목록 (data/pop-templates.json)
-  await loadTemplates().catch(() => {});
-  window.dispatchEvent(new CustomEvent('mps:templates'));
-
-  if (sess) {
+  } else {
+    /* 기기 기억 로그인 — 틀 목록을 기다리지 않고 바로 작업실로 (로그인 화면이 스치지 않게) */
     state.mode = sess.mode; state.name = sess.name; state.brn = sess.brn || ''; state.loginCode = sess.code || '';
     state.pop = makeDefaultPop(sess.name);
     enterStudio(sess.mode, sess.name, sess.brn || '');
     if (sess.mode === 'member') toast(`${sess.name} · 기기 기억으로 자동 입장했습니다.`);
   }
+
+  // 동적 POP 틀 목록 (data/pop-templates.json) — 늦게 도착하면 mps:templates 이벤트가 화면을 갱신한다
+  await loadTemplates().catch(() => {});
+  window.dispatchEvent(new CustomEvent('mps:templates'));
 
   admin.handleQuery();
 
