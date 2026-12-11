@@ -466,7 +466,7 @@ function renderStores() {
   const list = stores();
   const body = $('storeRows');
   body.innerHTML = '';
-  $('storeCount').textContent = `승인 마트 ${list.filter((s) => s.status === 'active').length}곳 · 정지 ${list.filter((s) => s.status !== 'active').length}곳 · 전체 ${list.length}건`;
+  $('storeCount').textContent = `승인 마트 ${list.filter((s) => s.status === 'active').length}곳 · 승인 대기 ${list.filter((s) => s.status === 'pending').length}건 · 정지 ${list.filter((s) => s.status !== 'active' && s.status !== 'pending').length}곳 · 전체 ${list.length}건`;
   if (!list.length) {
     const tr = el('tr');
     const td = el('td', 'empty', '아직 승인된 마트가 없습니다.');
@@ -495,7 +495,9 @@ function renderStores() {
     tr.appendChild(codeTd);
 
     const stWrap = el('td');
-    const st = el('span', 'state ' + (s.status === 'active' ? 'on' : 'off'), s.status === 'active' ? '승인' : '정지');
+    const stLabel = s.status === 'active' ? '승인' : s.status === 'pending' ? '승인 대기' : '정지';
+    const st = el('span', 'state ' + (s.status === 'active' ? 'on' : s.status === 'pending' ? 'pending' : 'off'), stLabel);
+    if (s.status === 'pending' && s.requested) st.title = `신청 ${String(s.requested).slice(0, 16).replace('T', ' ')}`;
     stWrap.appendChild(st);
     tr.appendChild(stWrap);
 
@@ -567,8 +569,9 @@ function issueCode(idx) {
   if (s.code && !window.confirm(`${s.name} 의 기존 코드 ${s.code} 를 새 코드 ${code} 로 바꿀까요?\n이전 코드는 즉시 무효가 됩니다.`)) return;
   s.code = code;
   s.codeAt = new Date().toISOString();
+  if (s.status !== 'active') s.status = 'active'; /* 매장 코드 발급 = 승인 (1년 자동 로그인 허용) */
   saveStores(list);
-  log('CODE', `${s.name} 매장 코드 발급 → ${code}`);
+  log('CODE', `${s.name} 매장 코드 발급 → ${code}${s.status === 'active' ? ' · 승인' : ''}`);
   renderStores();
   markTree($('adminRoot'));
   toast(`${s.name} 가입 코드: ${code}`);

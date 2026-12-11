@@ -79,6 +79,29 @@ export function stores() {
 }
 export function saveStores(list) { write(K.stores, list); emit('mps:stores'); }
 
+/* 마트명 + 사업자번호 등록 신청(pending) — 관리자가 승인해야 1년 자동 로그인이 켜진다 */
+export function requestStore(name, brn) {
+  const nm = String(name || '').trim().replace(/\s+/g, ' ');
+  const b = digits(brn);
+  const list = stores();
+  const i = list.findIndex((s) => (b && digits(s.brn) === b) || String(s.name).replace(/\s+/g, ' ') === nm);
+  if (i >= 0) {
+    const s = list[i];
+    if (s.status !== 'active') {
+      s.requested = new Date().toISOString();
+      s.status = s.status === 'suspended' ? 'suspended' : 'pending';
+      s.brn = s.brn || b;
+      saveStores(list);
+    }
+    return s;
+  }
+  const s = { name: nm, brn: b, status: 'pending', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() };
+  list.push(s);
+  saveStores(list);
+  log('STORE', `등록 신청(승인 대기): ${nm} (${b ? fmtBrn(b) : '사업자번호 없음'})`);
+  return s;
+}
+
 export function findStore(name, brn) {
   const n = String(name || '').trim().replace(/\s+/g, ' ').toLowerCase();
   const b = digits(brn);
@@ -184,8 +207,10 @@ export function updateComplaint(id, patch) {
 /* ── 세션(기기 기억) ──
  * 예전에는 sessionStorage(탭 닫으면 사라짐)라서 새로 접속할 때마다 다시 로그인해야 했다.
  * 이제는 localStorage에 1년 만료로 저장하고, 쓸 때마다 만료를 다시 늘린다(슬라이딩).
- * 별도 로그아웃(clearSession)을 누르기 전까지는 로그인 화면을 건너뛴다. */
+ * 별도 로그아웃(clearSession)을 누르기 전까지는 로그인 화면을 건너뛴다.
+ * 단, 공용 코드만으로 들어온 guest(미등록)는 임시 세션(12시간 · sessionStorage)만 쓴다. */
 export const SESSION_DAYS = 365;
+export const GUEST_HOURS = 12;
 
 export function getSession() {
   const now = Date.now();
@@ -199,15 +224,23 @@ export function getSession() {
     } catch (e) {}
   }
   if (!s || !s.mode || !s.name) return null;
+  if (s.exp && s.exp <= now) { try { sessionStorage.removeItem(K.session); } catch (e) {} return null; }
   const out = { mode: s.mode, name: s.name, brn: s.brn || '', code: s.code || '', at: s.at || now };
+  // 미등록(guest)·체험(trial)은 기기에 남기지 않는다 — 1년 자동 로그인은 승인 매장(member)만
+  if (out.mode !== 'member') return out;
   // 남은 기간이 30일보다 짧으면 다시 1년으로 연장해, 오래 쓰는 기기는 만료되지 않게 한다
   if (!s.exp || s.exp - now < 30 * 864e5) setSession(out);
   return out;
 }
 
-export function setSession(s) {
-  const data = { mode: s.mode, name: s.name || '', brn: s.brn || '', code: s.code || '', at: s.at || Date.now(), exp: Date.now() + SESSION_DAYS * 864e5 };
-  try { localStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
+export function setSession(s, ephemeral) {
+  const temp = ephemeral || s.mode !== 'member';
+  const life = temp ? GUEST_HOURS * 3600e3 : SESSION_DAYS * 864e5;
+  const data = { mode: s.mode, name: s.name || '', brn: s.brn || '', code: s.code || '', at: s.at || Date.now(), exp: Date.now() + life };
+  try {
+    if (temp) localStorage.removeItem(K.session);
+    else localStorage.setItem(K.session, JSON.stringify(data));
+  } catch (e) {}
   try { sessionStorage.setItem(K.session, JSON.stringify(data)); } catch (e) {}
 }
 

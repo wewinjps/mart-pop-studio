@@ -43,10 +43,13 @@ a{color:inherit}
 .brand-txt{display:flex; flex-direction:column; line-height:1.1; text-align:left}
 .brand-txt b{font-size:15px; font-weight:800; letter-spacing:-.02em}
 .brand-txt i{font-size:10.5px; font-style:normal; color:var(--muted); letter-spacing:.14em; font-weight:600}
-.top-right{margin-left:auto; display:flex; align-items:center; gap:8px; min-width:0}
+.top-right{margin-left:auto; display:flex; align-items:center; justify-content:flex-end; gap:8px; min-width:0; flex:1 1 auto; overflow:hidden}
+.top-right > *{flex:0 0 auto; max-width:100%}
+.top-right .chip{flex:0 1 auto; min-width:0; overflow:hidden}
+.top-right .chip .lbl{display:block; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
 /* 상단 우측 열쇠 버튼 — 한 번 누르면 관리자 게이트(기억된 기기는 관리자 화면) */
 .admin-key-btn{
-  flex:none; width:34px; height:34px; padding:0; border-radius:10px;
+  flex:0 0 auto; width:34px; height:34px; padding:0; border-radius:10px;
   display:grid; place-items:center; cursor:pointer; line-height:1;
   font-size:15px; background:#fff; border:1px solid var(--line); color:var(--ink-2);
   box-shadow:0 1px 2px rgba(20,22,28,.05);
@@ -155,8 +158,25 @@ button.mart:active{transform:scale(.99)}
 .paper{
   overflow:hidden; background:#fff; border:1px solid var(--line); border-radius:16px; padding:10px; box-shadow:var(--shadow);
 }
-.paper canvas{display:block; width:100%; height:auto; border-radius:9px; background:#fff; cursor:grab; touch-action:none}
+.paper canvas{display:block; width:100%; height:auto; border-radius:9px; background:#fff; cursor:default; touch-action:pan-y}
+/* 🔓 드래그 이동을 켰을 때만 캔버스가 포인터를 잡는다 (기본은 페이지 스크롤) */
+.paper canvas.drag-on{cursor:grab; touch-action:none}
 .paper canvas.dragging{cursor:grabbing}
+.canvas-tools{display:flex; align-items:center; gap:8px; margin:0 2px 8px; font-size:12px; color:var(--muted)}
+.canvas-tools b{font-size:12px; font-weight:800; color:var(--ink-2); letter-spacing:.01em}
+.canvas-tools.bottom{margin:9px 2px 0; flex-wrap:wrap}
+.lock-hint{font-size:11.5px; color:var(--muted); line-height:1.45; font-weight:600}
+.lock-row{display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin:0 0 12px}
+.lock-btn{
+  display:inline-flex; align-items:center; gap:6px; flex:0 0 auto;
+  border:1px solid var(--line); background:#fff; color:var(--ink-2);
+  border-radius:999px; padding:7px 12px; font-size:12.5px; font-weight:800; cursor:pointer;
+  -webkit-tap-highlight-color:transparent; touch-action:manipulation; transition:.14s;
+}
+.lock-btn.on{background:#EFF9F2; border-color:#C6E7D4; color:#0B6A40}
+.lock-btn:active{transform:scale(.97)}
+.reg-panel{border-color:#F4DCB4; background:linear-gradient(180deg,#FFFCF5,#fff); margin-bottom:14px}
+.reg-panel .n{background:#B07A18}
 .preview-meta{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:11px 2px 0; font-size:12px; color:var(--muted)}
 .size-pill{
   display:inline-flex; align-items:center; gap:6px; font-weight:800; font-size:12px; border-radius:999px;
@@ -345,6 +365,7 @@ button.mart:active{transform:scale(.99)}
 .tbl td.mono{font-variant-numeric:tabular-nums; color:var(--ink-2); font-size:12.5px; white-space:nowrap}
 .state{display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:800; border-radius:999px; padding:4px 9px}
 .state.on{background:#EFF9F2; color:#0B6A40}
+.state.pending{background:#FFF6E8; color:#8A5A12}
 .state.off{background:#FFF0F0; color:#A3121F}
 .act{display:flex; gap:6px; flex-wrap:wrap}
 .act button{border:1px solid var(--line); background:#fff; border-radius:8px; padding:5px 9px; font-size:11.5px; font-weight:700; cursor:pointer; color:var(--ink-2)}
@@ -417,6 +438,16 @@ button.mart:active{transform:scale(.99)}
   .tbl th:nth-child(4), .tbl td:nth-child(4){display:none}
 }
 @media (prefers-reduced-motion:reduce){*{animation:none!important; transition:none!important}}
+/* 좁은 폰 폭(390px급): 상단 상태칩·관리자 버튼이 🔑와 겹치지 않게 압축 */
+.adm-short{display:none}
+@media (max-width:430px){
+  .topbar-in{gap:7px}
+  .top-right{gap:6px}
+  .top-right .chip{font-size:11px; padding:5px 8px; gap:5px}
+  .top-right .chip .dot{width:5px; height:5px}
+  .adm-full{display:none}
+  .adm-short{display:inline}
+}
 
 /* ── 고객센터 · 불편 접수 ── */
 .link-btn{background:none; border:0; color:var(--muted); font-size:12px; text-decoration:underline; text-underline-offset:3px; cursor:pointer; margin-top:12px; padding:0}

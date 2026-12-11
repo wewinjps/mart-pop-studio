@@ -244,6 +244,14 @@ function leaf(ctx, x, y, s, color, rot = 0) {
   ctx.restore();
 }
 
+/* 상품명 기준선 — 사진 박스가 제목을 가리지 않도록 사진 하단 + 여백 아래에서 시작한다.
+   글자 크기를 키운 경우에만 아래로 내려가고, 기본 크기에서는 기존 위치를 그대로 지킨다. */
+function placeItem(ctx, text, size, wantBase, photoBottom, pad = 18) {
+  const m = ctx.measureText(text);
+  const asc = (m && Number(m.actualBoundingBoxAscent)) || size * 0.82;
+  return Math.max(wantBase, Math.round(photoBottom + pad + asc));
+}
+
 const brand = (s) => (s.mart || '마트연합회');
 const itemText = (s) => (s.item || '오늘의 특가').trim();
 const saleText = (s) => {
@@ -288,19 +296,24 @@ function L_clean(ctx, W, H, s, img, t) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   });
 
-  // 사진
-  photo(ctx, img, 60, 226, W - 120, 690, 34, '#fff');
-  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 178, 808, 88, pctOff(s.orig, s.sale), accent, '#fff'));
+  // 사진 (하단을 올려 상품명과 확실히 분리)
+  const pb = 862;
+  photo(ctx, img, 60, 226, W - 120, pb - 226, 34, '#fff');
+  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 178, pb - 104, 86, pctOff(s.orig, s.sale), accent, '#fff'));
 
   // 품목명
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 120, 118, 56, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
-    ctx.fillText(nm, 60, 1010);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 1010, pb);
+    shift = Math.min(base - 1010, 26);
+    ctx.fillStyle = ink;
+    ctx.fillText(nm, 60, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 44, 600, -0.5); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 62, 1078); });
-  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1128, W - 120, 2);
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 44, 600, -0.5); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 62, 1108 + shift); });
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1150, W - 120, 2);
 
   let y = 1200;
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
@@ -361,17 +374,22 @@ function L_timesale(ctx, W, H, s, img, t) {
   ctx.fillStyle = accent; ctx.fillRect(60, 322, tw + 22 + sw, 8);
 
   // 사진
-  photo(ctx, img, 60, 372, W - 120, 640, 18, '#fff', 10);
-  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 168, 960, 86, pctOff(s.orig, s.sale), accent, '#1A1200'));
+  const pb = 972;
+  photo(ctx, img, 60, 372, W - 120, pb - 372, 18, '#fff', 10);
+  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 168, pb - 96, 86, pctOff(s.orig, s.sale), accent, '#1A1200'));
 
   // 품목
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 120, 112, 54, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
-    ctx.fillText(nm, 60, 1128);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 1128, pb);
+    shift = Math.min(base - 1128, 26);
+    ctx.fillStyle = ink;
+    ctx.fillText(nm, 60, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillText(s.spec, 62, 1192); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(255,255,255,.72)'; ctx.fillText(s.spec, 62, 1216 + shift); });
 
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
     setFont(ctx, 32, 700, 0.5); ctx.fillStyle = 'rgba(255,255,255,.6)'; ctx.fillText('정상가', 60, 1272);
@@ -427,12 +445,16 @@ function L_flash(ctx, W, H, s, img, t) {
   }
 
   // 품목
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 120, 110, 52, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 60, 1082);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 1082, 924, 14);
+    shift = Math.min(base - 1082, 24);
+    ctx.fillStyle = ink; ctx.fillText(nm, 60, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(20,20,20,.62)'; ctx.fillText(s.spec, 62, 1144); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = 'rgba(20,20,20,.62)'; ctx.fillText(s.spec, 62, 1166 + shift); });
 
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
     setFont(ctx, 32, 700, 0.5); ctx.fillStyle = 'rgba(20,20,20,.5)'; ctx.fillText('정상가', 60, 1220);
@@ -486,7 +508,8 @@ function L_fresh(ctx, W, H, s, img, t) {
   ctx.fillText('산지직송', W - 64, 118); ctx.textAlign = 'left';
 
   // 사진
-  photo(ctx, img, 60, 196, W - 120, 676, 24, '#fff', 12);
+  const pb = 816;
+  photo(ctx, img, 60, 196, W - 120, pb - 196, 24, '#fff', 12);
   // 신선 스탬프
   ctx.save();
   ctx.translate(W - 158, 268); ctx.rotate(0.12);
@@ -499,20 +522,24 @@ function L_fresh(ctx, W, H, s, img, t) {
   ctx.restore();
 
   if (showPct(s)) {
-    ctx.fillStyle = '#F7F3E6'; ctx.beginPath(); ctx.arc(178, 800, 88, 0, Math.PI * 2); ctx.fill();
-    withRole(ctx, s, 'pct', () => discountCircle(ctx, 178, 800, 88, pctOff(s.orig, s.sale), accent, '#fff'));
+    ctx.fillStyle = '#F7F3E6'; ctx.beginPath(); ctx.arc(178, pb - 104, 88, 0, Math.PI * 2); ctx.fill();
+    withRole(ctx, s, 'pct', () => discountCircle(ctx, 178, pb - 104, 88, pctOff(s.orig, s.sale), accent, '#fff'));
   }
 
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 120, 112, 54, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 60, 984);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 984, pb);
+    shift = Math.min(base - 984, 24);
+    ctx.fillStyle = ink; ctx.fillText(nm, 60, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = '#5A6B5F'; ctx.fillText(s.spec, 62, 1046); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 42, 600, 0); ctx.fillStyle = '#5A6B5F'; ctx.fillText(s.spec, 62, 1072 + shift); });
 
   // 구분 잎 장식
-  leaf(ctx, 72, 1084, 12, 'rgba(11,93,59,.35)', 0.5);
-  ctx.fillStyle = 'rgba(11,93,59,.18)'; ctx.fillRect(96, 1092, W - 192, 2);
+  leaf(ctx, 72, 1096, 12, 'rgba(11,93,59,.35)', 0.5);
+  ctx.fillStyle = 'rgba(11,93,59,.18)'; ctx.fillRect(96, 1104, W - 192, 2);
 
   let y = 1170;
   if (Number(s.orig) > 0) {
@@ -560,11 +587,12 @@ function L_butcher(ctx, W, H, s, img, t) {
   ctx.textAlign = 'left';
 
   // 사진
-  photo(ctx, img, 90, 206, W - 180, 636, 6, accent, 2, false);
+  const pb = 822;
+  photo(ctx, img, 90, 206, W - 180, pb - 206, 6, accent, 2, false);
 
   // 1++ 배지
   ctx.save();
-  ctx.translate(196, 792);
+  ctx.translate(196, pb - 50);
   ctx.fillStyle = t.bg; ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.fill();
   ctx.strokeStyle = accent; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.arc(0, 0, 74, 0, Math.PI * 2); ctx.stroke();
@@ -575,17 +603,21 @@ function L_butcher(ctx, W, H, s, img, t) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.restore();
 
-  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, W - 158, 792, 62, pctOff(s.orig, s.sale), accent, '#0E0E10'));
+  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, W - 158, pb - 50, 62, pctOff(s.orig, s.sale), accent, '#0E0E10'));
 
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 180, 104, 52, 800, -2);
-    setFont(ctx, ns, 800, -2); ctx.fillStyle = '#fff';
-    ctx.fillText(nm, 92, 968);
+    setFont(ctx, ns, 800, -2);
+    const base = placeItem(ctx, nm, ns, 968, pb);
+    shift = Math.min(base - 968, 22);
+    ctx.fillStyle = '#fff';
+    ctx.fillText(nm, 92, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 38, 600, 1); ctx.fillStyle = 'rgba(201,165,75,.85)'; ctx.fillText(s.spec, 94, 1026); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 38, 600, 1); ctx.fillStyle = 'rgba(201,165,75,.85)'; ctx.fillText(s.spec, 94, 1048 + shift); });
 
-  ctx.fillStyle = 'rgba(201,165,75,.28)'; ctx.fillRect(92, 1066, W - 184, 1.5);
+  ctx.fillStyle = 'rgba(201,165,75,.28)'; ctx.fillRect(92, 1080, W - 184, 1.5);
 
   let y = 1140;
   if (Number(s.orig) > 0) {
@@ -634,19 +666,24 @@ function L_seafood(ctx, W, H, s, img, t) {
   setFont(ctx, 20, 700, 3); ctx.textAlign = 'right'; ctx.fillStyle = 'rgba(191,233,255,.7)';
   ctx.fillText('오늘 들어온 활어', W - 62, 128); ctx.textAlign = 'left';
 
-  photo(ctx, img, 60, 176, W - 120, 680, 40, 'rgba(87,216,255,.75)', 4, false);
+  const pb = 796;
+  photo(ctx, img, 60, 176, W - 120, pb - 176, 40, 'rgba(87,216,255,.75)', 4, false);
 
-  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 180, 792, 88, pctOff(s.orig, s.sale), '#57D8FF', '#04263F'));
+  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, 180, pb - 64, 88, pctOff(s.orig, s.sale), '#57D8FF', '#04263F'));
 
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 120, 110, 54, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = '#fff'; ctx.fillText(nm, 60, 960);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 960, pb);
+    shift = Math.min(base - 960, 24);
+    ctx.fillStyle = '#fff'; ctx.fillText(nm, 60, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = 'rgba(191,233,255,.8)'; ctx.fillText(s.spec, 62, 1020); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = 'rgba(191,233,255,.8)'; ctx.fillText(s.spec, 62, 1044 + shift); });
 
   ctx.strokeStyle = 'rgba(87,216,255,.35)'; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(60, 1060); ctx.lineTo(W - 60, 1060); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(60, 1082); ctx.lineTo(W - 60, 1082); ctx.stroke();
 
   let y = 1134;
   if (Number(s.orig) > 0) {
@@ -697,10 +734,11 @@ function L_bogo(ctx, W, H, s, img, t) {
   ctx.fillStyle = ink; ctx.fillRect(66, 316, 156, 6);
 
   // 사진
-  photo(ctx, img, 66, 352, W - 132, 620, 30, '#fff');
+  const pb = 932;
+  photo(ctx, img, 66, 352, W - 132, pb - 352, 30, '#fff');
   // 더블 원 배지
   ctx.save();
-  ctx.translate(212, 900);
+  ctx.translate(212, pb - 66);
   for (let i = 0; i < 2; i++) {
     ctx.beginPath();
     ctx.arc(i * 74 - 37, 0, 78, 0, Math.PI * 2);
@@ -715,12 +753,16 @@ function L_bogo(ctx, W, H, s, img, t) {
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.restore();
 
+  let shift = 0;
   withRole(ctx, s, 'item', () => {
     const nm = itemText(s);
     const ns = fitSize(ctx, nm, W - 132, 112, 54, 800, -3);
-    setFont(ctx, ns, 800, -3); ctx.fillStyle = ink; ctx.fillText(nm, 66, 1092);
+    setFont(ctx, ns, 800, -3);
+    const base = placeItem(ctx, nm, ns, 1092, pb);
+    shift = Math.min(base - 1092, 22);
+    ctx.fillStyle = ink; ctx.fillText(nm, 66, base);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 68, 1150); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, 68, 1170 + shift); });
 
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
     setFont(ctx, 32, 700, 0.5); ctx.fillStyle = '#9298A4'; ctx.fillText('정상가', 66, 1222);
@@ -791,7 +833,7 @@ function L_split(ctx, W, H, s, img, t) {
     setFont(ctx, ns, 800, -3); ctx.fillStyle = ink;
     ctx.fillText(nm, x, 300);
   });
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, x + 2, 366); });
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 40, 600, 0); ctx.fillStyle = '#6E7482'; ctx.fillText(s.spec, x + 2, 374); });
 
   ctx.fillStyle = '#E9E5DD'; ctx.fillRect(x, 410, rightW, 2);
 

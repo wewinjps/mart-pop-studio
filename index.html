@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=1.5.4">
+<link rel="stylesheet" href="styles.css?v=1.5.5">
 </head>
 <body>
 
@@ -60,6 +60,7 @@
           <div class="field">
             <label for="bizNo">사업자등록번호 <span>(선택)</span></label>
             <input id="bizNo" name="bizNo" type="tel" inputmode="numeric" placeholder="사업자등록번호" maxlength="12" autocomplete="off" enterkeyhint="go">
+            <p class="hint">마트명 + 사업자번호 10자리를 넣으면 <b>등록 신청</b>이 접수되고, 관리자 승인 후 <b>1년 자동 로그인</b>이 켜집니다.</p>
           </div>
           <div class="form-actions">
             <button class="btn btn-primary btn-block" id="btnLogin" type="submit">가입 코드로 시작</button>
@@ -67,6 +68,7 @@
         </form>
         <div class="or">또는</div>
         <button class="btn btn-ghost btn-block" id="btnTrial" type="button">비회원으로 무료 체험 1회</button>
+        <button class="btn btn-ghost btn-block" id="btnRegGuide" type="button">📝 마트명·사업자번호 등록하고 자동 로그인 승인받기</button>
         <button class="link-btn" id="btnHelpFromLogin" type="button">불편사항 접수 · 이용 안내 (캡틴 AI 고객센터)</button>
         <div class="saved" id="savedBox" hidden>
           <p>이 기기에서 이용한 마트</p>
@@ -99,12 +101,34 @@
     </div>
     <div class="notice" id="trialNotice">
       <span class="grow" id="trialNoticeText"></span>
+      <button class="btn btn-sm btn-dark" id="btnRegNotice" type="button" hidden>📝 등록하고 자동 로그인</button>
       <button class="btn btn-sm btn-dark" id="btnTrialUpgrade" type="button">이용권 안내</button>
     </div>
 
+    <section class="panel reg-panel" id="regPanel" hidden>
+      <h3><span class="n">📝</span> 마트명·사업자번호 등록하고 자동 로그인 승인받기</h3>
+      <p class="save-note" style="margin:0 0 10px">공용 코드만으로는 <b>임시 사용</b>입니다. 가게 이름과 사업자등록번호 10자리를 등록해 연합회 관리자 <b>승인</b>을 받으면 <b>1년 자동 로그인</b>이 켜지고, 다음부터 코드 없이 바로 열립니다. (계속 0원)</p>
+      <div class="grid2">
+        <div class="mini"><label for="regName">마트 이름</label><input id="regName" class="in" type="text" maxlength="20" placeholder="예: 우리마트" autocomplete="organization"></div>
+        <div class="mini"><label for="regBrn">사업자등록번호</label><input id="regBrn" class="in" type="tel" inputmode="numeric" maxlength="12" placeholder="000-00-00000" autocomplete="off"></div>
+      </div>
+      <div class="photo-row" style="align-items:center">
+        <button class="btn btn-primary btn-sm" id="btnRegSubmit" type="button">등록 신청</button>
+        <span class="lock-hint" id="regStatus">아직 등록 전입니다.</span>
+      </div>
+    </section>
+
     <div class="studio-grid">
       <section class="preview-pane">
+        <div class="canvas-tools">
+          <b>글자 위치</b>
+          <button class="lock-btn on" type="button" data-draglock aria-pressed="false">🔒 위치 고정</button>
+        </div>
         <div class="paper"><canvas id="popCanvas" width="1200" height="1600" aria-label="POP 미리보기"></canvas></div>
+        <div class="canvas-tools bottom">
+          <button class="lock-btn on" type="button" data-draglock aria-pressed="false">🔒 위치 고정</button>
+          <span class="lock-hint" id="dragLockHint">위치 고정 중 — 캔버스를 스쳐도 글자가 움직이지 않습니다. 글자 크기·폰트는 그대로 바꿀 수 있습니다.</span>
+        </div>
         <div class="preview-meta">
           <span class="size-pill load" id="sizePill">용량 계산 중…</span>
           <span id="dimPill">1200 × 1600</span>
@@ -190,6 +214,10 @@
             <label for="fontPick">폰트 (무료 상업용 8종)</label>
             <select id="fontPick" class="in wide"></select>
           </div>
+          <div class="lock-row">
+            <button class="lock-btn on" type="button" data-draglock aria-pressed="false">🔒 위치 고정</button>
+            <span class="lock-hint">기본은 고정 — 옮기고 싶을 때만 🔓로 켜세요.</span>
+          </div>
           <div class="chips" id="roleChips"></div>
           <div class="grid2 role-grid">
             <div class="mini"><label for="sizeRange">글자 크기 <b id="sizeVal">100%</b></label><input id="sizeRange" type="range" min="60" max="180" step="5" value="100"></div>
@@ -204,7 +232,7 @@
             <button class="btn btn-sm btn-ghost" type="button" data-preset="down">아래로</button>
             <button class="btn btn-sm btn-ghost" id="btnRoleReset" type="button">이 항목 초기화</button>
           </div>
-          <p class="save-note">미리보기 캔버스를 <b>끌면</b> 선택한 항목이 바로 이동합니다. 폰트·크기·위치는 저장 JPEG에 그대로 반영됩니다.</p>
+          <p class="save-note">기본은 <b>🔒 위치 고정</b>입니다. 캔버스를 스쳐도 글자가 움직이지 않아 폰에서 편하게 스크롤됩니다. 글자를 끌어 옮길 때만 <b>🔓 드래그 이동</b>을 켜세요. 글자 크기·X/Y 버튼은 고정 상태에서도 그대로 동작합니다.</p>
         </div>
 
         <div class="panel">
@@ -1006,6 +1034,6 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=1.5.4"></script>
+<script type="module" src="app.js?v=1.5.5"></script>
 </body>
 </html>
