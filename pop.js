@@ -205,7 +205,8 @@ function bigPrice(ctx, x, baseline, text, color, maxW, start = 200, min = 84) {
     return { w, uw };
   };
   let m = fitAll();
-  while (size > min && m.w + 12 + m.uw > maxW) { size -= 4; m = fitAll(); }
+  // 캔버스 오른쪽 밖으로 '원'이 잘리지 않도록 두 가지를 함께 본다.
+  while (size > min && (m.w + 12 + m.uw > maxW || x + m.w + 12 + m.uw > BOUNDS.w - 28)) { size -= 4; m = fitAll(); }
   setFont(ctx, size, 800, -6);
   ctx.fillStyle = color;
   ctx.fillText(text, x, baseline);
@@ -1971,7 +1972,7 @@ function L_plain(ctx, W, H, s, img, t) {
   const pct = pctOff(s.orig, s.sale);
   let saleBox = null;
   withRole(ctx, s, 'sale', () => {
-    const pr = bigPrice(ctx, 78, y + 250, saleText(s), ink, W - 156, 430, 150);
+    const pr = bigPrice(ctx, 78, y + 250, saleText(s), ink, W - 156, 380, 150);
     saleBox = { l: 78, t: y + 250 - pr.size * 0.82, r: 78 + pr.w, b: y + 270 };
     boxAdd('sale', saleBox.l, saleBox.t, saleBox.r, saleBox.b);
   });
