@@ -1,4 +1,4 @@
-/* POPLAB (피오피랩) — 스마트 마트 가격표·POP 스튜디오 (화면·로그인·스튜디오) */
+/* 마트팝 프로 (MARTPOP PRO) — 스마트 마트 가격표·POP 스튜디오 (화면·로그인·스튜디오) */
 import { BRAND, ITEMS, PLANS } from './data.js';
 import {
   digits, fmtBrn, brnValid, settings, stores, saveStores, findStore, findStoreByName, requestStore,
@@ -1515,7 +1515,7 @@ function submitRequest() {
 function requestMailText(f, kind) {
   const ph = phoneDigits(f.phone);
   return [
-    '[POPLAB] ' + (kind || '가입 승인 요청'),
+    '[마트팝 프로] ' + (kind || '가입 승인 요청'),
     `· 마트이름: ${f.name || '-'}`,
     `· 소속 연합회: ${f.org || '-'}`,
     `· 전화번호: ${ph ? fmtPhone(ph) : '-'}`,
@@ -1695,7 +1695,7 @@ function requestText() {
   const tel = clean($('upTel').value) || '(미입력)';
   const plan = clean($('upPlan').value) || '마트연합회 가입 문의';
   const memo = clean($('upMemo').value) || '-';
-  return `[POPLAB 문의]\n· 마트 이름: ${name}\n· 사업자등록번호: ${biz}\n· 연락처: ${tel}\n· 희망 플랜: ${plan}\n· 메모: ${memo}\n\n(홈페이지 비회원 안내 화면에서 보냄)`;
+  return `[마트팝 프로 문의]\n· 마트 이름: ${name}\n· 사업자등록번호: ${biz}\n· 연락처: ${tel}\n· 희망 플랜: ${plan}\n· 메모: ${memo}\n\n(홈페이지 비회원 안내 화면에서 보냄)`;
 }
 
 function sendRequest() {
@@ -1864,7 +1864,7 @@ function findRequestText() {
   const name = clean($('findName') ? $('findName').value : '') || clean($('martName').value);
   const org = clean($('findOrg') ? $('findOrg').value : '');
   return [
-    '[POPLAB] 비밀번호(전화번호) 확인 요청',
+    '[마트팝 프로] 비밀번호(전화번호) 확인 요청',
     `· 마트이름: ${name || '(미입력)'}`,
     `· 소속 연합회: ${org || '(미입력)'}`,
     '· 요청: 가입할 때 등록한 전화번호(비밀번호)를 알려 주세요.',

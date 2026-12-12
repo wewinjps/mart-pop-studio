@@ -1668,7 +1668,7 @@ export const BG_STYLES = [
 /* 가장자리 띠에 그림을 깔고 안쪽으로 흰색으로 빠지게 한다 */
 function frameStrip(ctx, W, H, img, band, alpha, fade) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const sc = Math.max(W / iw, H / ih);
+  const sc = Math.max(W / iw, H / ih) * 1.22;   // 조금 확대해 그림 결이 보이게
   const sw = W / sc, sh = H / sc;
   ctx.save();
   ctx.beginPath();
@@ -1742,9 +1742,15 @@ function L_bgBase(ctx, W, H, s, bgImg, t) {
     frameStrip(ctx, W, H, bgImg, 92, 0.20, 120);
     brushFrame(ctx, W, H, accent);
   } else {
-    frameStrip(ctx, W, H, bgImg, 118, 0.34, 150);
-    ctx.strokeStyle = accent; ctx.globalAlpha = 0.55; ctx.lineWidth = 3;
-    ctx.strokeRect(30.5, 30.5, W - 61, H - 61);
+    frameStrip(ctx, W, H, bgImg, 104, 0.52, 168);
+    // 안쪽 얇은 액자선 + 모서리 브래킷 — 여백에만 느낌을 준다
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.38;
+    ctx.strokeRect(36.5, 36.5, W - 73, H - 73);
+    ctx.globalAlpha = 0.9; ctx.lineWidth = 6; ctx.lineCap = 'round';
+    const b = 92, m = 58;
+    [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
+      ctx.beginPath(); ctx.moveTo(x, y + sy * b); ctx.lineTo(x, y); ctx.lineTo(x + sx * b, y); ctx.stroke();
+    });
     ctx.globalAlpha = 1;
   }
 
