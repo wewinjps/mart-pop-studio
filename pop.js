@@ -1673,29 +1673,34 @@ function frameStrip(ctx, W, H, img, band, alpha, fade) {
   const sc = Math.max(W / iw, H / ih) * 1.2;
   const sw = W / sc, sh = H / sc;
   const inset = 20, r = 34;
-  const outer = { x: inset, y: inset, w: W - inset * 2, h: H - inset * 2 };
-  const inner = { x: inset + band, y: inset + band, w: W - (inset + band) * 2, h: H - (inset + band) * 2 };
+  const arm = inset + band;           // 테두리 두께(안쪽 여백 포함)
 
+  // 둥근 액자 바깥으로만 클립하고, 그림은 네 변 띠에만 그린다(가운데는 비움)
   ctx.save();
   ctx.beginPath();
-  roundRect(ctx, outer.x, outer.y, outer.w, outer.h, r);
-  roundRect(ctx, inner.x, inner.y, inner.w, inner.h, Math.max(6, r - band * 0.55));
-  ctx.clip('evenodd');
+  roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, r);
+  ctx.clip();
   ctx.globalAlpha = alpha;
   try { ctx.filter = 'blur(14px)'; } catch (e) { /* 구형 브라우저 */ }
-  ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H);
+  const strips = [[0, 0, W, arm], [0, H - arm, W, arm], [0, 0, arm, H], [W - arm, 0, arm, H]];
+  strips.forEach(([sx, sy, sw2, sh2]) => {
+    ctx.save();
+    ctx.beginPath(); ctx.rect(sx, sy, sw2, sh2); ctx.clip();
+    ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H);
+    ctx.restore();
+  });
   ctx.filter = 'none';
   ctx.restore();
 
   // 안쪽으로 흰색 페이드 — 글자 자리를 확보한다
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, inset, inset, W - inset * 2, H - inset * 2, r);
+  ctx.clip();
   const vg = ctx.createLinearGradient(0, inset, 0, inset + band + fade);
   vg.addColorStop(0, 'rgba(255,255,255,0)');
   vg.addColorStop(0.55, 'rgba(255,255,255,.55)');
   vg.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.save();
-  ctx.beginPath();
-  roundRect(ctx, outer.x, outer.y, outer.w, outer.h, r);
-  ctx.clip();
   ctx.fillStyle = vg; ctx.fillRect(0, 0, W, inset + band + fade);
   const vg2 = ctx.createLinearGradient(0, H - inset, 0, H - inset - band - fade);
   vg2.addColorStop(0, 'rgba(255,255,255,0)');
