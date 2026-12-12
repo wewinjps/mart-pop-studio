@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512" role="img" aria-label="POP ON">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF5A2E"/>
+      <stop offset="0.5" stop-color="#F01D3C"/>
+      <stop offset="1" stop-color="#A80F2B"/>
+    </linearGradient>
+    <linearGradient id="tag" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#FFEDE8"/>
+    </linearGradient>
+    <filter id="sh" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="16" stdDeviation="16" flood-color="#47040F" flood-opacity="0.38"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" rx="118" fill="url(#bg)"/>
+  <circle cx="430" cy="84" r="130" fill="#FFFFFF" opacity="0.10"/>
+  <circle cx="70" cy="452" r="160" fill="#000000" opacity="0.08"/>
+
+  <g filter="url(#sh)" transform="rotate(-13 256 256)">
+    <!-- 태그 본체 -->
+    <path d="M120 150 h272 a42 42 0 0 1 42 42 v128 a42 42 0 0 1 -42 42 h-272 a42 42 0 0 1 -42 -42 v-128 a42 42 0 0 1 42 -42 z"
+          fill="url(#tag)"/>
+    <!-- 구멍 -->
+    <circle cx="160" cy="256" r="24" fill="#F01D3C" opacity="0.14"/>
+    <circle cx="160" cy="256" r="11" fill="#F01D3C"/>
+    <!-- % -->
+    <g transform="translate(292 256)">
+      <circle cx="-40" cy="-40" r="31" fill="none" stroke="#F01D3C" stroke-width="24"/>
+      <circle cx="40" cy="40" r="31" fill="none" stroke="#F01D3C" stroke-width="24"/>
+      <line x1="52" y1="-60" x2="-52" y2="60" stroke="#F01D3C" stroke-width="24" stroke-linecap="round"/>
+    </g>
+  </g>
+</svg>

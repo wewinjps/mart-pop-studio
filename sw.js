@@ -1,5 +1,5 @@
-/* 마트연합회 POP 스튜디오 서비스워커 */
-const VERSION = 'mps-v1.6.0';
+/* POP ON 서비스워커 */
+const VERSION = 'mps-v1.7.0';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
   'ai.js', 'admin.js', 'registry.js', 'images.js', 'imageguard.js', 'enhance.js', 'aigen.js', 'captain.js',
