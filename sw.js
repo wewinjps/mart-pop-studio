@@ -1,5 +1,5 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v1.8.1';
+const VERSION = 'mps-v1.8.2';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
   'ai.js', 'admin.js', 'registry.js', 'images.js', 'imageguard.js', 'enhance.js', 'aigen.js', 'captain.js',

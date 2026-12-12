@@ -1665,34 +1665,53 @@ export const BG_STYLES = [
   { id: 'full', name: '전체 배경', note: '그림을 화면 전체에 깔고 글자를 위에 얹음' },
 ];
 
-/* 가장자리 띠에 그림을 깔고 안쪽으로 흰색으로 빠지게 한다 */
+/* 가장자리 띠에 그림을 은은하게 깔고 안쪽으로 흰색으로 빠지게 한다.
+   — 둥근 액자 안쪽 띠에만 그리고, 살짝 번지게(blur) 해서 사진 티가 나지 않게. */
 function frameStrip(ctx, W, H, img, band, alpha, fade) {
   const iw = img.naturalWidth || img.width, ih = img.naturalHeight || img.height;
-  const sc = Math.max(W / iw, H / ih) * 1.22;   // 조금 확대해 그림 결이 보이게
+  const sc = Math.max(W / iw, H / ih) * 1.2;
   const sw = W / sc, sh = H / sc;
+  const inset = 20, r = 34;
+  const outer = { x: inset, y: inset, w: W - inset * 2, h: H - inset * 2 };
+  const inner = { x: inset + band, y: inset + band, w: W - (inset + band) * 2, h: H - (inset + band) * 2 };
+
   ctx.save();
   ctx.beginPath();
-  ctx.rect(0, 0, W, band);                       // 위
-  ctx.rect(0, H - band, W, band);                // 아래
-  ctx.rect(0, 0, band, H);                       // 왼쪽
-  ctx.rect(W - band, 0, band, H);                // 오른쪽
-  ctx.clip();
+  roundRect(ctx, outer.x, outer.y, outer.w, outer.h, r);
+  roundRect(ctx, inner.x, inner.y, inner.w, inner.h, Math.max(6, r - band * 0.55));
+  ctx.clip('evenodd');
   ctx.globalAlpha = alpha;
+  try { ctx.filter = 'blur(14px)'; } catch (e) { /* 구형 브라우저 */ }
   ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H);
+  ctx.filter = 'none';
   ctx.restore();
+
   // 안쪽으로 흰색 페이드 — 글자 자리를 확보한다
-  const g1 = ctx.createLinearGradient(0, 0, 0, band + fade);
-  g1.addColorStop(0, 'rgba(255,255,255,0)'); g1.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.fillStyle = g1; ctx.fillRect(0, 0, W, band + fade);
-  const g2 = ctx.createLinearGradient(0, H, 0, H - band - fade);
-  g2.addColorStop(0, 'rgba(255,255,255,0)'); g2.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.fillStyle = g2; ctx.fillRect(0, H - band - fade, W, band + fade);
-  const g3 = ctx.createLinearGradient(0, 0, band + fade, 0);
-  g3.addColorStop(0, 'rgba(255,255,255,0)'); g3.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.fillStyle = g3; ctx.fillRect(0, 0, band + fade, H);
-  const g4 = ctx.createLinearGradient(W, 0, W - band - fade, 0);
-  g4.addColorStop(0, 'rgba(255,255,255,0)'); g4.addColorStop(1, 'rgba(255,255,255,1)');
-  ctx.fillStyle = g4; ctx.fillRect(W - band - fade, 0, band + fade, H);
+  const vg = ctx.createLinearGradient(0, inset, 0, inset + band + fade);
+  vg.addColorStop(0, 'rgba(255,255,255,0)');
+  vg.addColorStop(0.55, 'rgba(255,255,255,.55)');
+  vg.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.save();
+  ctx.beginPath();
+  roundRect(ctx, outer.x, outer.y, outer.w, outer.h, r);
+  ctx.clip();
+  ctx.fillStyle = vg; ctx.fillRect(0, 0, W, inset + band + fade);
+  const vg2 = ctx.createLinearGradient(0, H - inset, 0, H - inset - band - fade);
+  vg2.addColorStop(0, 'rgba(255,255,255,0)');
+  vg2.addColorStop(0.55, 'rgba(255,255,255,.55)');
+  vg2.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.fillStyle = vg2; ctx.fillRect(0, H - inset - band - fade, W, band + fade + inset);
+  const hg = ctx.createLinearGradient(inset, 0, inset + band + fade, 0);
+  hg.addColorStop(0, 'rgba(255,255,255,0)');
+  hg.addColorStop(0.55, 'rgba(255,255,255,.55)');
+  hg.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.fillStyle = hg; ctx.fillRect(0, 0, inset + band + fade, H);
+  const hg2 = ctx.createLinearGradient(W - inset, 0, W - inset - band - fade, 0);
+  hg2.addColorStop(0, 'rgba(255,255,255,0)');
+  hg2.addColorStop(0.55, 'rgba(255,255,255,.55)');
+  hg2.addColorStop(1, 'rgba(255,255,255,1)');
+  ctx.fillStyle = hg2; ctx.fillRect(W - inset - band - fade, 0, band + fade + inset, H);
+  ctx.restore();
 }
 
 function cornerArt(ctx, W, H, img, size, alpha) {
@@ -1742,10 +1761,12 @@ function L_bgBase(ctx, W, H, s, bgImg, t) {
     frameStrip(ctx, W, H, bgImg, 92, 0.20, 120);
     brushFrame(ctx, W, H, accent);
   } else {
-    frameStrip(ctx, W, H, bgImg, 104, 0.52, 168);
+    frameStrip(ctx, W, H, bgImg, 132, 0.62, 168);
     // 안쪽 얇은 액자선 + 모서리 브래킷 — 여백에만 느낌을 준다
-    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.38;
-    ctx.strokeRect(36.5, 36.5, W - 73, H - 73);
+    ctx.strokeStyle = accent; ctx.lineWidth = 2.5; ctx.globalAlpha = 0.30;
+    roundRect(ctx, 20.5, 20.5, W - 41, H - 41, 34); ctx.stroke();
+    ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5;
+    roundRect(ctx, 152.5, 152.5, W - 305, H - 305, 18); ctx.stroke();
     ctx.globalAlpha = 0.9; ctx.lineWidth = 6; ctx.lineCap = 'round';
     const b = 92, m = 58;
     [[m, m, 1, 1], [W - m, m, -1, 1], [m, H - m, 1, -1], [W - m, H - m, -1, -1]].forEach(([x, y, sx, sy]) => {
