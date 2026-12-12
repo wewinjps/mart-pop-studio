@@ -494,19 +494,19 @@ function L_clean(ctx, W, H, s, img, t) {
   ctx.fillText('특가', 116, y + 37);
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   const hasNote = !!s.note;
-  const priceBase = y + (hasNote ? 178 : 204);
+  const priceBase = hasNote ? 1416 : 1438;
   withRole(ctx, s, 'sale', () => {
-    const pr = bigPrice(ctx, 192, priceBase, saleText(s), accent, W - 132 - 214, hasNote ? 210 : 250, 110);
-    boxAdd('sale', 192, priceBase - pr.size * 0.82, 192 + pr.w, priceBase + 20);
+    const pr = bigPrice(ctx, 192, priceBase, saleText(s), accent, W - 132 - 214, hasNote ? 186 : 210, 108);
+    boxAdd('sale', 192, priceBase - pr.size * 0.82, 192 + pr.w, priceBase + 26);
   });
 
-  if (s.note) withRole(ctx, s, 'note', () => { setFont(ctx, 34, 700, 0); ctx.fillStyle = '#3B4250'; ctx.fillText(clipTo(ctx, s.note, W - 140, 34, 700), 60, priceBase + 44); });
+  if (s.note) withRole(ctx, s, 'note', () => { setFont(ctx, 34, 700, 0); ctx.fillStyle = '#3B4250'; ctx.fillText(clipTo(ctx, s.note, W - 140, 34, 700), 60, 1492); });
 
-  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1500, W - 120, 2);
+  ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1524, W - 120, 2);
   setFont(ctx, 32, 700, 0); ctx.fillStyle = '#6E7482';
-  if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 360, 32, 700), 60, 1556);
+  if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 360, 32, 700), 60, 1568);
   // 예전 '마트연합회 회원' 자리 — 행사 이름을 적었을 때만 보인다
-  drawFooterNote(ctx, s, W - 60, 1556, 28, '#9AA0AC');
+  drawFooterNote(ctx, s, W - 60, 1568, 28, '#9AA0AC');
 }
 
 /* ══ 2. 강렬 타임세일 ══ */
