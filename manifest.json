@@ -1,7 +1,7 @@
 {
-  "name": "POP ON — 스마트 마트 가격표·POP 스튜디오",
-  "short_name": "POP ON",
-  "description": "동네 마트 가격표·POP를 1분에. 마트명·품목명·판매가 강조 틀, 초신선 실사 사진, 일러스트 배경 틀, 카톡 전단지를 0원으로 만듭니다.",
+  "name": "POPLAB 피오피랩 — 스마트 마트 가격표·POP 스튜디오",
+  "short_name": "POPLAB",
+  "description": "피오피랩(POPLAB) — 동네 마트 가격표·POP를 1분에. 마트명·품목명·판매가 강조 틀, 초신선 실사 사진, 일러스트 배경 틀, 카톡 전단지를 0원으로 만듭니다.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
