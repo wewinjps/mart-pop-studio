@@ -1817,15 +1817,15 @@ function L_bgBase(ctx, W, H, s, bgImg, t) {
   const pct = showPct(s);
   let saleBox = null;
   withRole(ctx, s, 'sale', () => {
-    const pr = bigPrice(ctx, L - 2, y + 268, saleText(s), accent, pct ? maxW - 280 : maxW, 400, 150);
-    saleBox = { l: L - 2, t: y + 268 - pr.size * 0.82, r: L + pr.w, b: y + 288 };
+    const pr = bigPrice(ctx, L - 2, y + 250, saleText(s), accent, pct ? maxW - 280 : maxW, 340, 140);
+    saleBox = { l: L - 2, t: y + 250 - pr.size * 0.82, r: L + pr.w, b: y + 274 };
     boxAdd('sale', saleBox.l, saleBox.t, saleBox.r, saleBox.b);
   });
-  if (pct) pctBadge(ctx, s, t, { cx: R - 130, cy: y + 190, r: 104, bg: accent, fg: '#FFFFFF', guards: [it.rect, saleBox], top: it.base + 170 });
+  if (pct) pctBadge(ctx, s, t, { cx: R - 130, cy: y + 178, r: 100, bg: accent, fg: '#FFFFFF', guards: [it.rect, saleBox], top: it.base + 170 });
 
   if (s.note) withRole(ctx, s, 'note', () => {
-    setFont(ctx, 44, 700, 0); ctx.fillStyle = ink;
-    ctx.fillText(clipTo(ctx, s.note, maxW - 260, 44, 700), L, y + 356);
+    setFont(ctx, 42, 700, 0); ctx.fillStyle = ink;
+    ctx.fillText(clipTo(ctx, s.note, maxW - 260, 42, 700), L, y + 348);
   });
 
   ctx.fillStyle = '#EAE6DE'; ctx.fillRect(L, 1480, maxW, 2);
@@ -1881,8 +1881,8 @@ function bgFull(ctx, W, H, s, bgImg, t, accent) {
   ctx.fillStyle = accent; ctx.fillRect(0, panelTop, W, Math.round(8 * k));
 
   const it = itemGuard(ctx, s, {
-    x: 60, maxW: W - 130, start: Math.round(150 * k), min: Math.round(66 * k),
-    wantBase: Math.round(1104 * k), topFloor: panelTop + Math.round(96 * k),
+    x: 60, maxW: W - 130, start: Math.round(140 * k), min: Math.round(64 * k),
+    wantBase: Math.round(1000 * k), topFloor: panelTop + Math.round(86 * k),
   });
   withRole(ctx, s, 'item', () => {
     setFont(ctx, it.size, 800, -4);
@@ -1897,36 +1897,35 @@ function bgFull(ctx, W, H, s, bgImg, t, accent) {
     ctx.fillText(clipTo(ctx, s.spec, W - 140, Math.round(44 * k), 600), 62, it.base + Math.round(64 * k));
   });
 
-  let y = it.base + Math.round(150 * k);
+  let y = Math.round(1148 * k);
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
     setFont(ctx, Math.round(32 * k), 700, 0.5); ctx.fillStyle = 'rgba(255,255,255,.62)';
     ctx.fillText('정상가', 60, y);
     origLine(ctx, 180, y + 1, s.orig, 'rgba(255,255,255,.62)', Math.round(48 * k));
   });
-  if (Number(s.orig) > 0) y += Math.round(72 * k);
 
   const pct = showPct(s);
   let saleBox = null;
   withRole(ctx, s, 'sale', () => {
     const color = lightColor(accent) ? accent : '#FFFFFF';
-    const pr = bigPrice(ctx, 60, y + Math.round(220 * k), saleText(s), color, pct ? W - 430 : W - 140, Math.round(320 * k), Math.round(120 * k));
-    saleBox = { l: 60, t: y + Math.round(220 * k) - pr.size * 0.82, r: 60 + pr.w, b: y + Math.round(240 * k) };
+    const pr = bigPrice(ctx, 60, Math.round(1372 * k), saleText(s), color, pct ? W - 430 : W - 140, Math.round(196 * k), Math.round(96 * k));
+    saleBox = { l: 60, t: Math.round(1372 * k) - pr.size * 0.82, r: 60 + pr.w, b: Math.round(1372 * k) + Math.round(30 * k) };
     boxAdd('sale', saleBox.l, saleBox.t, saleBox.r, saleBox.b);
   });
   if (pct) pctBadge(ctx, s, t, {
-    cx: W - Math.round(176 * k), cy: y + Math.round(200 * k), r: Math.round(100 * k),
+    cx: W - Math.round(176 * k), cy: Math.round(1250 * k), r: Math.round(92 * k),
     bg: accent, fg: lightColor(accent) ? '#141414' : '#FFFFFF', guards: [it.rect, saleBox], top: panelTop + Math.round(60 * k),
   });
 
   if (s.note) withRole(ctx, s, 'note', () => {
-    setFont(ctx, Math.round(40 * k), 700, 0); ctx.fillStyle = 'rgba(255,255,255,.9)';
-    ctx.fillText(clipTo(ctx, s.note, W - 440, Math.round(40 * k), 700), 60, Math.round(1490 * k));
+    setFont(ctx, Math.round(38 * k), 700, 0); ctx.fillStyle = 'rgba(255,255,255,.9)';
+    ctx.fillText(clipTo(ctx, s.note, W - 440, Math.round(38 * k), 700), 60, Math.round(1502 * k));
   });
-  ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(60, Math.round(1516 * k), W - 120, 2);
+  ctx.fillStyle = 'rgba(255,255,255,.30)'; ctx.fillRect(60, Math.round(1528 * k), W - 120, 2);
   setFont(ctx, Math.round(30 * k), 700, 0); ctx.fillStyle = 'rgba(255,255,255,.72)';
-  if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 380, Math.round(30 * k), 700), 60, Math.round(1568 * k));
-  if (s.trial) { ctx.textAlign = 'right'; ctx.fillText('체험판 · 비회원', W - 60, Math.round(1566 * k)); ctx.textAlign = 'left'; }
-  drawFooterNote(ctx, s, W - 60, Math.round(1566 * k), Math.round(28 * k), 'rgba(255,255,255,.85)');
+  if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 380, Math.round(30 * k), 700), 60, Math.round(1574 * k));
+  if (s.trial) { ctx.textAlign = 'right'; ctx.fillText('체험판 · 비회원', W - 60, Math.round(1572 * k)); ctx.textAlign = 'left'; }
+  drawFooterNote(ctx, s, W - 60, Math.round(1572 * k), Math.round(28 * k), 'rgba(255,255,255,.85)');
 }
 
 /* ══════════════ 무지 · 미니멀 · 원색 틀 ══════════════ */
