@@ -37,6 +37,7 @@ const state = {
   lastScreen: 'studio',
   pop: null,
   photo: { img: null, raw: null, url: '', kind: 'bundled', label: '', enhanced: false },
+  season: null, // 6번 대표이미지(일러스트) — 배경바탕 모드에서 쓴다
   encoded: null,
   loginCode: '',
   showPct: true,
@@ -117,6 +118,7 @@ function ensurePopParts() {
   if (!state.pop) return;
   if (!state.pop.style) state.pop.style = defaultStyle();
   if (!state.pop.event) state.pop.event = { name: '', when: '', note: '', show: true };
+  if (typeof state.pop.bgMode !== 'boolean') state.pop.bgMode = false;
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -127,6 +129,7 @@ function makeDefaultPop(name) {
     orig: it.orig, sale: it.sale,
     period: defaultPeriod(), note: '오늘만 이 가격',
     style: defaultStyle(),
+    bgMode: false,
     event: { name: '', when: '', note: '', show: true },
   };
 }
@@ -243,6 +246,8 @@ function fillFields() {
   document.querySelectorAll('#templateRow .tpl-card').forEach((b) => {
     b.classList.toggle('on', b.dataset.tpl === p.templateId);
   });
+  syncBgBaseBtn();
+  syncStockLinks();
 }
 
 /* ───────── 입력 바인딩 ───────── */
@@ -290,6 +295,14 @@ function bindOnce() {
     e.target.value = '';
   });
   $('btnPct').addEventListener('click', togglePct);
+  $('btnBgBase')?.addEventListener('click', toggleBgBase);
+  $('btnCaptainAuto')?.addEventListener('click', captainAuto);
+  $('btnCaptainEnhance')?.addEventListener('click', captainEnhance);
+  document.querySelectorAll('#tplModeChips .chip-item').forEach((c) => {
+    c.addEventListener('click', () => pickTplMode(c.dataset.tplmode));
+  });
+  $('captainItem')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); captainAuto(); } });
+  $('fItem')?.addEventListener('input', syncStockLinks);
   $('btnAi').addEventListener('click', runAiCopy);
   $('btnTrialUpgrade').addEventListener('click', () => showUpgrade('blocked'));
   $('btnBulk').addEventListener('click', openBulk);
@@ -638,6 +651,168 @@ async function runVivid() {
   }
 }
 
+/* ───────── 6번 대표이미지 — 배경바탕 전환 ───────── */
+function syncBgBaseBtn() {
+  const b = $('btnBgBase');
+  if (!b || !state.pop) return;
+  const on = !!state.pop.bgMode;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-checked', String(on));
+  const em = b.querySelector('em');
+  if (em) em.textContent = on ? 'ON' : 'OFF';
+  if ($('seasonNote')) {
+    $('seasonNote').textContent = on
+      ? '배경바탕 모드 — 고른 일러스트가 POP 전체 배경이 됩니다. 상품 사진은 그대로 남아 있고, 끄면 원래대로 돌아갑니다.'
+      : '이미지를 누르면 POP 사진으로 들어가고, 행사명이 비어 있으면 함께 채워집니다.';
+  }
+}
+
+function toggleBgBase() {
+  if (!state.pop) return;
+  ensurePopParts();
+  state.pop.bgMode = !state.pop.bgMode;
+  syncBgBaseBtn();
+  renderPreview();
+  refreshThumbs();
+  toast(state.pop.bgMode
+    ? '배경바탕으로 전환했습니다. 대표이미지를 고르면 POP 전체가 그 그림이 됩니다.'
+    : '사진 배치로 되돌렸습니다.');
+  log('POP', `${state.name} · 배경바탕 ${state.pop.bgMode ? 'ON' : 'OFF'}`);
+}
+
+/* ───────── 2번 · 캡틴 AI 자동 POP 제작 ───────── */
+const TEXT_KIND_SET = ['tred', 'tyellow', 'tink', 'tstrike', 'tbadge', 'bigprice', 'mart3'];
+function isTextTemplate(t) { return !!(t && (t.text || TEXT_KIND_SET.includes(t.kind))); }
+
+function captainMode() {
+  const chips = document.querySelectorAll('#tplModeChips .chip-item');
+  let mode = 'text';
+  chips.forEach((c) => { if (c.classList.contains('on')) mode = c.dataset.tplmode; });
+  return mode;
+}
+
+function setCaptainMode(mode) {
+  document.querySelectorAll('#tplModeChips .chip-item').forEach((c) => {
+    c.classList.toggle('on', c.dataset.tplmode === mode);
+  });
+}
+
+/* 1번 틀 빠른 선택 — 글자 중심(가격 대문짝) / 이미지+제품(실사 사진 + 큰 가격) */
+function pickTplMode(mode) {
+  if (!state.pop) return;
+  setCaptainMode(mode);
+  const cur = templateById(state.pop.templateId);
+  const target = mode === 'text'
+    ? 'bigprice'
+    : (isTextTemplate(cur) ? (suggestTemplate(state.pop.item) === 'clean' ? 'clean' : suggestTemplate(state.pop.item)) : cur.id);
+  selectTemplate(target);
+  toast(mode === 'text'
+    ? '글자 중심 틀 — 마트명·품목명·판매가가 가장 크게 나옵니다.'
+    : '이미지+제품 틀 — 실사 사진 위에 품목명·판매가를 크게 얹습니다.');
+}
+
+async function captainAuto() {
+  if (!state.pop) return;
+  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  const btn = $('btnCaptainAuto');
+  if (btn && btn.disabled) return;
+  const note = $('captainNote');
+  const typed = clean($('captainItem') ? $('captainItem').value : '');
+  const itemName = typed || state.pop.item || '오늘의 특가';
+  if (btn) { btn.disabled = true; btn.textContent = '🤖 만드는 중…'; }
+  if (note) note.textContent = '캡틴 AI가 사진·문구·배치를 한 번에 만들고 있습니다…';
+
+  // ① 품목명 반영 (규격·가격은 비어 있으면 채운다)
+  state.pop.item = itemName.slice(0, 18);
+  if ($('fItem')) $('fItem').value = state.pop.item;
+  const preset = ITEMS.find((x) => x.ko === itemName) || ITEMS.find((x) => itemName.includes(x.ko));
+  if (preset) {
+    if (!Number(state.pop.orig)) { state.pop.orig = preset.orig; if ($('fOrig')) $('fOrig').value = Number(preset.orig).toLocaleString('ko-KR'); }
+    if (!Number(state.pop.sale)) { state.pop.sale = preset.sale; if ($('fSale')) $('fSale').value = Number(preset.sale).toLocaleString('ko-KR'); }
+    if (!state.pop.spec) { state.pop.spec = preset.spec; if ($('fSpec')) $('fSpec').value = preset.spec; }
+  }
+  state.showPct = true;
+  const pctBtn = $('btnPct');
+  if (pctBtn) { pctBtn.classList.add('on'); pctBtn.setAttribute('aria-checked', 'true'); const em = pctBtn.querySelector('em'); if (em) em.textContent = 'ON'; }
+
+  let imgOk = false;
+  try {
+    // ② 초신선 실사 이미지 — 캡틴 AI(무료 생성) 실사 톤
+    const it = ITEMS.find((x) => x.ko === state.pop.item);
+    try {
+      const got = await makeAiPhoto({ item: it || { en: itemName, ko: itemName }, vivid: true, text: it ? it.en : itemName });
+      await applySource(got.img, got.blobUrl, `캡틴 AI · ${state.pop.item}`, 'ai');
+      imgOk = true;
+    } catch (e) {
+      if (e instanceof ImageBlocked) {
+        if (note) note.textContent = `사진은 ${e.retryAfter || 45}초 뒤에 다시 만들 수 있습니다. 문구·배치는 그대로 넣었습니다.`;
+      } else if (note) note.textContent = 'AI 사진은 지금 만들 수 없어 문구·배치만 넣었습니다.';
+    }
+
+    // ③ 홍보 문구 — AI 카피(실패하면 내장 엔진)
+    const res = await aiCopy({
+      mart: state.name, item: state.pop.item, spec: state.pop.spec,
+      sale: state.pop.sale, orig: state.pop.orig,
+    });
+    if (res && res.badge) { state.pop.badge = res.badge; if ($('fBadge')) $('fBadge').value = res.badge; }
+    if (res && res.note) { state.pop.note = res.note; if ($('fNote')) $('fNote').value = res.note; }
+
+    // ④ 틀 — 글자 중심이면 대문짝, 이미지+제품이면 실사에 맞는 틀
+    const mode = captainMode();
+    if (mode === 'text') selectTemplate('bigprice');
+    else if (isTextTemplate(templateById(state.pop.templateId))) selectTemplate(suggestTemplate(state.pop.item));
+
+    renderPreview();
+    refreshThumbs();
+    syncStockLinks();
+    if (note) note.textContent = imgOk
+      ? `완성했습니다. 사진·문구·배치를 한 번에 넣었습니다. 마음에 안 들면 다시 누르면 다른 사진으로 바뀝니다.`
+      : '문구·배치를 넣었습니다. 사진은 45초 뒤 [🤖 캡틴 AI 자동 제작]을 다시 누르거나, 아래 실사 링크에서 받아 올려 주세요.';
+    toast('캡틴 AI가 POP를 만들었습니다.');
+    log('AI', `${state.name} · 캡틴 자동 제작 · ${state.pop.item}`);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '🤖 캡틴 AI 자동 제작'; }
+  }
+}
+
+/* ───────── 2번 · 실사 참고 링크 (지금 품목명으로 검색) ───────── */
+function syncStockLinks() {
+  if (!state.pop) return;
+  const q = clean(state.pop.item || '') || 'fresh food';
+  const set = (id, url) => { const a = $(id); if (a) a.href = url; };
+  set('linkUnsplash', `https://unsplash.com/s/photos/${encodeURIComponent(q)}`);
+  set('linkPexels', `https://www.pexels.com/ko-kr/search/${encodeURIComponent(q)}/`);
+  set('linkPixabay', `https://pixabay.com/images/search/${encodeURIComponent(q)}/`);
+}
+
+/* ───────── 2번 · 올린 사진 캡틴 보강 ───────── */
+async function captainEnhance() {
+  const btn = $('btnCaptainEnhance');
+  if (btn && btn.disabled) return;
+  const raw = (state.photo && (state.photo.raw || state.photo.img)) || null;
+  if (!raw) { toast('먼저 사진을 올리거나 찾아 주세요.'); return; }
+  const note = $('captainNote');
+  if (btn) { btn.disabled = true; btn.textContent = '✨ 보강 중…'; }
+  try {
+    const out = await studioEnhance(raw);
+    const img = out || raw;
+    state.photo = {
+      ...state.photo, img, raw, label: state.photo.label || '올린 사진',
+      kind: 'ai', enhanced: true, noReenhance: true,
+    };
+    renderPreview();
+    refreshThumbs();
+    if (note) note.textContent = '올린 사진을 캡틴 AI가 보강해 POP에 넣었습니다. 마트명·품목명·판매가는 지금 틀 위치에 그대로 나옵니다.';
+    toast('올린 사진을 캡틴 보강으로 다듬었습니다.');
+    log('AI', `${state.name} · 올린 사진 보강 · ${state.photo.label}`);
+  } catch (e) {
+    if (note) note.textContent = '사진은 그대로 두었습니다. 밝기·대비만 다시 시도해 보세요.';
+    toast('보강하지 못했습니다. 사진은 그대로 있습니다.');
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = '✨ 올린 사진 캡틴 보강 적용'; }
+  }
+}
+
 /* 보정 토글 */
 function syncEnhanceBtn() {
   const b = $('btnEnhance');
@@ -771,8 +946,17 @@ async function applySeasonPop(item) {
     const url = await seasonBlobUrl(item, 1200, 800, { label: false });
     if (!url) { toast('이미지를 만들지 못했습니다.'); return; }
     const img = await loadImage(url);
-    await applySource(img, url, `시즌 · ${item.title}`, 'bundled');
     ensurePopParts();
+    state.season = { img, url, id: item.id, title: item.title };
+    if (state.pop.bgMode) {
+      // 배경바탕 모드 — 상품 사진은 그대로 두고, 이 일러스트를 화면 전체 배경으로 쓴다.
+      renderPreview();
+      refreshThumbs();
+      toast(`${item.title} 일러스트를 배경바탕으로 깔았습니다.`);
+      log('POP', `${state.name} · 배경바탕 ${item.id}`);
+      return;
+    }
+    await applySource(img, url, `시즌 · ${item.title}`, 'bundled');
     if (!state.pop.event.name) {
       state.pop.event.name = item.title;
       if ($('fEvName')) $('fEvName').value = item.title;
@@ -1049,6 +1233,8 @@ function popData() {
     orig: state.pop.orig, sale: state.pop.sale, period: state.pop.period, note: state.pop.note,
     mart: state.name, trial: state.mode === 'trial',
     showPct: state.showPct,
+    bgMode: !!state.pop.bgMode,
+    bgImg: state.season && state.season.img ? state.season.img : null,
     style: state.pop.style, event: state.pop.event,
   };
 }
