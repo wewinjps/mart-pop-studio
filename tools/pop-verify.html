@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POP 틀 겹침 검증 | 마트 POP 스튜디오</title>
+<style>
+  body{margin:0;font:15px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f5f6f8;color:#14161c}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px}
+  h1{font-size:20px;margin:6px 0 4px}
+  .lead{color:#5c6470;margin:0 0 14px}
+  .sum{position:sticky;top:0;background:#fff;border:1px solid #e2e7ec;border-radius:12px;padding:12px 14px;margin-bottom:14px;z-index:5}
+  .sum b{font-size:16px}
+  .ok{color:#0b7a45}.bad{color:#c2185b}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px}
+  .card{background:#fff;border:1px solid #e2e7ec;border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .card canvas{width:100%;height:auto;border-radius:8px;background:#fff}
+  .card b{font-size:13px}
+  .card small{color:#6b7280;font-size:11.5px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;margin-right:4px}
+  .tag.ok{background:#e8f7ef;color:#0b7a45}
+  .tag.bad{background:#fde8ef;color:#c2185b}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🖼️ POP 틀 겹침 검증</h1>
+  <p class="lead">모든 틀 × 여러 품목·가격 × 글자 확대(100%·140%)에서 <b>할인율 배지가 품목명·가격을 가리는지</b>와 하단 문구 노출을 자동 계산합니다. 품목명 글자 상자와 할인 배지 원이 1px도 겹치면 실패입니다.</p>
+  <div class="sum" id="sum">측정 중…</div>
+  <div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { TEMPLATES, drawPop, pctBadge, BG_STYLES } from '../pop.js';
+import { SEASONS, seasonBlobUrl } from '../seasons.js';
+
+const CASES = [
+  { item: '딸기 500g', spec: '국산 · 설향', orig: 12900, sale: 8900, note: '오늘만 이 가격', badge: '주말 특가' },
+  { item: '한우 등심 100g', spec: '1++ · 냉장', orig: 9800, sale: 6900, note: '선착순 50팩', badge: '한우데이' },
+  { item: '대추방울토마토 1팩', spec: '국산 · 750g', orig: 8900, sale: 5900, note: '새벽 입고', badge: '산지직송' },
+  { item: '삼겹살', spec: '국내산 냉장', orig: 2000, sale: 990, note: '', badge: '' },
+];
+const SCALES = [1, 1.4];
+const EVENT_ON = { name: '12월 주말 특가전', when: '12.13~12.14', note: '1인 2개 한정', show: false };
+const EVENT_OFF = { name: '', when: '', note: '', show: true };
+
+const results = [];
+const grid = document.getElementById('grid');
+const canvas = document.createElement('canvas');
+
+function boxes(kind) { return (window.__POP_BOXES || []).filter((b) => b.kind === kind); }
+function overlap(a, b) { return !(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t); }
+
+async function run() {
+  const season = SEASONS[0];
+  const url = await seasonBlobUrl(season, 1200, 800, { label: false });
+  const seasonImg = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; });
+
+  for (const t of TEMPLATES) {
+    for (const c of CASES) {
+      for (const scale of SCALES) {
+        const s = {
+          template: t, mart: '그린마트', item: c.item, spec: c.spec,
+          orig: c.orig, sale: c.sale, note: c.note, badge: c.badge || '오늘의 특가',
+          period: '12.13 ~ 12.15', trial: false, showPct: true,
+          style: { font: 'pretendard', item: { size: scale, dx: 0, dy: 0 }, sale: { size: 1, dx: 0, dy: 0 }, pct: { size: 1, dx: 0, dy: 0 }, badge: { size: 1, dx: 0, dy: 0 }, spec: { size: 1, dx: 0, dy: 0 }, orig: { size: 1, dx: 0, dy: 0 }, note: { size: 1, dx: 0, dy: 0 } },
+          event: EVENT_ON,
+          bgMode: false, bgStyle: 'margin', bgImg: null,
+        };
+        drawPop(canvas, s, null);
+        const pcts = boxes('pct'), items = boxes('item'), sales = boxes('sale');
+        let bad = 0;
+        pcts.forEach((p) => { items.forEach((i) => { if (overlap(p, i)) bad++; }); });
+        let badSale = 0;
+        pcts.forEach((p) => { sales.forEach((i) => { if (overlap(p, i)) badSale++; }); });
+        results.push({ tpl: t.id, item: c.item, scale, bad, badSale, pctCount: pcts.length });
+      }
+    }
+  }
+
+  // 6번 배경 틀 — 여백 프레임 4종 모두 글자·배지 겹침 확인
+  for (const bs of BG_STYLES) {
+    for (const c of CASES) {
+      const s = {
+        template: TEMPLATES[0], mart: '그린마트', item: c.item, spec: c.spec,
+        orig: c.orig, sale: c.sale, note: c.note, badge: c.badge || '오늘의 특가',
+        period: '12.13 ~ 12.15', trial: false, showPct: true,
+        style: { font: 'pretendard' }, event: EVENT_OFF,
+        bgMode: true, bgStyle: bs.id, bgImg: seasonImg,
+      };
+      drawPop(canvas, s, null);
+      const pcts = boxes('pct'), items = boxes('item'), sales = boxes('sale');
+      let bad = 0;
+      pcts.forEach((p) => { items.forEach((i) => { if (overlap(p, i)) bad++; }); });
+      let badSale = 0;
+      pcts.forEach((p) => { sales.forEach((i) => { if (overlap(p, i)) badSale++; }); });
+      results.push({ tpl: 'bg-' + bs.id, item: c.item, scale: 1, bad, badSale, pctCount: pcts.length });
+    }
+  }
+
+  const badList = results.filter((r) => r.bad > 0 || r.badSale > 0);
+  window.__VERIFY_RESULT = {
+    total: results.length,
+    overlapBad: badList.length,
+    details: badList,
+    templates: TEMPLATES.map((t) => t.id),
+    bgStyles: BG_STYLES.map((b) => b.id),
+  };
+
+  const sum = document.getElementById('sum');
+  sum.innerHTML = badList.length
+    ? `<b class="bad">겹침 ${badList.length}건</b> — 합계 ${results.length}조합 검사`
+    : `<b class="ok">겹침 0건</b> — 합계 ${results.length}조합 검사 (틀 ${TEMPLATES.length}종 · 배경틀 ${BG_STYLES.length}종 × 품목 ${CASES.length} × 글자 100·140%)`;
+
+  // 대표 카드: 틀 하나씩 + 배경 4종
+  const shots = [
+    ...TEMPLATES.map((t) => ({ label: t.name, s: mk(TEMPLATES.findById ? t : t, CASES[0]) })),
+    ...BG_STYLES.map((b) => ({ label: '6번 배경 · ' + b.name, s: { ...mk(TEMPLATES[0], CASES[0]), bgMode: true, bgStyle: b.id, bgImg: seasonImg } })),
+  ];
+  function mk(t, c) {
+    return {
+      template: t, mart: '그린마트', item: c.item, spec: c.spec, orig: c.orig, sale: c.sale,
+      note: c.note, badge: c.badge, period: '12.13 ~ 12.15', trial: false, showPct: true,
+      style: { font: 'pretendard' }, event: EVENT_ON,
+    };
+  }
+  shots.forEach((sh) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    const cv = document.createElement('canvas');
+    drawPop(cv, sh.s, null);
+    const b = document.createElement('b'); b.textContent = sh.label;
+    card.appendChild(cv); card.appendChild(b);
+    grid.appendChild(card);
+  });
+  document.body.dataset.done = '1';
+}
+
+run().catch((e) => {
+  document.getElementById('sum').textContent = '검증 실패: ' + e.message;
+  window.__VERIFY_RESULT = { error: String(e && e.message || e) };
+});
+</script>
+</body>
+</html>

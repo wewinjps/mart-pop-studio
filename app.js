@@ -119,6 +119,7 @@ function ensurePopParts() {
   if (!state.pop.style) state.pop.style = defaultStyle();
   if (!state.pop.event) state.pop.event = { name: '', when: '', note: '', show: true };
   if (typeof state.pop.bgMode !== 'boolean') state.pop.bgMode = false;
+  if (!state.pop.bgStyle) state.pop.bgStyle = 'margin';
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -129,7 +130,7 @@ function makeDefaultPop(name) {
     orig: it.orig, sale: it.sale,
     period: defaultPeriod(), note: '오늘만 이 가격',
     style: defaultStyle(),
-    bgMode: false,
+    bgMode: false, bgStyle: 'margin',
     event: { name: '', when: '', note: '', show: true },
   };
 }
@@ -296,6 +297,18 @@ function bindOnce() {
   });
   $('btnPct').addEventListener('click', togglePct);
   $('btnBgBase')?.addEventListener('click', toggleBgBase);
+  document.querySelectorAll('#bgStyleChips .chip-item').forEach((c) => {
+    c.addEventListener('click', () => {
+      ensurePopParts();
+      state.pop.bgStyle = c.dataset.bgstyle;
+      if (!state.pop.bgMode) state.pop.bgMode = true;
+      syncBgBaseBtn();
+      renderPreview();
+      refreshThumbs();
+      const name = { margin: '여백 프레임', corner: '모서리 포인트', brush: '붓터치 테두리', full: '전체 배경' }[state.pop.bgStyle] || '여백 프레임';
+      toast(`배경 틀: ${name} — 가운데 글자는 그대로 잘 읽힙니다.`);
+    });
+  });
   $('btnCaptainAuto')?.addEventListener('click', captainAuto);
   $('btnCaptainEnhance')?.addEventListener('click', captainEnhance);
   document.querySelectorAll('#tplModeChips .chip-item').forEach((c) => {
@@ -660,6 +673,11 @@ function syncBgBaseBtn() {
   b.setAttribute('aria-checked', String(on));
   const em = b.querySelector('em');
   if (em) em.textContent = on ? 'ON' : 'OFF';
+  const chips = $('bgStyleChips');
+  if (chips) {
+    chips.hidden = !on;
+    chips.querySelectorAll('.chip-item').forEach((c) => c.classList.toggle('on', c.dataset.bgstyle === (state.pop.bgStyle || 'margin')));
+  }
   if ($('seasonNote')) {
     $('seasonNote').textContent = on
       ? '배경바탕 모드 — 고른 일러스트가 POP 전체 배경이 됩니다. 상품 사진은 그대로 남아 있고, 끄면 원래대로 돌아갑니다.'
@@ -1234,6 +1252,7 @@ function popData() {
     mart: state.name, trial: state.mode === 'trial',
     showPct: state.showPct,
     bgMode: !!state.pop.bgMode,
+    bgStyle: state.pop.bgStyle || 'margin',
     bgImg: state.season && state.season.img ? state.season.img : null,
     style: state.pop.style, event: state.pop.event,
   };
