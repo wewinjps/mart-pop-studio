@@ -778,14 +778,17 @@ async function captainAuto() {
     // ④ 틀 — 글자 중심이면 대문짝, 이미지+제품이면 실사에 맞는 틀
     const mode = captainMode();
     if (mode === 'text') selectTemplate('bigprice');
-    else if (isTextTemplate(templateById(state.pop.templateId))) selectTemplate(suggestTemplate(state.pop.item));
+    else if (isTextTemplate(templateById(state.pop.templateId))) selectTemplate(imgOk ? 'photoprice' : suggestTemplate(state.pop.item));
 
     renderPreview();
     refreshThumbs();
     syncStockLinks();
-    if (note) note.textContent = imgOk
-      ? `완성했습니다. 사진·문구·배치를 한 번에 넣었습니다. 마음에 안 들면 다시 누르면 다른 사진으로 바뀝니다.`
-      : '문구·배치를 넣었습니다. 사진은 45초 뒤 [🤖 캡틴 AI 자동 제작]을 다시 누르거나, 아래 실사 링크에서 받아 올려 주세요.';
+    const shown = !isTextTemplate(templateById(state.pop.templateId));
+    if (note) {
+      if (imgOk && shown) note.textContent = '완성했습니다. 초신선 실사 사진 + 문구 + 마트명·품목명·판매가 배치를 한 번에 넣었습니다. 다시 누르면 다른 사진으로 바뀝니다.';
+      else if (imgOk) note.textContent = '글자 중심 틀이라 사진은 배경에 쓰지 않고 마트명·품목명·판매가만 크게 넣었습니다. 사진까지 보려면 위 [🖼️ 2번 · 이미지+제품]을 누르세요.';
+      else note.textContent = '문구·배치를 넣었습니다. 사진은 45초 뒤 [🤖 캡틴 AI 자동 제작]을 다시 누르거나, 아래 실사 링크에서 받아 올려 주세요.';
+    }
     toast('캡틴 AI가 POP를 만들었습니다.');
     log('AI', `${state.name} · 캡틴 자동 제작 · ${state.pop.item}`);
   } finally {
