@@ -1,10 +1,10 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v1.8.5';
+const VERSION = 'mps-v1.8.6';
 const SHELL = [
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
   'ai.js', 'admin.js', 'registry.js', 'images.js', 'imageguard.js', 'enhance.js', 'aigen.js', 'captain.js',
   'bulk.js', 'a4.js', 'contacts.js', 'seasons.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json', 'data/approved-stores.json', 'data/donation.json',
-  'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png',
+  'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/favicon-32.png', 'icons/apple-touch-icon-180.png', 'icons/icon.svg',
 ];
 const PHOTOS = [
   'apple', 'strawberry', 'shine-muscat', 'watermelon', 'tangerine', 'banana',
