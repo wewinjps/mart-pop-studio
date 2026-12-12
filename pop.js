@@ -195,15 +195,24 @@ function origLine(ctx, x, y, orig, color, size = 48) {
   return w;
 }
 function bigPrice(ctx, x, baseline, text, color, maxW, start = 200, min = 84) {
-  const size = fitSize(ctx, text, maxW, start, min, 800, -6);
+  // 숫자 뒤에 붙는 '원'까지 폭에 넣어 크기를 정한다 — 오른쪽으로 넘쳐 잘리는 일이 없게.
+  let size = start;
+  const fitAll = () => {
+    setFont(ctx, size, 800, -6);
+    const w = ctx.measureText(text).width;
+    setFont(ctx, Math.round(size * 0.42), 800, -1);
+    const uw = ctx.measureText('원').width;
+    return { w, uw };
+  };
+  let m = fitAll();
+  while (size > min && m.w + 12 + m.uw > maxW) { size -= 4; m = fitAll(); }
   setFont(ctx, size, 800, -6);
   ctx.fillStyle = color;
   ctx.fillText(text, x, baseline);
-  const w = ctx.measureText(text).width;
   setFont(ctx, Math.round(size * 0.42), 800, -1);
   ctx.fillStyle = color;
-  ctx.fillText('원', x + w + 12, baseline);
-  return { size, w };
+  ctx.fillText('원', x + m.w + 12, baseline);
+  return { size, w: m.w + 12 + m.uw, numW: m.w };
 }
 function badgePill(ctx, x, y, text, bg, fg, size = 28, padX = 26, h = 54) {
   setFont(ctx, size, 800, 0.2);
@@ -342,8 +351,10 @@ function itemGuard(ctx, s, o) {
 function pctBadge(ctx, s, t, o) {
   const pct = pctOff(s.orig, s.sale);
   if (!pct) return null;
-  const pad = 26, gap = 16;
-  const guards = (o.guards || []).filter(Boolean);
+  const pad = 26, gap = 24;
+  const guards = (o.guards || []).filter(Boolean).map((g) => ({
+    l: g.l - 10, t: g.t - 10, r: g.r + 10, b: g.b + 10,
+  }));
   const maxX = BOUNDS.w - pad, maxY = BOUNDS.h - pad;
   const rectAt = (x, y, r) => ({ l: x - r, t: y - r, r: x + r, b: y + r });
   const ok = (x, y, r) => {
@@ -1416,15 +1427,16 @@ function L_bigprice(ctx, W, H, s, img, t) {
   // 마트 이름 — 위쪽에 가장 먼저 보이게
   const mname = brand(s);
   withRole(ctx, s, 'brand', () => {
-    const ms = fitSize(ctx, mname, W - 300, 108, 44, 800, -2);
+    const ms = fitSize(ctx, mname, W - 340, 92, 40, 800, -2);
     setFont(ctx, ms, 800, -2);
     const mw = ctx.measureText(mname).width;
+    const ph = 130;
     ctx.fillStyle = accent;
-    roundRect(ctx, 60, 62, mw + 84, ms * 1.5, 16); ctx.fill();
+    roundRect(ctx, 60, 58, mw + 84, ph, 18); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(mname, 60 + (mw + 84) / 2, 62 + ms * 0.77);
+    ctx.fillText(mname, 60 + (mw + 84) / 2, 58 + ph / 2 + 1);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-    boxAdd('mart', 60, 62, 60 + mw + 84, 62 + ms * 1.5);
+    boxAdd('mart', 60, 58, 60 + mw + 84, 58 + ph);
   });
   setFont(ctx, 24, 800, 5); ctx.fillStyle = '#9AA0AC'; ctx.textAlign = 'right';
   ctx.fillText('PRICE  POP', W - 60, 130); ctx.textAlign = 'left';
@@ -1436,7 +1448,7 @@ function L_bigprice(ctx, W, H, s, img, t) {
     setFont(ctx, bs, 800, 0.5);
     while (bs > 26 && ctx.measureText(bd).width > W-360) { bs -= 2; setFont(ctx, bs, 800, 0.5); }
     const bw = Math.min(ctx.measureText(bd).width + 80, W - 260), bh = 84;
-    const bx = (W - bw) / 2, by = 214;
+    const bx = (W - bw) / 2, by = 220;
     ctx.fillStyle = ink; roundRect(ctx, bx, by, bw, bh, bh / 2); ctx.fill();
     ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(bd, W / 2, by + bh / 2 + 2);
@@ -1546,13 +1558,14 @@ function L_mart3(ctx, W, H, s, img, t) {
   setFont(ctx, 34, 800, 6); ctx.fillStyle = 'rgba(255,255,255,.65)';
   ctx.fillText('판 매 가', 62, bandTop + 78);
   const pct = showPct(s);
+  const priceColor = lightColor(accent) ? accent : '#FFFFFF';   // 어두운 밴드 위에서도 읽히게
   let saleBox = null;
   withRole(ctx, s, 'sale', () => {
-    const size = centerPrice(ctx, saleText(s), W / 2, bandTop + 366, accent, pct ? W - 430 : W - 160, 460, 150);
+    const size = centerPrice(ctx, saleText(s), W / 2, bandTop + 366, priceColor, pct ? W - 430 : W - 160, 460, 150);
     saleBox = { l: 60, t: bandTop + 366 - size * 0.82, r: W - 60, b: bandTop + 386 };
     boxAdd('sale', saleBox.l, saleBox.t, saleBox.r, saleBox.b);
   });
-  if (pct) pctBadge(ctx, s, t, { cx: W - 170, cy: 1400, r: 96, bg: accent, fg: ink, guards: [it.rect, saleBox], top: bandTop + 20 });
+  if (pct) pctBadge(ctx, s, t, { cx: W - 170, cy: 1400, r: 96, bg: accent, fg: lightColor(accent) ? ink : '#FFFFFF', guards: [it.rect, saleBox], top: bandTop + 20 });
 
   if (s.note) withRole(ctx, s, 'note', () => {
     setFont(ctx, 44, 800, 0); ctx.fillStyle = 'rgba(255,255,255,.9)';
