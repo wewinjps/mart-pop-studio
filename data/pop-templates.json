@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.12-r1",
+  "version": "2026.12.12-r2",
   "updated": "2026-12-12",
-  "note": "이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다. kind는 clean·timesale·flash·fresh·butcher·seafood·bogo·split·bigprice·mart3·photoprice 중 하나입니다. 2~4번은 마트명·품목명·판매가를 크게 뽑는 가격 강조 틀입니다.",
+  "note": "이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다. 2~4번은 가격 대문짝, 5~7번은 무지·미니멀·원색 기본형입니다.",
   "templates": [
     {
       "id": "clean",
@@ -53,6 +53,43 @@
       "ink": "#14161C",
       "soft": "#FFF3F3",
       "note": "사진 1/3 + 품목명·판매가 크게"
+    },
+    {
+      "id": "plain",
+      "name": "무지 흰 종이",
+      "kind": "plain",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "배경색 0% · 검정 잉크만 · 색지 인쇄용",
+      "badgeDefault": "오늘의 특가"
+    },
+    {
+      "id": "minimal",
+      "name": "미니멀 화이트",
+      "kind": "minimal",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#14161C",
+      "ink": "#14161C",
+      "soft": "#F5F6F8",
+      "note": "얇은 선 하나 · 큰 글씨만"
+    },
+    {
+      "id": "vivid",
+      "name": "원색 세련",
+      "kind": "vivid",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#1741D1",
+      "accent": "#1741D1",
+      "ink": "#FFFFFF",
+      "soft": "#EDF1FF",
+      "note": "선명한 원색 면 + 넉넉한 여백"
     },
     {
       "id": "timesale",
