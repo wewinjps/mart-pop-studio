@@ -1,5 +1,5 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v1.8.8-speed';
+const VERSION = 'mps-v1.8.8-speed-u1215';
 const SHELL = [
   "./icon-install.js",
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
@@ -24,7 +24,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)));
+    await Promise.all(keys.filter((k) => k.indexOf("mps-") === 0 && k !== VERSION).map((k) => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -83,4 +83,10 @@ self.addEventListener('fetch', (e) => {
       return Response.error();
     }
   })());
+});
+
+/* 🔄 새 버전 즉시 반영 (2026-12-15a) — 페이지의 「업데이트 받기」가 SKIP_WAITING 을 보내면
+   대기 상태를 건너뛰고 바로 활성화한다. (아이콘은 그대로, 화면만 새 버전으로) */
+self.addEventListener("message", function (e) {
+  if (e.data && e.data.type === "SKIP_WAITING") self.skipWaiting();
 });
