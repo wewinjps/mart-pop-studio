@@ -914,3 +914,9 @@ body{
 .save-note{color:#7A818F}
 /* 헤더 로고가 이미지일 때 눌림 피드백 유지 */
 .brand:active img.brand-mark{transform:scale(.93)}
+
+
+/* 한국어 줄바꿈 (2026-12-16) — 단어 중간에서 끊기지 않게 */
+html:lang(ko) body, html[lang="ko"] body { word-break: keep-all; overflow-wrap: break-word; }
+h1, h2, h3, p, td, th, .card { word-break: keep-all; }
+.url, pre, code { word-break: normal; overflow-wrap: anywhere; }
