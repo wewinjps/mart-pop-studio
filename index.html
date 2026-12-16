@@ -8,7 +8,7 @@
 <meta name="theme-color" content="#E11D2E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://donjul-api.onrender.com https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon-32.png?v=20261214" type="image/png">
 <link rel="icon" href="icons/favicon-32.png?v=20261212c" sizes="32x32">
@@ -1187,6 +1187,7 @@
   <div class="wrap">
     <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v1.6.0</span>
     <span>결제 없는 0원 운영 · 회원 마트 평생 무료</span>
+    <span data-captain-core style="display:inline-block;margin-top:6px"></span>
   </div>
 </footer>
 
@@ -1217,6 +1218,7 @@
 </div>
 
 <script type="module" src="app.js?v=1.5.7"></script>
+<script src="captain-sdk.js?v=20261217a" data-app="mart-pop-studio" defer></script>
 <script src="icon-install.js?v=20261212c" defer></script>
 <script src="pwa-update.js?v=20261216b" defer></script>
 </body>
