@@ -45,9 +45,45 @@ function buildPrompt({ mart, item, spec, sale, orig, mood }) {
   ].join('\n');
 }
 
+/* 2026-12-16 업그레이드 — 캡틴과 같은 최신 고속 게이트웨이(donjul-api)를 먼저 쓰고, 안 되면 기존 무키 경로로 물러선다. */
+const AI_GATEWAY = 'https://donjul-api.onrender.com/api/v1/chat/completions';
+const AI_GATEWAY_TOKEN = 'FklXY-saxtpIB4tanzAVCmU1';
+
+function parseCopy(text) {
+  const bm = String(text || '').match(/배지\s*[:：]\s*(.+)/);
+  const nm = String(text || '').match(/문구\s*[:：]\s*(.+)/);
+  return { badge: cleanLine(bm ? bm[1] : ''), note: cleanLine(nm ? nm[1] : '') };
+}
+
+async function gatewayCopy(prompt) {
+  try {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), 18000);
+    const res = await fetch(AI_GATEWAY, {
+      method: 'POST', signal: ctl.signal, mode: 'cors',
+      headers: { 'Content-Type': 'application/json', 'X-Proxy-Token': AI_GATEWAY_TOKEN },
+      body: JSON.stringify({ model: 'auto', mode: 'smart', max_tokens: 320, temperature: 0.7,
+        messages: [{ role: 'user', content: prompt }] })
+    });
+    clearTimeout(timer);
+    if (!res.ok) return '';
+    const j = await res.json();
+    return (((j.choices || [])[0] || {}).message || {}).content || '';
+  } catch (e) { return ''; }
+}
+
 export async function aiCopy(ctx) {
   const mood = pick(AI_MOODS);
   const prompt = buildPrompt({ ...ctx, mood });
+  const fb = localCopy(ctx);
+  /* ① 최신 게이트웨이(무료 10키·멀티엔진) */
+  try {
+    const g = parseCopy(await gatewayCopy(prompt));
+    if (g.badge || g.note) {
+      return { badge: g.badge || fb.badge, note: g.note || fb.note, source: 'ai' };
+    }
+  } catch (e) { /* 다음 경로 */ }
+  /* ② 예전 Pollinations 무키 경로 (폴백) */
   const seed = Math.floor(Math.random() * 1e6);
   const url = `https://text.pollinations.ai/${encodeURIComponent(prompt)}?model=openai&seed=${seed}`;
   try {
@@ -57,15 +93,11 @@ export async function aiCopy(ctx) {
     clearTimeout(timer);
     if (!res.ok) throw new Error('ai ' + res.status);
     const text = await res.text();
-    const bm = text.match(/배지\s*[:：]\s*(.+)/);
-    const nm = text.match(/문구\s*[:：]\s*(.+)/);
-    const badge = cleanLine(bm ? bm[1] : '');
-    const note = cleanLine(nm ? nm[1] : '');
-    if (!badge && !note) throw new Error('empty');
-    const fb = localCopy(ctx);
+    const r = parseCopy(text);
+    if (!r.badge && !r.note) throw new Error('empty');
     return {
-      badge: badge || fb.badge,
-      note: note || fb.note,
+      badge: r.badge || fb.badge,
+      note: r.note || fb.note,
       source: 'ai',
     };
   } catch (e) {

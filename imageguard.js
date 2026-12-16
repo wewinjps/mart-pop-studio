@@ -10,6 +10,47 @@
 import { loadRemote } from './images.js';
 
 const POLL_RE = /(^|\.)pollinations\.ai$/i;
+/* 2026-12-16 업그레이드 — 캡틴과 같은 무료 이미지 게이트웨이(donjul-api)를 먼저 쓰고, 안 되면 기존 Pollinations 무키 경로로 물러선다. */
+const AI_IMG_GATEWAY = 'https://donjul-api.onrender.com/api/image/generate';
+const AI_IMG_TOKEN = 'FklXY-saxtpIB4tanzAVCmU1';
+
+function promptFromUrl(url) {
+  try {
+    const m = String(url || '').match(/image\.pollinations\.ai\/prompt\/([^?]+)/i);
+    return m ? decodeURIComponent(m[1]) : '';
+  } catch (e) { return ''; }
+}
+
+async function gatewayImage(prompt) {
+  if (!prompt) return null;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 70000);
+  try {
+    const res = await fetch(AI_IMG_GATEWAY, {
+      method: 'POST', signal: ctl.signal, mode: 'cors',
+      headers: { 'Content-Type': 'application/json', 'X-Proxy-Token': AI_IMG_TOKEN, 'Cache-Control': 'no-store' },
+      body: JSON.stringify({ prompt: prompt.slice(0, 900), width: 1024, height: 1024 })
+    });
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const type = String(res.headers.get('content-type') || '').toLowerCase();
+    if (!type.startsWith('image/')) return null;      /* ok:false JSON → 기존 경로로 */
+    const buf = await res.arrayBuffer();
+    if (buf.byteLength < 8 * 1024) return null;
+    const blobUrl = URL.createObjectURL(new Blob([buf], { type: type || 'image/png' }));
+    let size;
+    try { size = await imageSize(blobUrl); } catch (e) { URL.revokeObjectURL(blobUrl); return null; }
+    if (Math.min(size.width, size.height) < 200) { URL.revokeObjectURL(blobUrl); return null; }
+    if (res.headers.get('x-image-watermark') === '1') {
+      const clean = await trimWatermark(size.img);
+      if (clean) {
+        URL.revokeObjectURL(blobUrl);
+        return { blobUrl: clean.url, img: clean.img, width: clean.width, height: clean.height, bytes: buf.byteLength, sha256: '' };
+      }
+    }
+    return { blobUrl, img: size.img, width: size.width, height: size.height, bytes: buf.byteLength, sha256: '' };
+  } catch (e) { clearTimeout(timer); return null; }
+}
 
 /* 무료 한도 안내 그림(비·45초 모래시계) 고정 자산 — sha256 */
 const PLACEHOLDER_SHA = new Set([
@@ -171,7 +212,9 @@ export async function generateAiPhoto(url) {
   if (left > 0) {
     throw new ImageBlocked('cooldown', '무료 AI 생성은 45초에 1장입니다.', { retryAfter: Math.ceil(left / 1000) });
   }
-  const got = await fetchImageSafe(url, { timeout: 70000 });
+  let got = null;
+  try { got = await gatewayImage(promptFromUrl(url)); } catch (e) { got = null; }
+  if (!got) got = await fetchImageSafe(url, { timeout: 70000 });
   noteSuccess();
   return got;
 }
