@@ -291,6 +291,9 @@ function injectCss() {
   #mpStart .li{background:#fff;color:#14161C;border:1px solid #E7E3DC !important}
   #mpStart small{display:block;margin-top:8px;font-size:11px;color:#79808F}
   #mpAcct{display:flex;align-items:center;gap:6px;border:1px solid #E7E3DC;background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;color:#14161C;cursor:pointer}
+  #mpAcct{white-space:nowrap;flex:none}
+  #mpFab{position:fixed;right:14px;bottom:14px;z-index:900;width:52px;height:52px;border-radius:50%;border:0;background:#14161C;color:#fff;font-size:18px;font-weight:800;box-shadow:0 10px 24px rgba(0,0,0,.25);cursor:pointer}
+  #mpFab .bd{position:absolute;top:-6px;right:-6px;background:#E11D2E;color:#fff;font-size:10px;font-weight:800;border-radius:999px;padding:2px 6px;white-space:nowrap}
   #mpAcct .dot{width:7px;height:7px;border-radius:50%;background:#0E7C4A}
   #mpAcct[data-plan="trial_over"] .dot{background:#B31322}
   .mpMask{position:fixed;inset:0;background:rgba(16,18,24,.55);z-index:2147483000;display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow:auto}
@@ -362,8 +365,27 @@ function renderBanner() {
 
 /* ── 상단 계정 칩 ───────────────────────────────────────── */
 function renderChip() {
+  const mob = window.innerWidth <= 620;
   const bar = qs('.topbar-in');
   if (!bar) return;
+  const top = qs('#mpAcct'), fab = qs('#mpFab');
+  if (mob) {
+    if (top) top.remove();
+    let f = fab;
+    if (!f) {
+      f = el('button'); f.id = 'mpFab'; f.type = 'button';
+      f.onclick = () => (me ? openPanel() : openAuth('signup'));
+      document.body.appendChild(f);
+    }
+    f.textContent = '';
+    f.appendChild(document.createTextNode(me ? '👤' : '👤'));
+    if (me) {
+      const bd = el('span', 'bd', me.trial_over ? '!' : 'D-' + me.trial_days_left);
+      f.appendChild(bd);
+    }
+    return;
+  }
+  if (fab && !mob) fab.remove();
   let b = qs('#mpAcct');
   if (!b) {
     b = el('button'); b.id = 'mpAcct'; b.type = 'button';
@@ -703,6 +725,12 @@ async function boot() {
     } catch { /* 오프라인이어도 앱은 그대로 동작한다 */ }
   }
 }
+
+let _rz = 0;
+window.addEventListener('resize', () => {
+  clearTimeout(_rz);
+  _rz = setTimeout(() => { try { renderChip(); } catch {} }, 250);
+}, { passive: true });
 
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
