@@ -564,7 +564,18 @@ function openPricing() {
   const tax = cur === 'USD' || cur === 'CAD' ? t('vatExcl') : t('vatIncl');
   const wrap = el('div', 'mpPrice');
 
-  const mk = (title, amt, per, note, rec) => {
+  const feats = {
+    monthly: lang === 'ja' ? ['POP保存・印刷無制限', 'チラシ・POS顧客管理', 'AI写真 月300枚']
+      : lang === 'en' ? ['Unlimited POP saves', 'Flyers and POS customer list', '300 AI photos a month']
+      : ['POP 저장·인쇄 무제한', '전단지·POS 고객관리', 'AI 사진 월 300장'],
+    annual: lang === 'ja' ? ['月額の全機能', '2か月分無料', '12か月間価格固定']
+      : lang === 'en' ? ['Everything in Monthly', 'Two months free', 'Price held for 12 months']
+      : ['월간 플랜의 모든 기능', '2개월분 무료', '1년간 가격 동결'],
+    store: lang === 'ja' ? ['店舗を1つ追加', '店舗ごとにPOPを分離']
+      : lang === 'en' ? ['One more store', 'Separate POPs per store']
+      : ['매장 1개 추가', '매장별 POP 분리']
+  };
+  const mk = (title, amt, per, note, rec, list) => {
     const c = el('div', 'mpPlan' + (rec ? ' rec' : ''));
     c.appendChild(el('h3', null, title));
     const a = el('div', 'amt', money(amt));
@@ -572,11 +583,14 @@ function openPricing() {
     c.appendChild(el('div', 'per', per));
     c.appendChild(el('div', 'tax', tax));
     if (note) c.appendChild(el('div', 'note', note));
+    const ul = el('ul');
+    (list || []).forEach((x) => ul.appendChild(el('li', null, x)));
+    c.appendChild(ul);
     return c;
   };
-  wrap.appendChild(mk(t('monthly'), m, t('perMonth'), null, true));
-  wrap.appendChild(mk(t('annual'), y, t('perYear'), t('annualNote'), false));
-  wrap.appendChild(mk(t('store'), s, t('perMonth'), null, false));
+  wrap.appendChild(mk(t('monthly'), m, t('perMonth'), null, true, feats.monthly));
+  wrap.appendChild(mk(t('annual'), y, t('perYear'), t('annualNote'), false, feats.annual));
+  wrap.appendChild(mk(t('store'), s, t('perMonth'), null, false, feats.store));
   box.appendChild(wrap);
 
   const warn = el('div', 'mpWarn');
@@ -645,6 +659,9 @@ async function openLibrary() {
       meta.appendChild(el('div', 'nm', s.name || 'POP'));
       meta.appendChild(el('div', 'dt', String(s.created || '').slice(0, 10)));
       card.appendChild(meta);
+      api('/api/martpop/saves/' + encodeURIComponent(s.id)).then((rr) => {
+        if (rr.data && rr.data.ok && rr.data.image) img.src = rr.data.image;
+      }).catch(() => {});
       const open = el('button', null, t('libOpen'));
       open.onclick = async () => {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
