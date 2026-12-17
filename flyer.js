@@ -17,6 +17,9 @@ export const FLYER_THEMES = [
 
 /* ── 칸 구성 ── */
 export const FLYER_LAYOUTS = {
+  /* 1·2칸 — 공구처럼 품목이 적을 때 큰 사진으로 (2026-12-17 추가) */
+  1: { id: 1, name: '1칸 (큰 사진)', cols: 1, gap: 0, textH: 300, pad: 18, r: 24, imgR: 18, nameS: 62, specS: 30, origS: 26, saleS: 86 },
+  2: { id: 2, name: '2칸 (2×1)', cols: 2, gap: 16, textH: 210, pad: 15, r: 20, imgR: 15, nameS: 44, specS: 24, origS: 21, saleS: 60 },
   4: { id: 4, name: '4칸 (2×2)', cols: 2, gap: 16, textH: 183, pad: 14, r: 20, imgR: 14, nameS: 40, specS: 22, origS: 20, saleS: 54 },
   6: { id: 6, name: '6칸 (2×3)', cols: 2, gap: 14, textH: 138, pad: 12, r: 16, imgR: 12, nameS: 32, specS: 19, origS: 17, saleS: 40 },
   9: { id: 9, name: '9칸 (3×3)', cols: 3, gap: 12, textH: 128, pad: 10, r: 14, imgR: 10, nameS: 26, specS: 16, origS: 15, saleS: 34 },

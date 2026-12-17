@@ -15,8 +15,8 @@
  *   - 주민등록번호·카드번호·계좌번호는 읽지도 저장하지도 않는다.
  *   - 마스킹된 번호(****)는 실제 번호가 아니므로 발송·내보내기 대상에서 제외한다.
  * ============================================================ */
-import { parseCSV, loadScript, triggerDownload } from './bulk.js';
-import { isKakaoBlocked } from './flyer.js';
+import { parseCSV, loadScript, triggerDownload } from '../bulk.js';
+import { isKakaoBlocked } from '../flyer.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -282,6 +282,7 @@ const CSS = `
 .mpx-tabs{display:flex;gap:6px;margin:0 0 10px;flex-wrap:wrap}
 .mpx-tabs button{border:1px solid #D9DEE7;background:#fff;border-radius:20px;padding:7px 12px;font-size:12px;font-weight:700;cursor:pointer}
 .mpx-tabs button.on{background:#14161C;border-color:#14161C;color:#fff}
+.mpx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}
 `;
 
 function ensureCss() {
@@ -385,7 +386,7 @@ export function openPosImport(opts = {}) {
       ? [['name', '상품명'], ['spec', '규격'], ['price', '공구가(판매가)'], ['orig', '정가(소비자가)'], ['code', '바코드/코드'], ['qty', '재고'], ['category', '분류']]
       : [['mName', '이름'], ['mPhone', '휴대폰'], ['mAgree', '수신동의']];
 
-    const grid = el('div', 'mpx-row');
+    const grid = el('div', 'mpx-grid');
     fields.forEach(([key, label]) => {
       const f = el('label', 'mpx-f', label);
       const sel = el('select');
@@ -655,8 +656,9 @@ export function openMemberExport(opts = {}) {
       c.from === 'pos' ? 'POS파일' : c.from === 'manual' ? '직접입력' : '',
       `${stamp}/${full ? 'F' : 'M'}`,
     ]);
-    const csv = '\ufeff' + [cols, ...body].map((r) => r.map((v) => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(',')).join('\r\n') + '\r\n';
-    triggerDownload(new Blob([head + '\r\n' + csv], { type: 'text/csv;charset=utf-8' }), `회원연락처_${use.replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 16)}_${stamp}.csv`);
+    const csv = [cols, ...body].map((r) => r.map((v) => (/[",\r\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : v)).join(',')).join('\r\n') + '\r\n';
+    // BOM은 파일 맨 앞에만 — 엑셀에서 한글이 깨지지 않게
+    triggerDownload(new Blob(['\ufeff' + head + '\r\n' + csv], { type: 'text/csv;charset=utf-8' }), `회원연락처_${use.replace(/[\\/:*?"<>|\s]+/g, '').slice(0, 16)}_${stamp}.csv`);
     logAudit({ act: 'export_members', count: rows.length, use, masked: !full });
     window.alert(`내려받았습니다 (${rows.length}명 · ${full ? '전체번호' : '마스킹'}).\n\n· 이 파일은 매장 개인정보입니다. 사용 후 즉시 삭제하세요.\n· 다운로드 기록이 이 기기에 남습니다.`);
     refresh();
