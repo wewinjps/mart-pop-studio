@@ -59,7 +59,7 @@ async function run() {
     for (const c of CASES) {
       for (const scale of SCALES) {
         const s = {
-          template: t, mart: '그린마트', item: c.item, spec: c.spec,
+          template: t, mart: '행복마트', item: c.item, spec: c.spec,
           orig: c.orig, sale: c.sale, note: c.note, badge: c.badge || '오늘의 특가',
           period: '12.13 ~ 12.15', trial: false, showPct: true,
           style: { font: 'pretendard', item: { size: scale, dx: 0, dy: 0 }, sale: { size: 1, dx: 0, dy: 0 }, pct: { size: 1, dx: 0, dy: 0 }, badge: { size: 1, dx: 0, dy: 0 }, spec: { size: 1, dx: 0, dy: 0 }, orig: { size: 1, dx: 0, dy: 0 }, note: { size: 1, dx: 0, dy: 0 } },
@@ -81,7 +81,7 @@ async function run() {
   for (const bs of BG_STYLES) {
     for (const c of CASES) {
       const s = {
-        template: TEMPLATES[0], mart: '그린마트', item: c.item, spec: c.spec,
+        template: TEMPLATES[0], mart: '행복마트', item: c.item, spec: c.spec,
         orig: c.orig, sale: c.sale, note: c.note, badge: c.badge || '오늘의 특가',
         period: '12.13 ~ 12.15', trial: false, showPct: true,
         style: { font: 'pretendard' }, event: EVENT_OFF,
@@ -118,7 +118,7 @@ async function run() {
   ];
   function mk(t, c) {
     return {
-      template: t, mart: '그린마트', item: c.item, spec: c.spec, orig: c.orig, sale: c.sale,
+      template: t, mart: '행복마트', item: c.item, spec: c.spec, orig: c.orig, sale: c.sale,
       note: c.note, badge: c.badge, period: '12.13 ~ 12.15', trial: false, showPct: true,
       style: { font: 'pretendard' }, event: EVENT_ON,
     };

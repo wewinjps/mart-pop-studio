@@ -925,7 +925,7 @@ function previewTemplate(t) {
   const cv = $('tplPreview');
   if (!cv) return;
   const sample = {
-    template: t, mart: '그린마트', badge: '그린마트 특가세일!', item: '사과', spec: '국산 · 1.5kg',
+    template: t, mart: '행복마트', badge: '행복마트 특가세일!', item: '사과', spec: '국산 · 1.5kg',
     orig: 12900, sale: 8900, period: '12.10 ~ 12.12', note: '오늘만 이 가격', trial: false,
   };
   drawThumb(cv, sample, null, 150);
