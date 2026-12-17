@@ -291,14 +291,18 @@ const CSS = `
 .ks-f input,.ks-f select{border:1px solid #D9DEE7;border-radius:9px;padding:9px 10px;font-size:14px;background:#fff;color:#14161C;min-width:0}
 .ks-f input:focus,.ks-f select:focus{outline:2px solid #E11D2E33;border-color:#E11D2E}
 .ks-f small{color:#8A93A3;font-size:11px}
-.ks-items{width:100%;border-collapse:collapse;font-size:12px}
-.ks-items th,.ks-items td{border-bottom:1px solid #EEF1F5;padding:4px;text-align:left}
-.ks-items th{background:#F7F8FA;color:#4A5160;font-weight:700;font-size:11px;white-space:nowrap}
-.ks-items input{width:100%;border:1px solid #E2E7EE;border-radius:7px;padding:6px 7px;font-size:12px;min-width:0}
-.ks-items td.n{width:70px}
-.ks-items td.b{width:80px}
-.ks-items .del{border:0;background:#FDEBEC;color:#B91C1C;border-radius:7px;padding:6px 8px;cursor:pointer;font-weight:700}
-.ks-items .cam{border:1px solid #D9DEE7;background:#fff;border-radius:7px;padding:6px 7px;cursor:pointer}
+.ks-items{font-size:12px}
+.ks-ihead{display:grid;grid-template-columns:1.5fr .9fr .8fr .8fr .8fr .7fr 34px 30px;gap:6px;padding:6px 4px;background:#F7F8FA;border-radius:8px 8px 0 0;font-size:11px;color:#4A5160;font-weight:700}
+.ks-item{display:grid;grid-template-columns:1.5fr .9fr .8fr .8fr .8fr .7fr 34px 30px;gap:6px;align-items:center;padding:5px 4px;border-bottom:1px solid #EEF1F5}
+.ks-item input{width:100%;border:1px solid #E2E7EE;border-radius:7px;padding:7px;font-size:12px;min-width:0}
+.ks-item .del,.ks-items .del{border:0;background:#FDEBEC;color:#B91C1C;border-radius:7px;padding:7px 8px;cursor:pointer;font-weight:700}
+.ks-item .cam,.ks-items .cam{border:1px solid #D9DEE7;background:#fff;border-radius:7px;padding:7px 7px;cursor:pointer}
+@media(max-width:820px){
+  .ks-ihead{display:none}
+  .ks-item{grid-template-columns:1fr 1fr 1fr auto auto;gap:5px;padding:9px 0;border-bottom:1px dashed #E6EAF0}
+  .ks-item .nm{grid-column:1/-1}
+  .ks-item .sp{grid-column:1/3}
+}
 .ks-btn{border:1px solid #D9DEE7;background:#fff;color:#14161C;border-radius:10px;padding:10px 13px;font-size:13px;font-weight:800;cursor:pointer}
 .ks-btn.pri{background:#E11D2E;border-color:#E11D2E;color:#fff}
 .ks-btn.dark{background:#14161C;border-color:#14161C;color:#fff}
@@ -467,33 +471,35 @@ export function openKakaoStudio() {
     const have = loadPosProducts();
     items.appendChild(el('p', 'sub', have.items.length ? `기기에 저장된 POS 상품 ${have.items.length}개 · 필요할 때 다시 불러오세요.` : 'POS 프로그램의 [엑셀저장] 파일을 그대로 넣으면 품목이 자동으로 채워집니다.'));
 
-    const tbl = el('table', 'ks-items');
-    const thr = el('tr');
-    ['품목명', '규격/코너', '정가', '판매가', '배지', '수량', '', ''].forEach((h) => thr.appendChild(el('th', null, h)));
-    tbl.appendChild(thr);
+    const tbl = el('div', 'ks-items');
+    const ihead = el('div', 'ks-ihead');
+    ['품목명', '규격/코너', '정가', '판매가', '배지', '수량', '', ''].forEach((h) => ihead.appendChild(el('span', null, h)));
+    tbl.appendChild(ihead);
     S.items.forEach((it, i) => {
-      const tr = el('tr');
-      tr.appendChild(cellInput(it, 'name', '예: 제주 감귤', () => renderAll(false)));
-      tr.appendChild(cellInput(it, 'spec', '3kg', () => renderAll(false)));
-      tr.appendChild(cellInput(it, 'orig', '12900', () => renderAll(false), 'n'));
-      tr.appendChild(cellInput(it, 'sale', '8900', () => renderAll(false), 'n'));
-      tr.appendChild(cellInput(it, 'badge', '1+1', () => renderAll(false), 'b'));
-      tr.appendChild(cellInput(it, 'qty', '60', () => renderAll(false), 'n'));
-      const cam = el('td');
+      const row = el('div', 'ks-item');
+      row.appendChild(itemField(it, 'name', '예: 제주 감귤', () => renderAll(false), 'nm'));
+      row.appendChild(itemField(it, 'spec', '3kg', () => renderAll(false), 'sp'));
+      row.appendChild(itemField(it, 'orig', '정가', () => renderAll(false)));
+      row.appendChild(itemField(it, 'sale', '판매가', () => renderAll(false)));
+      row.appendChild(itemField(it, 'badge', '배지', () => renderAll(false)));
+      row.appendChild(itemField(it, 'qty', '수량', () => renderAll(false)));
+      const cam = el('div');
       const cb = el('button', 'cam', '📷');
       cb.type = 'button';
       cb.title = '이 품목 사진 넣기';
+      cb.setAttribute('aria-label', '이 품목 사진 넣기');
       cb.onclick = () => pickPhoto(i);
       cam.appendChild(cb);
-      tr.appendChild(cam);
-      const del = el('td');
+      row.appendChild(cam);
+      const del = el('div');
       const db = el('button', 'del', '✕');
       db.type = 'button';
       db.title = '행 삭제';
+      db.setAttribute('aria-label', '행 삭제');
       db.onclick = () => { S.items.splice(i, 1); if (!S.items.length) S.items.push(blankItem()); renderAll(false); };
       del.appendChild(db);
-      tr.appendChild(del);
-      tbl.appendChild(tr);
+      row.appendChild(del);
+      tbl.appendChild(row);
     });
     items.appendChild(tbl);
     const addRow = el('button', 'ks-btn gho', '＋ 품목 추가');
@@ -579,14 +585,16 @@ export function openKakaoStudio() {
     f.appendChild(s);
     return f;
   }
-  function cellInput(it, key, ph, after, cls) {
-    const td = el('td', cls);
+  function itemField(it, key, ph, after, cls) {
+    const box = el('div', cls || null);
     const i = el('input');
     i.value = it[key] == null ? '' : it[key];
     i.placeholder = ph;
+    i.setAttribute('aria-label', ph);
+    if (key === 'orig' || key === 'sale' || key === 'qty') { i.inputMode = 'numeric'; }
     i.oninput = () => { it[key] = i.value; after(); };
-    td.appendChild(i);
-    return td;
+    box.appendChild(i);
+    return box;
   }
 
   function pickPhoto(i) {
