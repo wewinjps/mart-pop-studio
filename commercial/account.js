@@ -629,10 +629,17 @@ async function openLibrary() {
     }
     if (!data) { msg.className = 'msg'; msg.textContent = t('capFail'); return; }
     const name = (qs('#martLabel') && qs('#martLabel').textContent) || 'POP';
-    const r = await api('/api/martpop/saves', { method: 'POST', body: { name: name.slice(0, 38), image: data, kind: 'pop' } });
+    let thumb = '';
+    try {
+      const tc = document.createElement('canvas');
+      tc.width = 112; tc.height = 149;
+      tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
+      thumb = tc.toDataURL('image/jpeg', 0.6);
+    } catch (e) { thumb = ''; }
+    const r = await api('/api/martpop/saves', { method: 'POST', body: { name: name.slice(0, 38), image: data, thumb, kind: 'pop' } });
     if (r.data && r.data.ok) {
       msg.className = 'msg ok'; msg.textContent = t('saved');
-      saves.unshift({ id: r.data.id, name: r.data.name || name, bytes: r.data.bytes || 0, created: new Date().toISOString() });
+      saves.unshift({ id: r.data.id, name: r.data.name || name, bytes: r.data.bytes || 0, thumb, created: new Date().toISOString() });
       count.textContent = t('libCount').replace('{n}', String(saves.length)).replace('{max}', '20');
       refreshLib();
       loadSaves().then(() => { count.textContent = t('libCount').replace('{n}', String(saves.length)).replace('{max}', '20'); refreshLib(); });
@@ -654,15 +661,12 @@ async function openLibrary() {
       const card = el('div', 'mpCard');
       const img = el('img');
       img.alt = ''; img.loading = 'lazy';
-      img.src = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="56" height="74"><rect width="56" height="74" fill="#F4F0E9"/></svg>');
+      img.src = s.thumb || ('data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="56" height="74"><rect width="56" height="74" fill="#F4F0E9"/></svg>'));
       card.appendChild(img);
       const meta = el('div'); meta.style.cssText = 'flex:1;min-width:0';
       meta.appendChild(el('div', 'nm', s.name || 'POP'));
       meta.appendChild(el('div', 'dt', String(s.created || '').slice(0, 10)));
       card.appendChild(meta);
-      api('/api/martpop/saves/' + encodeURIComponent(s.id)).then((rr) => {
-        if (rr.data && rr.data.ok && rr.data.image) img.src = rr.data.image;
-      }).catch(() => {});
       const open = el('button', null, t('libOpen'));
       open.onclick = async () => {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
