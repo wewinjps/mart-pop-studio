@@ -299,9 +299,10 @@ const CSS = `
 .ks-item .cam,.ks-items .cam{border:1px solid #D9DEE7;background:#fff;border-radius:7px;padding:7px 7px;cursor:pointer}
 @media(max-width:820px){
   .ks-ihead{display:none}
-  .ks-item{grid-template-columns:1fr 1fr 1fr auto auto;gap:5px;padding:9px 0;border-bottom:1px dashed #E6EAF0}
+  .ks-item{grid-template-columns:repeat(4,1fr);gap:5px;padding:9px 0;border-bottom:1px dashed #E6EAF0}
   .ks-item .nm{grid-column:1/-1}
   .ks-item .sp{grid-column:1/3}
+  .ks-item input{padding:9px 7px;font-size:13px}
 }
 .ks-btn{border:1px solid #D9DEE7;background:#fff;color:#14161C;border-radius:10px;padding:10px 13px;font-size:13px;font-weight:800;cursor:pointer}
 .ks-btn.pri{background:#E11D2E;border-color:#E11D2E;color:#fff}
