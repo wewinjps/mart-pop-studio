@@ -647,6 +647,7 @@ async function openLibrary() {
   refreshLib();
 
   function refreshLib() {
+    count.textContent = t('libCount').replace('{n}', String(saves.length)).replace('{max}', '20');
     list.textContent = '';
     if (!saves.length) { list.appendChild(el('p', 'hint', t('libEmpty'))); return; }
     saves.forEach((s) => {
