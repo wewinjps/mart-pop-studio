@@ -63,6 +63,9 @@ const T = {
     libSave: '현재 POP 보관하기',
     libOpen: '크게 보기',
     libPrint: '🖨️ 바로 인쇄',
+    libEdit: '작업실로',
+    libNoSettings: '이 POP은 설정 저장 전에 보관된 것이라 이미지로만 열립니다. 지금 POP을 다시 보관하면 다음부터 작업실로 불러올 수 있습니다.',
+    libBackOk: '보관한 POP를 작업실로 불러왔습니다. 마트명·가격만 고쳐 다시 저장하세요.',
     libDelete: '삭제',
     libCount: '{n} / {max}장',
     libNeed: '로그인하면 이 기기가 바뀌어도 내 POP를 다시 받을 수 있습니다.',
@@ -135,6 +138,9 @@ const T = {
     libSave: 'Save current POP',
     libOpen: 'View larger',
     libPrint: '🖨️ Print A4',
+    libEdit: 'Edit in studio',
+    libNoSettings: 'This POP was saved before settings were kept, so only the image is available. Save the current POP again to edit it later.',
+    libBackOk: 'Loaded the saved POP into the studio.',
     libDelete: 'Delete',
     libCount: '{n} / {max}',
     libNeed: 'Log in to get your POPs back on another device.',
@@ -207,6 +213,9 @@ const T = {
     libSave: '今のPOPを保存',
     libOpen: '大きく見る',
     libPrint: '🖨️ A4印刷',
+    libEdit: '作業室へ',
+    libNoSettings: 'このPOPは設定保存前のため画像のみです。今のPOPを保存し直すと作業室に呼び出せます。',
+    libBackOk: '保存したPOPを作業室に読み込みました。',
     libDelete: '削除',
     libCount: '{n} / {max}枚',
     libNeed: 'ログインすると別の端末でもPOPを取り出せます。',
@@ -616,7 +625,7 @@ function openPricing() {
 /* ── 보관함 ─────────────────────────────────────────────── */
 async function openLibrary() {
   if (!me) return openAuth('login');
-  const { box } = modal();
+  const { box, close } = modal();
   box.appendChild(el('h2', null, t('libTitle')));
   const count = el('p', 'sub', t('libCount').replace('{n}', String(saves.length)).replace('{max}', '20'));
   box.appendChild(count);
@@ -642,7 +651,8 @@ async function openLibrary() {
       tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
       thumb = tc.toDataURL('image/jpeg', 0.6);
     } catch (e) { thumb = ''; }
-    const r = await api('/api/martpop/saves', { method: 'POST', body: { name: name.slice(0, 38), image: data, thumb, kind: 'pop' } });
+    const settings = (window.__mpstudio && window.__mpstudio.getPop) ? window.__mpstudio.getPop() : null;
+    const r = await api('/api/martpop/saves', { method: 'POST', body: { name: name.slice(0, 38), image: data, thumb, kind: 'pop', settings } });
     if (r.data && r.data.ok) {
       msg.className = 'msg ok'; msg.textContent = t('saved');
       saves.unshift({ id: r.data.id, name: r.data.name || name, bytes: r.data.bytes || 0, thumb, created: new Date().toISOString() });
@@ -673,6 +683,15 @@ async function openLibrary() {
       meta.appendChild(el('div', 'nm', s.name || 'POP'));
       meta.appendChild(el('div', 'dt', String(s.created || '').slice(0, 10)));
       card.appendChild(meta);
+      const back = el('button', null, t('libEdit'));
+      back.onclick = async () => {
+        const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
+        if (!r.data || !r.data.ok) { msg.className = 'msg'; msg.textContent = t('errNet'); return; }
+        if (!r.data.settings) { msg.className = 'msg'; msg.textContent = t('libNoSettings'); return; }
+        close();
+        const b = window.__mpstudio;
+        if (b && b.applyPop) { await b.applyPop(r.data.settings); b.toast(t('libBackOk')); }
+      };
       const open = el('button', null, t('libOpen'));
       open.onclick = async () => {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
@@ -694,7 +713,7 @@ async function openLibrary() {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id), { method: 'DELETE' });
         if (r.data && r.data.ok) { msg.className = 'msg ok'; msg.textContent = t('deleted'); await loadSaves(); refreshLib(); }
       };
-      card.appendChild(pr); card.appendChild(open); card.appendChild(del);
+      card.appendChild(pr); card.appendChild(back); card.appendChild(open); card.appendChild(del);
       list.appendChild(card);
     });
   }

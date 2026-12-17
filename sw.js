@@ -1,5 +1,5 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v1.9.4-u1217p';
+const VERSION = 'mps-v1.9.5-kakao1217';
 const SHELL = [
   "./icon-install.js",
   './', 'index.html', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
@@ -7,6 +7,7 @@ const SHELL = [
   'bulk.js', 'a4.js', 'contacts.js', 'seasons.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json', 'data/approved-stores.json', 'data/donation.json',
   'commercial/account.js', 'commercial/i18n.js', 'commercial/terms.html',
   'commercial/workspace.js', 'commercial/samples.js', 'commercial/ai-studio.js', 'commercial/fax.js', 'commercial/entry.js',
+  'commercial/kakao-studio.js', 'commercial/poslink.js',
   'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/favicon-32.png', 'icons/apple-touch-icon-180.png',
 ];
 const PHOTOS = [
