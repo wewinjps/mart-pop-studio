@@ -19,6 +19,7 @@ import { drawFlyer, FLYER_THEMES, isKakaoBlocked } from '../flyer.js';
 import { ITEMS } from '../data.js';
 import { encodeUnder1MB } from '../pop.js';
 import { openPosImport, openMemberExport, loadPosProducts, maskPhone } from './poslink.js';
+import { getAdminTrust } from '../store.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (v) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
@@ -328,6 +329,7 @@ const CSS = `
 .ks-app th{background:#F7F8FA;font-size:11px;color:#4A5160}
 .ks-foot{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
 .ks-mini{font-size:11px;color:#8A93A3;line-height:1.6}
+.mpx-mini{font-size:11px;color:#8A93A3;line-height:1.6}
 `;
 
 function ensureCss() {
@@ -348,8 +350,10 @@ function el(tag, cls, text) {
 /* ── 화면 ────────────────────────────────────────────────── */
 let opened = null;
 
-export function openKakaoStudio() {
+export function openKakaoStudio(opts) {
   if (opened) { opened.focus(); return; }
+  const embed = !!(opts && opts.embed);
+  const embedSrc = (opts && opts.src) || '';
   ensureCss();
   const S = loadState();
   let lastAct = Date.now();
@@ -358,7 +362,7 @@ export function openKakaoStudio() {
   const top = el('div', 'ks-top');
   const tb = el('b', null, '💬 카톡 제작소');
   top.appendChild(tb);
-  top.appendChild(el('span', 't', '공구 · 전단지 · 행사품목'));
+  top.appendChild(el('span', 't', embed ? `POS 연동 · ${embedSrc || 'pos'}` : '공구 · 전단지 · 행사품목'));
   const x = el('button', 'ks-x', '✕');
   x.type = 'button';
   x.setAttribute('aria-label', '닫기');
@@ -377,6 +381,13 @@ export function openKakaoStudio() {
     saveState(S);
     if (opened === ov) opened = null;
     ov.remove();
+    // POS 임베드로 열렸으면 POS 쪽에 '다 끝났다'고 알린다 (POS가 원래 화면으로 돌아갈 수 있게)
+    if (embed) {
+      try {
+        if (window.parent && window.parent !== window) window.parent.postMessage({ type: 'martpop:close' }, '*');
+        if (window.opener) window.opener.postMessage({ type: 'martpop:close' }, '*');
+      } catch (e) { /* 무시 */ }
+    }
   }
 
   /* 자동 잠금: 관리자와 같은 15분 */
@@ -992,10 +1003,73 @@ function bindEntry() {
   }, true);
 }
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bindEntry, { once: true });
-} else {
+/* ── POS 임베드 진입 (?embed=pos&src=okpos) ─────────────────
+ * POS 화면의 '외부 프로그램 실행 / 웹정보' 버튼에 이 주소를 등록해 두면,
+ * 그 PC에서 관리자 인증을 한 번 받은 뒤로는(기기 기억 30일) 곧바로 제작소가 열린다.
+ * · 서버 없이도 동작하고, 비밀번호·토큰을 URL에 싣지 않는다.
+ * · 기기 인증이 없으면 열지 않고 '인증 방법'만 안내한다(무단 접근 0건).
+ */
+function embedRequest() {
+  try {
+    const q = new URLSearchParams(location.search);
+    if (q.get('embed') !== 'pos') return null;
+    return { src: (q.get('src') || 'pos').slice(0, 16) };
+  } catch (e) { return null; }
+}
+
+function embedNotice(src) {
+  ensureCss();
+  if (document.getElementById('ksEmbedNote')) return;
+  const box = el('div', 'ks-ov');
+  box.id = 'ksEmbedNote';
+  const top = el('div', 'ks-top');
+  top.appendChild(el('b', null, '🛒 POS 연동 — 카톡 공구·전단'));
+  const x = el('button', 'ks-x', '✕');
+  x.type = 'button';
+  x.setAttribute('aria-label', '닫기');
+  x.onclick = () => box.remove();
+  top.appendChild(x);
+  const main = el('div', 'ks-main');
+  const body = el('div', 'ks-card');
+  body.style.cssText = 'max-width:560px;margin:18px auto';
+  main.appendChild(body);
+  box.appendChild(top); box.appendChild(main);
+  body.appendChild(el('h3', null, '이 PC에서 한 번만 인증하면 됩니다'));
+  body.appendChild(el('p', 'mpx-sub', `POS(${src})에서 넘어왔습니다. 이 PC에서는 아직 관리자 인증을 받지 않았습니다.`));
+  const steps = el('ol');
+  steps.style.cssText = 'font-size:13px;line-height:1.8;color:#33383F;padding-left:18px;margin:0 0 12px';
+  ['아래 "관리자 인증"을 누릅니다.', '비밀번호를 넣고 "이 기기 기억"을 체크합니다(30일).', 'POS로 돌아가 같은 버튼을 다시 누르면 바로 열립니다.'].forEach((t) => steps.appendChild(el('li', null, t)));
+  body.appendChild(steps);
+  const go = el('button', 'ks-btn pri', '🔑 관리자 인증');
+  go.type = 'button';
+  go.onclick = () => { location.href = 'index.html?adm=1'; };
+  body.appendChild(go);
+  body.appendChild(el('p', 'ks-mini', '인증 없이는 이 화면이 열리지 않습니다. 매장 PC마다 한 번만 하면 됩니다.'));
+  document.body.appendChild(box);
+}
+
+async function tryEmbed() {
+  const req = embedRequest();
+  if (!req) return false;
+  let t = null;
+  try { t = getAdminTrust(); } catch (e) { t = null; }
+  if (t && t.exp && t.exp > Date.now()) {
+    openKakaoStudio({ embed: true, src: req.src });
+    return true;
+  }
+  embedNotice(req.src);
+  return true;
+}
+
+function boot() {
   bindEntry();
+  tryEmbed();
+}
+
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', boot, { once: true });
+} else {
+  boot();
 }
 
 /* 다른 모듈에서 직접 열 수 있게 */
