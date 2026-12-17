@@ -45,30 +45,32 @@ function buildPrompt({ mart, item, spec, sale, orig, mood }) {
   ].join('\n');
 }
 
-/* 2026-12-16 업그레이드 — 캡틴과 같은 최신 고속 게이트웨이(donjul-api)를 먼저 쓰고, 안 되면 기존 무키 경로로 물러선다. */
-const AI_GATEWAY = 'https://donjul-api.onrender.com/api/v1/chat/completions';
-const AI_GATEWAY_TOKEN = 'FklXY-saxtpIB4tanzAVCmU1';
+/* 2026-12-17 보안 보완 — 게이트 토큰을 공개 소스에 두지 않는다.
+ * 앱은 계정 로그인 토큰으로 donjul-api 의 martpop AI 를 부르고(키는 서버에만),
+ * 실패·비로그인은 내장 문구 엔진이 이어받는다. */
+const MP_AI = 'https://donjul-api.onrender.com/api/martpop/ai/copy';
+const mpToken = () => { try { return localStorage.getItem('mps.token') || ''; } catch { return ''; } };
 
 function parseCopy(text) {
-  const bm = String(text || '').match(/배지\s*[:：]\s*(.+)/);
-  const nm = String(text || '').match(/문구\s*[:：]\s*(.+)/);
-  return { badge: cleanLine(bm ? bm[1] : ''), note: cleanLine(nm ? nm[1] : '') };
+  return { badge: cleanLine(text), note: '' };
 }
 
-async function gatewayCopy(prompt) {
+async function serverCopy(ctx, mood) {
+  if (!mpToken()) return '';
   try {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), 18000);
-    const res = await fetch(AI_GATEWAY, {
-      method: 'POST', signal: ctl.signal, mode: 'cors',
-      headers: { 'Content-Type': 'application/json', 'X-Proxy-Token': AI_GATEWAY_TOKEN },
-      body: JSON.stringify({ model: 'auto', mode: 'smart', max_tokens: 320, temperature: 0.7,
-        messages: [{ role: 'user', content: prompt }] })
+    const timer = setTimeout(() => ctl.abort(), 20000);
+    const res = await fetch(MP_AI, {
+      method: 'POST', signal: ctl.signal, mode: 'cors', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + mpToken() },
+      body: JSON.stringify({ mart: ctx.mart || '', item: ctx.item, spec: ctx.spec, orig: ctx.orig,
+        sale: ctx.sale, mood, lang: (document.documentElement.lang || 'ko').slice(0, 2), count: 2 })
     });
     clearTimeout(timer);
     if (!res.ok) return '';
     const j = await res.json();
-    return (((j.choices || [])[0] || {}).message || {}).content || '';
+    const v = ((j && j.variants) || [])[0] || {};
+    return JSON.stringify({ badge: v.badge || '', note: v.sub || '' });
   } catch (e) { return ''; }
 }
 
@@ -76,9 +78,9 @@ export async function aiCopy(ctx) {
   const mood = pick(AI_MOODS);
   const prompt = buildPrompt({ ...ctx, mood });
   const fb = localCopy(ctx);
-  /* ① 최신 게이트웨이(무료 10키·멀티엔진) */
+  /* ① 서버 계정 AI (키는 서버에만) */
   try {
-    const g = parseCopy(await gatewayCopy(prompt));
+    const g = parseCopy(await serverCopy(ctx, mood));
     if (g.badge || g.note) {
       return { badge: g.badge || fb.badge, note: g.note || fb.note, source: 'ai' };
     }

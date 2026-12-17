@@ -249,6 +249,23 @@ function drawCell(ctx, t, L, x, y, cw, ch, it, img, showPct) {
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
 
+  // 품목 배지 (1+1 · 타임세일 · 오늘의 특가 등) — 지정했을 때만 그린다
+  const badge = String(it.badge || '').trim().slice(0, 12);
+  if (badge) {
+    const small = L.cols === 3 || L.nameS <= 32;
+    const bfs = small ? 22 : 25;
+    setFont(ctx, bfs, 800, 0.2);
+    const bwB = Math.min(ctx.measureText(badge).width + (small ? 22 : 28), imgW - 20);
+    const bhB = small ? 34 : 38;
+    ctx.fillStyle = t.accent;
+    roundRect(ctx, imgX + 10, imgY + 10, bwB, bhB, bhB / 2);
+    ctx.fill();
+    ctx.fillStyle = '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(clipText(ctx, badge, bwB - 12, bfs, 800, 0.2), imgX + 10 + bwB / 2, imgY + 10 + bhB / 2 + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+  }
+
   // 글자
   const textTop = y + ch - L.textH;
   const bx = x + pad + 4;

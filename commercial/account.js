@@ -62,6 +62,7 @@ const T = {
     libEmpty: '아직 저장한 POP가 없습니다. POP 스튜디오에서 만든 뒤 아래 버튼을 눌러 보관하세요.',
     libSave: '현재 POP 보관하기',
     libOpen: '크게 보기',
+    libPrint: '🖨️ 바로 인쇄',
     libDelete: '삭제',
     libCount: '{n} / {max}장',
     libNeed: '로그인하면 이 기기가 바뀌어도 내 POP를 다시 받을 수 있습니다.',
@@ -133,6 +134,7 @@ const T = {
     libEmpty: 'Nothing saved yet. Make a POP in the studio, then save it here.',
     libSave: 'Save current POP',
     libOpen: 'View larger',
+    libPrint: '🖨️ Print A4',
     libDelete: 'Delete',
     libCount: '{n} / {max}',
     libNeed: 'Log in to get your POPs back on another device.',
@@ -204,6 +206,7 @@ const T = {
     libEmpty: 'まだ保存したPOPはありません。スタジオで作成してから保存してください。',
     libSave: '今のPOPを保存',
     libOpen: '大きく見る',
+    libPrint: '🖨️ A4印刷',
     libDelete: '削除',
     libCount: '{n} / {max}枚',
     libNeed: 'ログインすると別の端末でもPOPを取り出せます。',
@@ -495,6 +498,8 @@ function openAuth(mode = 'signup') {
         me = r.data;
         close();
         afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
+        /* 가입하면 바로 내 작업실로 — 작업실 모듈이 서버에서 내 것만 불러온다 */
+        window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: m } }));
       } catch {
         submit.disabled = false; fail(t('errNet'));
       }
@@ -549,7 +554,8 @@ function openPanel() {
   const out = el('button', null, t('panelLogout'));
   out.onclick = async () => {
     try { await api('/api/martpop/account/logout', { method: 'POST' }); } catch {}
-    setToken(''); me = null; saves = []; close(); renderChip(); renderBanner(); toast(t('panelLogout'));
+    setToken(''); me = null; saves = []; close(); renderChip(); renderBanner();
+    window.dispatchEvent(new CustomEvent('mps:signout'));   // 작업실 비우고 새로 시작
   };
   row.appendChild(pricing); row.appendChild(out);
   box.appendChild(row);
@@ -677,15 +683,41 @@ async function openLibrary() {
         big.onclick = () => big.remove();
         document.body.appendChild(big);
       };
+      const pr = el('button', null, t('libPrint'));
+      pr.onclick = async () => {
+        const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
+        if (!r.data || !r.data.ok) { msg.className = 'msg'; msg.textContent = t('errNet'); return; }
+        printSaved(r.data.image, r.data.name || 'POP');
+      };
       const del = el('button', null, t('libDelete'));
       del.onclick = async () => {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id), { method: 'DELETE' });
         if (r.data && r.data.ok) { msg.className = 'msg ok'; msg.textContent = t('deleted'); await loadSaves(); refreshLib(); }
       };
-      card.appendChild(open); card.appendChild(del);
+      card.appendChild(pr); card.appendChild(open); card.appendChild(del);
       list.appendChild(card);
     });
   }
+}
+
+/* 저장된 POP를 A4 한 장으로 바로 인쇄 — 매장 PC에서 클릭 한 번 */
+function printSaved(src, name) {
+  const w = window.open('', '_blank');
+  if (!w) { toast(t('libPrint') + ' — 팝업이 막혔습니다. 주소창의 팝업 허용을 켜 주세요.'); return; }
+  const doc = w.document;
+  doc.open();
+  doc.write('<!doctype html><html><head><meta charset="utf-8"><title>POP</title></head><body></body></html>');
+  doc.close();
+  const style = doc.createElement('style');
+  style.textContent = '@page{size:A4 portrait;margin:8mm}html,body{margin:0;padding:0;background:#fff}'
+    + 'img{display:block;width:100%;height:auto;max-height:281mm;object-fit:contain;margin:0 auto}'
+    + '@media print{img{width:100%;max-height:281mm}}';
+  doc.head.appendChild(style);
+  const img = doc.createElement('img');
+  img.alt = String(name || 'POP');
+  img.onload = () => setTimeout(() => { try { w.focus(); w.print(); } catch (e) {} }, 250);
+  img.src = src;
+  doc.body.appendChild(img);
 }
 
 async function loadSaves() {
@@ -741,6 +773,7 @@ async function boot() {
       if (r.status === 200 && r.data && r.data.ok) {
         me = r.data;
         renderChip(); renderBanner();
+        window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: 'resume' } }));
       } else if (r.status === 401) {
         setToken('');
       }
@@ -757,4 +790,9 @@ window.addEventListener('resize', () => {
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
 else boot();
 
-export { openAuth, openPricing, openLibrary };
+try {
+  window.__mpOpenAuth = (mode) => openAuth(mode || 'signup');
+  window.__mpAccount = { me: () => me, refresh: boot, logout: () => { setToken(''); me = null; location.reload(); } };
+} catch (e) { /* 무시 */ }
+
+export { openAuth, openPricing, openLibrary, printSaved };

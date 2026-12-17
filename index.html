@@ -193,7 +193,19 @@
             <button class="chip-item" type="button" data-tplmode="photo">🖼️ 2번 · 이미지+제품</button>
           </div>
           <div class="tpl-row" id="templateRow"></div>
+          <div class="photo-row" style="margin-top:8px">
+            <button class="btn btn-sm btn-dark" id="btnAiDesign" type="button">🎨 AI 디자인 추천</button>
+            <span class="hint">품목 성격(청과·정육·수산·공산품·델리)에 맞춰 틀·배색·배지를 골라 줍니다.</span>
+          </div>
+          <div id="aiDesignBox"></div>
           <p class="save-note" id="tplNote">틀마다 분위기가 다릅니다. <b>글자 중심</b>은 마트 이름·제품 이름·판매가가 가장 크게 나오고, <b>이미지+제품</b>은 실사 사진 위에 같은 정보를 크게 얹습니다. 할인율 배지는 어느 틀에서도 품목명을 가리지 않습니다.</p>
+        </div>
+
+        <div class="panel" id="samplePanel">
+          <h3><span class="n">✨</span> 샘플 POP 갤러리 <small id="sampleCount" class="hint" style="font-weight:600"></small></h3>
+          <p class="save-note" style="margin:0 0 8px">잘 만든 샘플을 <b>한 번 누르면 내 작업실로</b> 들어옵니다. 그 뒤 마트명·품목·가격만 바꿔 저장·인쇄하세요. 샘플 마트명은 가상 예시(<b>행복마트</b>)입니다.</p>
+          <div class="chips" id="sampleCatChips" style="margin-bottom:8px"></div>
+          <div class="sample-grid" id="sampleGrid"></div>
         </div>
 
         <div class="panel">
@@ -246,7 +258,18 @@
             </div>
             <button class="btn btn-sm btn-dark" id="btnAi" type="button">AI 문구 뽑기</button>
           </div>
-          <p class="save-note" id="aiNote">무료 AI가 문구를 조합합니다. 실패하면 내장 문구 엔진이 이어받습니다.</p>
+          <div class="photo-row" style="margin-top:8px">
+            <select id="aiMood" class="in" style="max-width:190px">
+              <option>짧고 굵게 전단처럼</option>
+              <option>따뜻하고 정직하게</option>
+              <option>프리미엄하게</option>
+              <option>친근하고 유쾌하게</option>
+              <option>급하게 재촉하는 느낌</option>
+            </select>
+            <button class="btn btn-sm btn-primary" id="btnAiVariants" type="button">🤖 AI 카피 4안</button>
+          </div>
+          <div id="aiCopyResults" class="ai-cards"></div>
+          <p class="save-note" id="aiNote">AI가 여러 각도(가격·신선도·긴급·가족)로 써 줍니다. 무료 키가 막히면 규칙 엔진이 같은 형식으로 이어받고, 화면에 그 사실을 표시합니다.</p>
           <div class="disc-row">
             <div><b>% 할인율 자동 표시</b><span>정상판매가·할인판매가로 계산해 POP에 할인 배지를 붙입니다.</span></div>
             <button class="switch on" id="btnPct" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
@@ -274,6 +297,17 @@
             <div><b>POP 하단 행사 배너</b><span>행사 이름·기간·조건을 POP 아래 띠로 붙입니다. 저장 JPEG에 그대로 들어갑니다. <b>행사 이름을 비워 두면 POP 어디에도 행사 이름이 나오지 않습니다.</b></span></div>
             <button class="switch on" id="btnEvShow" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
           </div>
+        </div>
+
+        <div class="panel" id="aiParsePanel">
+          <h3><span class="n">🤖</span> AI 품목·가격 일괄 정리</h3>
+          <p class="save-note" style="margin:0 0 8px">카톡·메모장에 대충 적은 내용을 그대로 붙여넣으세요. <b>품목·규격·정상가·할인가·분류</b>로 쪼개 POP에 바로 꽂아 줍니다. (예: <b>사과 5900 삼겹살 1980 대파 2단 3500</b>)</p>
+          <textarea id="aiParseText" class="in" rows="4" maxlength="1500" placeholder="사과 5900 삼겹살 1980&#10;대파 2단 3500&#10;우유 1L 2450"></textarea>
+          <div class="photo-row" style="margin-top:8px">
+            <button class="btn btn-sm btn-primary" id="btnAiParse" type="button">🤖 AI로 품목 쪼개기</button>
+            <span class="hint">계정별 한도 안에서 무료로 씁니다.</span>
+          </div>
+          <div id="aiParseResult"></div>
         </div>
 
         <div class="panel">
@@ -325,12 +359,30 @@
           <h3><span class="n">7</span> 저장</h3>
           <div class="save-bar">
             <button class="btn btn-primary btn-block" id="btnSave" type="button">1MB 이하 JPEG 저장</button>
+            <button class="btn btn-dark btn-block" id="btnFax" type="button" style="margin-top:8px">📠 팩스 전송용 변환 &amp; 공유 (고대비 흑백 A4)</button>
+            <p class="save-note" style="margin:6px 0 0">변환·공유는 <b>무료</b>입니다. 실제 팩스 발송은 폰의 모바일팩스 앱 등 <b>외부 서비스</b>에서 이뤄지며 그 서비스 요금이 붙을 수 있습니다(본인 판단·명의). 팩스 수신 출력은 흑백이 표준이고, 컬러 그대로는 이미지·PDF 공유로 보내세요.</p>
             <div class="row">
               <button class="btn btn-ghost" id="btnReset" type="button">처음부터</button>
               <button class="btn btn-ghost" id="btnLogout" type="button">로그아웃</button>
             </div>
           </div>
           <p class="save-note">저장 파일은 휴대폰 사진첩·PC 다운로드 폴더에 들어갑니다. 인쇄는 A4 세로에 꽉 차게 나옵니다.</p>
+        </div>
+
+        <div class="panel" id="mpWorkspace">
+          <h3><span class="n">☁️</span> 내 작업실 서버 저장 <small id="mpWsWho" class="hint" style="font-weight:600"></small></h3>
+          <p class="save-note" style="margin:0 0 8px" id="mpWsStatus">로그인하면 마트명·품목·POP 설정·초안·최근 작업이 서버에 저장되어, 폰과 PC 어디서든 내 것만 불러옵니다.</p>
+          <div class="photo-row" style="margin-bottom:8px">
+            <button class="btn btn-sm btn-dark" id="mpDraftSave" type="button">📌 현재 POP 초안으로 저장</button>
+            <button class="btn btn-sm btn-ghost" id="mpWsFlush" type="button">지금 서버에 저장</button>
+            <button class="btn btn-sm btn-ghost" id="mpWsLogin" type="button">로그인 / 가입</button>
+          </div>
+          <h4 class="mp-h4">내 품목 <span class="hint">(누르면 작업실로)</span></h4>
+          <div class="mp-items" id="mpMyItems"></div>
+          <h4 class="mp-h4">초안 <span id="mpDraftCount" class="hint"></span></h4>
+          <div class="mp-drafts" id="mpDrafts"></div>
+          <h4 class="mp-h4">최근 작업 내역</h4>
+          <div class="mp-recents" id="mpRecents"></div>
         </div>
 
         <div class="panel" id="a4Panel">
@@ -1217,8 +1269,13 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=1.5.7"></script>
-<script type="module" src="commercial/account.js?v=20261217e"></script>
+<script type="module" src="app.js?v=1.6.0"></script>
+<script type="module" src="commercial/account.js?v=20261217h"></script>
+<script type="module" src="commercial/workspace.js?v=20261217a"></script>
+<script type="module" src="commercial/samples.js?v=20261217a"></script>
+<script type="module" src="commercial/ai-studio.js?v=20261217a"></script>
+<script type="module" src="commercial/fax.js?v=20261217a"></script>
+<script type="module" src="commercial/entry.js?v=20261217a"></script>
 <script src="captain-sdk.js?v=20261217g" data-app="mart-pop-studio" defer></script>
 <script src="icon-install.js?v=20261212c" defer></script>
 <script src="pwa-update.js?v=20261216b" defer></script>

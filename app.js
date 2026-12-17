@@ -43,6 +43,7 @@ const state = {
   showPct: true,
   enhance: enhanceOn(),
   bulk: { rows: [], items: [], urls: [] },
+  items: [],   // 내가 작업한 품목 목록 — 계정 작업실에 함께 저장된다
 };
 
 const canvas = $('popCanvas');
@@ -83,6 +84,7 @@ function renderTopRight() {
     const chip = document.createElement('span');
     chip.className = 'chip' + (state.mode === 'trial' || state.mode === 'guest' ? ' trial' : '');
     const lbl = state.mode === 'member' ? `${state.name} · 정회원`
+      : state.mode === 'account' ? `${state.name} · 마트팝 회원`
       : state.mode === 'admin' ? '관리자 모드'
       : state.mode === 'guest' ? `${state.name} · 미등록` : `${state.name} · 체험`;
     chip.innerHTML = '<i class="dot"></i><span class="lbl"></span>';
@@ -130,6 +132,7 @@ function makeDefaultPop(name) {
     orig: it.orig, sale: it.sale,
     period: defaultPeriod(), note: '오늘만 이 가격',
     style: defaultStyle(),
+    palette: null,
     bgMode: false, bgStyle: 'margin',
     event: { name: '', when: '', note: '', show: true },
   };
@@ -137,6 +140,7 @@ function makeDefaultPop(name) {
 
 /* ───────── 트랙 이동 ───────── */
 function modeChipText(mode) {
+  if (mode === 'account') return '마트팝 회원 · 30일 무료';
   return mode === 'member' ? '연합회 정회원 · 평생 무료'
     : mode === 'admin' ? '관리자 세션'
     : mode === 'guest' ? '미등록 · 임시 사용' : '비회원 체험';
@@ -443,6 +447,7 @@ async function pickItem(it) {
   state.pop.spec = it.spec;
   state.pop.orig = it.orig;
   state.pop.sale = it.sale;
+  rememberItem({ name: it.ko, spec: it.spec, orig: it.orig, sale: it.sale });
   markActiveItem();
   fillFields();
   await ensurePhoto(it.ko, true);
@@ -1246,8 +1251,13 @@ function bindLayoutTools() {
 
 /* ───────── 렌더·용량 ───────── */
 function popData() {
-  const t = templateById(state.pop.templateId);
+  const base = templateById(state.pop.templateId);
   ensurePopParts();
+  /* 배색을 직접 고른 경우(샘플·AI 추천) 틀의 색만 바꿔 끼운다 — 레이아웃은 그대로 */
+  const pal = state.pop.palette;
+  const t = (pal && typeof pal === 'object')
+    ? { ...base, bg: pal.bg || base.bg, accent: pal.accent || base.accent, ink: pal.ink || base.ink, soft: pal.soft || base.soft }
+    : base;
   return {
     template: t,
     badge: state.pop.badge, item: state.pop.item, spec: state.pop.spec,
@@ -1329,6 +1339,9 @@ async function savePop() {
 
   log('POP', `${state.name} · ${state.pop.item} · ${state.pop.templateId} · ${kb(enc.blob.size)} · ${state.mode}`);
   bumpWorks('pop');
+  window.dispatchEvent(new CustomEvent('mps:pop-saved', { detail: {
+    item: state.pop.item, templateId: state.pop.templateId, bytes: enc.blob.size, mart: state.name,
+    title: `${state.name} · ${state.pop.item} POP` } }));
 
   if (state.mode === 'trial') {
     trialConsume(state.name);
@@ -1344,6 +1357,7 @@ function resetPop() {
   const keep = state.photo;
   state.pop = makeDefaultPop(state.name);
   state.photo = keep;
+  window.dispatchEvent(new CustomEvent('mps:pop-reset'));
   fillFields();
   buildItemChips();
   renderPreview();
@@ -1351,6 +1365,12 @@ function resetPop() {
 }
 
 function logout() {
+  if (state.mode === 'account') {
+    /* 서버 계정 로그아웃 — 토큰 폐기·작업실 비우기는 계정 모듈이 맡는다 */
+    state.pop = null; state.encoded = null;
+    window.dispatchEvent(new CustomEvent('mps:signout'));
+    return;
+  }
   log('SYS', `${state.name || '체험'} 로그아웃`);
   clearSession();
   state.mode = null; state.name = ''; state.brn = ''; state.pop = null; state.loginCode = '';
@@ -2301,8 +2321,10 @@ async function boot() {
     syncDonationState().catch(() => {}),
   ]);
   renderDonateHub();
-  const sess = liveSession();
-  if (!sess) {
+  let hasAccount = false;
+  try { hasAccount = !!localStorage.getItem('mps.token'); } catch (e) { hasAccount = false; }
+  const sess = hasAccount ? null : liveSession();
+  if (!sess && state.mode !== 'account') {
     showScreen('login');
     if (window.__mpsLoginNotice) { setMsg($('loginMsg'), 'err', window.__mpsLoginNotice); window.__mpsLoginNotice = ''; }
   } else {
@@ -2376,11 +2398,158 @@ async function boot() {
     log,
   });
 
+  window.dispatchEvent(new CustomEvent('mps:booted'));
+
   if ('serviceWorker' in navigator) {
     const reg = () => navigator.serviceWorker.register('sw.js').catch(() => {});
     if (document.readyState === 'complete') reg();
     else window.addEventListener('load', reg);
   }
 }
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * 외부 모듈 연결 — 계정 작업실(commercial/workspace.js) · 샘플 갤러리
+ * (commercial/samples.js) · AI(commercial/ai-studio.js) · 팩스(commercial/fax.js)
+ * 이 파일의 state 는 모듈 안에 갇혀 있으므로, 필요한 동작만 여기서 연다.
+ * ═══════════════════════════════════════════════════════════════════════ */
+function rememberItem(entry) {
+  if (!entry || !entry.name) return;
+  const list = Array.isArray(state.items) ? state.items : [];
+  const key = String(entry.name).replace(/\s+/g, '');
+  const next = list.filter((x) => String(x.name).replace(/\s+/g, '') !== key);
+  next.unshift({ name: String(entry.name).slice(0, 24), spec: String(entry.spec || '').slice(0, 26),
+    orig: Number(entry.orig) || 0, sale: Number(entry.sale) || 0, at: Date.now() });
+  state.items = next.slice(0, 60);
+  window.dispatchEvent(new CustomEvent('mps:items-changed'));
+}
+
+async function applyItemToList(entry) {
+  if (!state.pop || !entry) return false;
+  state.pop.item = String(entry.name || state.pop.item).slice(0, 18);
+  state.pop.spec = String(entry.spec || '').slice(0, 26);
+  state.pop.orig = Number(entry.orig) || 0;
+  state.pop.sale = Number(entry.sale) || 0;
+  rememberItem(entry);
+  markActiveItem(); fillFields();
+  await ensurePhoto(state.pop.item, true);
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+async function enterAccount(account) {
+  const ws = (account && account.workspace && typeof account.workspace === 'object') ? account.workspace : {};
+  state.mode = 'account';
+  state.name = String(ws.mart || '우리마트').slice(0, 20) || '우리마트';
+  state.brn = '';
+  state.pop = makeDefaultPop(state.name);
+  if (ws.pop && typeof ws.pop === 'object') {
+    Object.assign(state.pop, ws.pop);
+    if (ws.pop.style) state.pop.style = { ...defaultStyle(), ...ws.pop.style };
+    state.pop.event = { name: '', when: '', note: '', show: true, ...(ws.pop.event || {}) };
+  }
+  if (Array.isArray(ws.items) && ws.items.length) state.items = ws.items.slice(0, 60);
+  ensurePopParts();
+  await enterStudio('account', state.name, '');
+  if (ws.photo && ws.photo.url) {
+    try { const img = await loadImage(ws.photo.url); await applySource(img, ws.photo.url, ws.photo.label || '내 사진', 'url'); } catch (e) { /* 사진 없이 진행 */ }
+  }
+  buildItemChips(); fillFields(); syncFontAndRoles(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:account-entered', { detail: { username: account && account.username, name: state.name } }));
+  if (!ws.mart) toast('왼쪽 위 마트 이름을 눌러 매장명을 넣어 주세요. 그 이름이 POP에 크게 들어갑니다.');
+  return true;
+}
+
+async function applyPreset(preset) {
+  if (!state.pop || !preset) return false;
+  if (preset.templateId) state.pop.templateId = preset.templateId;
+  state.pop.palette = preset.palette ? { ...preset.palette } : null;
+  if (preset.font) state.pop.style = { ...(state.pop.style || defaultStyle()), font: preset.font };
+  ['badge', 'item', 'spec', 'note'].forEach((k) => {
+    if (preset[k] != null) state.pop[k] = String(preset[k]).slice(0, k === 'badge' ? 24 : k === 'item' ? 18 : 30);
+  });
+  if (preset.orig != null) state.pop.orig = Number(preset.orig) || 0;
+  if (preset.sale != null) state.pop.sale = Number(preset.sale) || 0;
+  if (preset.event) state.pop.event = { ...state.pop.event, ...preset.event };
+  rememberItem({ name: state.pop.item, spec: state.pop.spec, orig: state.pop.orig, sale: state.pop.sale });
+  if (preset.photo) {
+    try { const img = await loadImage(preset.photo); await applySource(img, preset.photo, '샘플 사진', 'bundled'); }
+    catch (e) { await ensurePhoto(state.pop.item, true); }
+  } else {
+    await ensurePhoto(state.pop.item, true);
+  }
+  buildTemplateCards(); markActiveItem(); fillFields(); syncFontAndRoles(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+function applyAiCopy(copy) {
+  if (!state.pop || !copy) return false;
+  if (copy.badge) state.pop.badge = String(copy.badge).slice(0, 24);
+  if (copy.sub || copy.note) state.pop.note = String(copy.sub || copy.note).slice(0, 30);
+  fillFields(); renderPreview();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+function applyDesign(d) {
+  if (!state.pop || !d) return false;
+  if (d.template) state.pop.templateId = d.template;
+  if (d.palette) state.pop.palette = { ...d.palette };
+  if (d.font) state.pop.style = { ...(state.pop.style || defaultStyle()), font: d.font };
+  if (d.badge) state.pop.badge = String(d.badge).slice(0, 24);
+  buildTemplateCards(); fillFields(); syncFontAndRoles(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+async function applyPopObject(pop) {
+  if (!state.pop || !pop || typeof pop !== 'object') return false;
+  Object.assign(state.pop, pop);
+  if (pop.style) state.pop.style = { ...defaultStyle(), ...pop.style };
+  state.pop.event = { name: '', when: '', note: '', show: true, ...(pop.event || {}) };
+  ensurePopParts();
+  buildTemplateCards(); markActiveItem(); fillFields(); syncFontAndRoles();
+  await ensurePhoto(state.pop.item, true);
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+function studioSnapshot() {
+  return {
+    mart: state.name || '',
+    pop: state.pop ? JSON.parse(JSON.stringify(state.pop)) : null,
+    photo: { kind: state.photo.kind || '', url: state.photo.url && !String(state.photo.url).startsWith('blob:') ? state.photo.url : '', label: state.photo.label || '' },
+    items: Array.isArray(state.items) ? state.items.slice(0, 60) : [],
+    mode: state.mode || '',
+    screen: state.screen,
+  };
+}
+
+window.__mpstudio = {
+  version: '1.6.0',
+  isStudio: () => state.screen === 'studio' && !!state.pop,
+  mode: () => state.mode,
+  enterAccount,
+  applyWorkspace: (ws) => enterAccount({ username: (ws && ws.username) || '', workspace: ws }),
+  applyPreset,
+  applyAiCopy,
+  applyDesign,
+  applyItem: applyItemToList,
+  applyPop: applyPopObject,
+  rememberItem,
+  snapshot: studioSnapshot,
+  getPop: () => (state.pop ? JSON.parse(JSON.stringify(state.pop)) : null),
+  setMart: (name) => { const nm = clean(name).slice(0, 20); if (nm.length >= 2) { state.name = nm; state.pop = state.pop || makeDefaultPop(nm); $('martLabel').textContent = nm; renderTopRight(); fillFields(); renderPreview(); window.dispatchEvent(new CustomEvent('mps:pop-changed')); return true; } return false; },
+  toast, log,
+  openStudio: () => showScreen('studio'),
+  render: () => { if (!state.pop) return; buildItemChips(); fillFields(); syncFontAndRoles(); renderPreview(); refreshThumbs(); },
+  saveNow: () => { try { savePop(); } catch (e) { /* 무시 */ } },
+  saveBytes: () => (state.encoded && state.encoded.blob ? state.encoded.blob.size : 0),
+  canvas: () => $('popCanvas'),
+  popData,
+};
 
 document.addEventListener('DOMContentLoaded', boot);
