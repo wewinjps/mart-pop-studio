@@ -86,6 +86,7 @@ function renderTopRight() {
     const lbl = state.mode === 'member' ? `${state.name} · 정회원`
       : state.mode === 'account' ? `${state.name} · 마트팝 회원`
       : state.mode === 'admin' ? '관리자 모드'
+      : state.mode === 'friend' ? `${state.name} · 지인 모드`
       : state.mode === 'guest' ? `${state.name} · 미등록` : `${state.name} · 체험`;
     chip.innerHTML = '<i class="dot"></i><span class="lbl"></span>';
     chip.querySelector('.lbl').textContent = lbl;
@@ -141,6 +142,7 @@ function makeDefaultPop(name) {
 /* ───────── 트랙 이동 ───────── */
 function modeChipText(mode) {
   if (mode === 'account') return '마트팝 회원 · 30일 무료';
+  if (mode === 'friend') return '지인 모드 · 무제한';
   return mode === 'member' ? '연합회 정회원 · 평생 무료'
     : mode === 'admin' ? '관리자 세션'
     : mode === 'guest' ? '미등록 · 임시 사용' : '비회원 체험';
@@ -184,6 +186,7 @@ async function enterStudio(mode, name, brn) {
   ensurePopParts();
 
   document.body.classList.toggle('admin-mode', mode === 'admin');
+  document.body.classList.toggle('friend-mode', mode === 'friend');
   $('martLabel').textContent = state.name;
   const meta = $('studioMeta');
   meta.innerHTML = '';
@@ -1394,7 +1397,8 @@ function codeStillValid(code) {
  * 정지된 가게나 무효가 된 코드는 기억을 지우고 로그인 화면으로 보낸다. */
 function liveSession() {
   const s = getSession();
-  if (!s || !s.name || (s.mode !== 'member' && s.mode !== 'trial' && s.mode !== 'guest')) return null;
+  if (!s || !s.name || (s.mode !== 'member' && s.mode !== 'trial' && s.mode !== 'guest' && s.mode !== 'friend')) return null;
+  if (s.mode === 'friend') return { mode: 'friend', name: s.name, brn: '' };
   if (s.mode === 'member') {
     const st = (s.brn && findStore(s.name, s.brn)) || findStoreByName(s.name) || null;
     if (st) {
@@ -1430,7 +1434,7 @@ function renameMart() {
   const nm = clean(v).slice(0, 20);
   if (nm.length < 2) return toast('마트 이름은 2자 이상이어야 합니다.');
   state.name = nm;
-  if (state.mode === 'member' || state.mode === 'trial' || state.mode === 'guest') {
+  if (state.mode === 'member' || state.mode === 'trial' || state.mode === 'guest' || state.mode === 'friend') {
     setSession({ mode: state.mode, name: nm, brn: state.brn || '', at: Date.now(), code: state.loginCode || '' }, state.mode === 'guest');
     rememberMart({ name: nm, brn: state.brn || '', mode: state.mode });
   }
@@ -2438,6 +2442,21 @@ async function applyItemToList(entry) {
   return true;
 }
 
+/* 지인 모드 — 지인 코드로 들어온 사람(관리자 권한 0). 무제한으로 팝 스튜디오를 연다. */
+async function enterFriend(name) {
+  const nm = clean(name || state.name || '지인 마트').slice(0, 20) || '지인 마트';
+  state.mode = 'friend';
+  state.name = nm;
+  state.brn = '';
+  if (!state.pop) state.pop = makeDefaultPop(nm);
+  ensurePopParts();
+  setSession({ mode: 'friend', name: nm, brn: '', at: Date.now(), code: '' }, true);
+  rememberMart({ name: nm, brn: '', mode: 'friend' });
+  await enterStudio('friend', nm, '');
+  toast('지인 모드로 열었습니다 — 무제한으로 사용할 수 있어요.');
+  return true;
+}
+
 async function enterAccount(account) {
   const ws = (account && account.workspace && typeof account.workspace === 'object') ? account.workspace : {};
   state.mode = 'account';
@@ -2533,6 +2552,8 @@ window.__mpstudio = {
   isStudio: () => state.screen === 'studio' && !!state.pop,
   mode: () => state.mode,
   enterAccount,
+  enterFriend,
+  isFriend: () => state.mode === 'friend',
   applyWorkspace: (ws) => enterAccount({ username: (ws && ws.username) || '', workspace: ws }),
   applyPreset,
   applyAiCopy,

@@ -319,6 +319,27 @@ function closeGate() {
   clearInterval(gateTimer); gateTimer = null;
 }
 
+/* 지인 모드 — 지인 코드는 서버(/api/auth/passcode)가 검증한다. 관리자 화면은 절대 열지 않고
+   팝 스튜디오만 지인 모드(무제한)로 연다. */
+async function tryFriendCode(pw) {
+  try {
+    const E = window.CPT_ADMIN_ENTRY;
+    if (!E || !E.passcode) return false;
+    const r = await E.passcode(pw, 'mart-pop-studio');
+    const j = (r && r.body) || {};
+    if (!(r && r.status === 200 && j.ok && j.mode === 'friend')) return false;
+    if (E.enterFriend) { try { E.enterFriend(j, { reload: false }); } catch (e) {} }
+    try { localStorage.setItem('mps.friend.v1', '1'); } catch (e) {}
+    if (window.__mpstudio && window.__mpstudio.enterFriend) {
+      authReset();
+      closeGate();
+      await window.__mpstudio.enterFriend('');
+      return true;
+    }
+    return false;
+  } catch (e) { return false; }
+}
+
 async function tryUnlock() {
   if (busy) return;
   const a = authState();
@@ -333,6 +354,8 @@ async function tryUnlock() {
       authReset();
       closeGate();
       unlock();
+    } else if (await tryFriendCode(pw)) {
+      return;                      /* 지인 모드로 열림 — 관리자 패널은 열지 않는다 */
     } else {
       const st = authFail();
       $('gateInput').value = '';

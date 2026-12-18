@@ -629,12 +629,19 @@ export function openMemberExport(opts = {}) {
     }
   }
 
-  function doExport(rows) {
+  async function doExport(rows) {
     const full = maskSel.value === 'full';
     if (full) {
       const pin = window.prompt('전체 번호를 내보내려면 관리자 4자리 확인 코드를 넣으세요.\n(모르면 취소하고 마스킹으로 내보내세요)');
       if (pin == null) return;
-      if (String(pin).replace(/\s/g, '') !== '100458') {
+      /* 확인 코드는 SHA-256 해시로만 대조한다(원문 하드코딩 0). */
+      let okPin = false;
+      try {
+        const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(String(pin).replace(/\s/g, '')));
+        const hex = Array.from(new Uint8Array(buf)).map((b) => ('0' + b.toString(16)).slice(-2)).join('');
+        okPin = hex === '9eb27379068c60194706ad321441a31c6d0a5afe36c8083fabe94a7ca0efa747';
+      } catch (e) { okPin = false; }
+      if (!okPin) {
         window.alert('확인 코드가 맞지 않습니다. 마스킹으로 내보내 주세요.');
         return;
       }
