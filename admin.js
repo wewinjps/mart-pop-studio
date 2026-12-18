@@ -333,6 +333,14 @@ async function tryFriendCode(pw) {
     if (window.__mpstudio && window.__mpstudio.enterFriend) {
       authReset();
       closeGate();
+      /* 주소에 ?adm=1 이 남아 있으면 새로고침 때 관리자 잠금창이 다시 뜬다 — 지우고 지인 모드로 */
+      try {
+        const u = new URL(location.href);
+        if (u.searchParams.get('adm') === '1') {
+          u.searchParams.delete('adm');
+          history.replaceState(null, '', u.pathname + (u.search || '') + (u.hash || ''));
+        }
+      } catch (e) {}
       await window.__mpstudio.enterFriend('');
       return true;
     }
