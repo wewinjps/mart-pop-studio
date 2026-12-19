@@ -498,7 +498,8 @@ function openAuth(mode = 'signup') {
       submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
       try {
         const r = await api('/api/martpop/account/' + (m === 'signup' ? 'register' : 'login'),
-          { method: 'POST', auth: false, body: { username: u, password: p, lang, ref: REF } });
+          { method: 'POST', auth: false, body: Object.assign({ username: u, password: p, lang, ref: REF },
+            (m === 'signup' && window.CPT_FUNNEL && window.CPT_FUNNEL.attributionBody) ? window.CPT_FUNNEL.attributionBody() : {}) });
         if (!r.data || r.data.ok !== true) {
           submit.disabled = false;
           return fail(r.data && r.data.error ? String(r.data.error) : t('errNet'));
