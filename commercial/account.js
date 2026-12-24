@@ -89,6 +89,7 @@ const T = {
     errRequired: '아이디와 비밀번호를 넣어 주세요.',
     errMismatch: '비밀번호 확인이 맞지 않습니다.',
     errUser: '아이디는 영문·숫자로 시작하는 4~20자입니다.',
+    errUserTaken: '이미 쓰고 있는 아이디입니다. 다른 아이디를 넣어 주세요.',
     errPw: '비밀번호는 8자 이상으로 정해 주세요.',
     errAgree: '이용약관·개인정보 안내 확인에 체크해 주세요.',
     errNet: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
@@ -164,6 +165,7 @@ const T = {
     errRequired: 'Enter your ID and password.',
     errMismatch: 'The passwords do not match.',
     errUser: 'ID must be 4–20 characters, starting with a letter or number.',
+    errUserTaken: 'That ID is already in use. Please pick another one.',
     errPw: 'Use at least 8 characters for the password.',
     errAgree: 'Please tick the terms and privacy box.',
     errNet: 'Could not reach the server. Please try again.',
@@ -239,6 +241,7 @@ const T = {
     errRequired: 'IDとパスワードを入力してください。',
     errMismatch: 'パスワードが一致しません。',
     errUser: 'IDは英数字で始まる4〜20文字です。',
+    errUserTaken: 'このIDはすでに使われています。別のIDを入力してください。',
     errPw: 'パスワードは8文字以上にしてください。',
     errAgree: '利用規約・個人情報の確認にチェックしてください。',
     errNet: 'サーバーに接続できませんでした。しばらくしてから再度お試しください。',
@@ -455,6 +458,27 @@ function openAuth(mode = 'signup') {
 
     box.appendChild(el('label', null, t('user'))); box.appendChild(user);
     box.appendChild(el('p', 'hint', t('userHint')));
+    /* 2026-12-24 — 가입 전 아이디 형식·중복을 서버에서 바로 확인 */
+    const uChk = el('p', 'hint'); uChk.id = 'mpUserChk'; uChk.style.margin = '3px 0 0'; uChk.setAttribute('role', 'status');
+    box.appendChild(uChk);
+    let uState = null, uTimer = 0;
+    const checkUser = async () => {
+      const v = user.value.trim();
+      uState = null; uChk.textContent = '';
+      if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(v)) return;
+      uChk.style.color = '#79808F'; uChk.textContent = '아이디 확인 중…';
+      try {
+        const r = await api('/api/martpop/account/available?username=' + encodeURIComponent(v), { auth: false });
+        if (user.value.trim() !== v) return;
+        const j = r.data || {};
+        if (j.ok !== true) { uChk.textContent = ''; return; }
+        uState = !!j.available;
+        uChk.style.color = j.available ? '#0E7C4A' : '#B31322';
+        uChk.textContent = String(j.message || (j.available ? '사용할 수 있는 아이디입니다.' : '이미 쓰고 있는 아이디입니다.'));
+      } catch { uChk.textContent = ''; }
+    };
+    user.addEventListener('input', () => { clearTimeout(uTimer); uTimer = setTimeout(checkUser, 500); });
+    user.addEventListener('blur', () => { clearTimeout(uTimer); checkUser(); });
     box.appendChild(el('label', null, t('pw'))); box.appendChild(pw);
     box.appendChild(el('p', 'hint', t('pwHint')));
     if (m === 'signup') { box.appendChild(el('label', null, t('pw2'))); box.appendChild(pw2); }
@@ -492,6 +516,7 @@ function openAuth(mode = 'signup') {
       const u = user.value.trim(), p = pw.value;
       if (!u || !p) return fail(t('errRequired'));
       if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
+      if (m === 'signup' && uState === false) return fail(t('errUserTaken'));
       if (p.length < 8) return fail(t('errPw'));
       if (m === 'signup' && p !== pw2.value) return fail(t('errMismatch'));
       if (m === 'signup' && agree && !agree.checked) return fail(t('errAgree'));
@@ -499,6 +524,7 @@ function openAuth(mode = 'signup') {
       try {
         const r = await api('/api/martpop/account/' + (m === 'signup' ? 'register' : 'login'),
           { method: 'POST', auth: false, body: Object.assign({ username: u, password: p, lang, ref: REF },
+            (m === 'signup' ? { agree: 1 } : {}),
             (m === 'signup' && window.CPT_FUNNEL && window.CPT_FUNNEL.attributionBody) ? window.CPT_FUNNEL.attributionBody() : {}) });
         if (!r.data || r.data.ok !== true) {
           submit.disabled = false;

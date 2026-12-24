@@ -995,3 +995,26 @@ h1, h2, h3, p, td, th, .card { word-break: keep-all; }
 .fax-rows{display:grid;gap:6px;font-size:11.5px;color:#3B4250;line-height:1.5}
 .fax-rows p{margin:0;padding:8px 10px;border-radius:8px;background:#FAF7F2;border:1px solid #EFEAE2}
 .fax-rows b{color:#14161C}
+
+/* ── 2026-12-24 · 관리자 '👥 가입자·결제' (서버 가입자 목록·결제 상태 수동 표시) ── */
+.subs-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px;margin-top:10px}
+.subs-card{border:1px solid var(--line);border-radius:12px;padding:10px 12px;background:#FFFDFA}
+.subs-card em{display:block;font-style:normal;font-size:10.5px;color:var(--muted);font-weight:700}
+.subs-card b{display:block;font-size:19px;font-weight:800;letter-spacing:-.02em;margin-top:2px}
+.subs-card small{display:block;font-size:10.5px;color:var(--ink-2);margin-top:2px}
+.subs-count{font-size:11.5px;font-weight:600;color:var(--ink-2)}
+.subs-badge{display:inline-block;font-size:10.5px;font-weight:800;border-radius:999px;padding:3px 8px;white-space:nowrap}
+.subs-badge.trial{background:#EAF3FF;color:#1E4E8C;border:1px solid #C9DDF7}
+.subs-badge.scheduled{background:#FFF4E0;color:#7A4A00;border:1px solid #F0D9B5}
+.subs-badge.paid{background:#E8F7EF;color:#0B7A45;border:1px solid #BFE6D2}
+.subs-badge.expired{background:#FDEBEC;color:#A3202A;border:1px solid #F3C9CC}
+.subs-badge.free{background:#F0EEF7;color:#4B3D7A;border:1px solid #D9D3EE}
+.subs-plan{font-size:10.5px;color:var(--ink-2);font-weight:700;white-space:nowrap}
+.subs-edit{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.subs-sel,.subs-date{height:32px;border:1px solid var(--line);border-radius:8px;padding:0 6px;font-size:11.5px;font-family:inherit;background:#fff}
+.subs-sel{max-width:116px}
+.subs-pin{border:1px solid #F0D9B5;background:#FFF9EE;border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:12px}
+.subs-pin b{display:block;font-size:12px;margin-bottom:6px}
+.subs-pin-row{display:flex;gap:6px}
+.subs-pin-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:9px;padding:0 10px;font-size:14px;text-align:center;letter-spacing:.2em}
+.subs-pin-note{display:block;font-size:10.5px;color:var(--ink-2);margin-top:5px;line-height:1.5}

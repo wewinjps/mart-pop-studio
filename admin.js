@@ -361,6 +361,7 @@ async function tryUnlock() {
     if (ok) {
       authReset();
       closeGate();
+      await serverAdminLogin(pw);   /* 2026-12-24 — 서버 관리자 토큰(2시간)으로 가입자·결제 조회 */
       unlock();
     } else if (await tryFriendCode(pw)) {
       return;                      /* 지인 모드로 열림 — 관리자 패널은 열지 않는다 */
@@ -403,6 +404,7 @@ function unlock(remember) {
 function lock(reason, silent, forget) {
   if (!unlocked) return;
   unlocked = false;
+  try { sessionStorage.removeItem(TOK_KEY); } catch (e) {}   /* 서버 관리자 토큰도 같이 폐기 */
   if (forget) clearAdminTrust(); // 수동 잠금 = 이 기기 기억도 삭제
   stopTick();
   stopGuard();
@@ -434,6 +436,13 @@ function activity() {
 /* ── 변조 감시 ── */
 function markTree(root) {
   root.querySelectorAll('*').forEach((el) => { el.dataset.mps = '1'; });
+}
+/* 노드 자신 + 자손 모두 변조 감시 표식 */
+function markNode(n) {
+  if (!n) return n;
+  n.dataset.mps = '1';
+  markTree(n);
+  return n;
 }
 
 function startGuard() {
@@ -500,7 +509,198 @@ function renderAll() {
   renderTemplates();
   renderComplaints();
   renderDonateAdmin();
+  renderSubs();
+  if (adminServerToken()) loadSubs();
   markTree($('adminRoot'));
+}
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * 2026-12-24 · 관리자 '👥 가입자·결제' — 서버(martpop_accounts) 가입자 목록
+ *   · 관리자 서명 토큰(X-Admin-Token, 2시간) 으로만 조회 · 무인증 403
+ *   · 비밀번호·해시·솔트는 서버가 돌려주지 않는다. 실제 결제·청구 0건(2027-01-02 PG 오픈 예정).
+ * ────────────────────────────────────────────────────────────────────────── */
+const MP_API_BASE = 'https://donjul-api.onrender.com';
+const TOK_KEY = 'cpt.adm.tok.v1';
+let SUB_DATA = null;
+let subsLoading = false;
+
+async function serverAdminLogin(pw) {
+  try {
+    const r = await fetch(MP_API_BASE + '/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, cache: 'no-store',
+      body: JSON.stringify({ pin: String(pw || ''), app: 'martpop' }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok && j.token) {
+      const expMs = Number(j.exp) ? Number(j.exp) * 1000 : Date.now() + 7200000;
+      try { sessionStorage.setItem(TOK_KEY, JSON.stringify({ token: j.token, exp: expMs })); } catch (e) {}
+      return true;
+    }
+    return false;
+  } catch (e) { return false; }
+}
+function adminServerToken() {
+  try {
+    const raw = sessionStorage.getItem(TOK_KEY);
+    if (!raw) return '';
+    const o = JSON.parse(raw);
+    if (o && o.token && (!o.exp || Number(o.exp) > Date.now() + 3000)) return String(o.token);
+  } catch (e) {}
+  return '';
+}
+function subsAuthHeaders() {
+  const h = { 'Accept': 'application/json', 'Cache-Control': 'no-store' };
+  const tok = adminServerToken();
+  if (tok) h['X-Admin-Token'] = tok;
+  return h;
+}
+function subsWon(n) { return (Math.round(Number(n) || 0)).toLocaleString('ko-KR') + '원'; }
+function subsDay(s) { return String(s || '').slice(0, 10) || '–'; }
+function subsSetMsg(kind, text) {
+  const m = $('subsMsg');
+  if (!m) return;
+  m.className = 'msg' + (text ? ' on ' + kind : '');
+  m.textContent = text || '';
+}
+function renderSubsCards(sm) {
+  const box = $('subsCards');
+  if (!box) return;
+  box.textContent = '';
+  const items = [
+    ['전체 가입자', (sm.total || 0) + '명', '누적'],
+    ['무료체험중', (sm.trial || 0) + '명', '만료임박 ' + (sm.expiring || 0) + '명'],
+    ['결제예정(1/2 오픈)', (sm.scheduled || 0) + '명', '체험 종료·전환 대기'],
+    ['유료결제', (sm.paid || 0) + '명', '수동 표시'],
+    ['예상 MRR', subsWon(sm.mrrKrw || 0), '유료 기준 · 월 19,900원'],
+  ];
+  items.forEach(([k, v, sub]) => {
+    const c = el('div', 'subs-card');
+    c.appendChild(el('em', '', k));
+    c.appendChild(el('b', '', v));
+    c.appendChild(el('small', '', sub));
+    markNode(c);                 /* 변조 감시 표식 — 동적 노드도 data-mps="1" 필수 */
+    box.appendChild(c);
+  });
+}
+function subsEditCell(a) {
+  const td = el('td');
+  const wrap = el('div', 'subs-edit');
+  const sel = document.createElement('select');
+  sel.className = 'subs-sel';
+  [['trial', '무료체험중'], ['scheduled', '결제예정(1/2)'], ['paid', '유료'], ['expired', '만료'], ['free', '평생무료']].forEach(([v, l]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = l;
+    if ((a.billing_state || 'trial') === v) o.selected = true;
+    sel.appendChild(o);
+  });
+  const planSel = document.createElement('select');
+  planSel.className = 'subs-sel';
+  [['monthly', '월간 19,900'], ['annual', '연간 199,000'], ['store', '매장추가 9,900']].forEach(([v, l]) => {
+    const o = document.createElement('option'); o.value = v; o.textContent = l;
+    if ((a.billing_plan || 'monthly') === v) o.selected = true;
+    planSel.appendChild(o);
+  });
+  const until = document.createElement('input');
+  until.type = 'date'; until.className = 'subs-date'; until.value = a.paid_until || ''; until.title = '유료 이용 만료일(선택)';
+  const btn = el('button', 'btn btn-sm', '저장'); btn.type = 'button';
+  btn.addEventListener('click', async () => {
+    if (!guardAlive()) return;
+    btn.disabled = true;
+    try {
+      const r = await fetch(MP_API_BASE + '/api/martpop/admin/accounts/' + encodeURIComponent(a.id) + '/billing', {
+        method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, subsAuthHeaders()), cache: 'no-store',
+        body: JSON.stringify({ status: sel.value, plan: planSel.value, paid_until: until.value || '', memo: '' }),
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok) { toast(a.username + ' · ' + ((j.account && j.account.billing_label) || sel.value) + ' 로 저장'); loadSubs(); }
+      else toast('저장 실패: ' + ((j && j.error) || ('HTTP ' + r.status)));
+    } catch (e) { toast('서버에 연결하지 못했습니다.'); }
+    btn.disabled = false;
+  });
+  wrap.appendChild(sel); wrap.appendChild(planSel); wrap.appendChild(until); wrap.appendChild(btn);
+  td.appendChild(wrap);
+  markNode(td);                  /* 변조 감시 표식 */
+  return td;
+}
+function guardAlive() { if (!unlocked) return false; activity(); return true; }
+function renderSubs() {
+  const tbody = $('subsRows');
+  if (!tbody) return;
+  const tok = adminServerToken();
+  const pinBox = $('subsPinBox');
+  if (!tok) {
+    if (pinBox) pinBox.hidden = false;
+    if ($('subsCards')) $('subsCards').textContent = '';
+    if ($('subsCount')) $('subsCount').textContent = '';
+    tbody.textContent = '';
+    const tr = el('tr'); const td = el('td', 'empty', '관리자 PIN을 한 번 확인하면 서버 가입자 목록이 표시됩니다.');
+    td.colSpan = 6; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    return;
+  }
+  if (pinBox) pinBox.hidden = true;
+  if (!SUB_DATA) return;
+  renderSubsCards(SUB_DATA.summary || {});
+  tbody.textContent = '';
+  const list = SUB_DATA.accounts || [];
+  if ($('subsCount')) $('subsCount').textContent = `· 조회 ${list.length}명 · ${SUB_DATA.asOf || ''} 기준 · 저장소 ${((SUB_DATA.store || {}).backend) || '–'}`;
+  if (!list.length) {
+    const tr = el('tr'); const td = el('td', 'empty', '아직 가입한 계정이 없습니다. (아이디·비번으로 자가 가입하면 여기에 바로 표시됩니다)');
+    td.colSpan = 6; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    return;
+  }
+  list.forEach((a) => {
+    const tr = el('tr');
+    tr.appendChild(el('td', 'mono', a.username || ''));
+    tr.appendChild(el('td', 'mono', subsDay(a.created)));
+    const utm = (a.utm && a.utm.utm_source && a.utm.utm_source !== a.signup_path) ? ' · ' + a.utm.utm_source : '';
+    tr.appendChild(el('td', '', String(a.signup_path || 'direct') + utm));
+    const trTd = el('td', 'mono');
+    if (a.billing_state === 'trial') trTd.textContent = 'D-' + a.trial_days_left + ' (' + subsDay(a.trial_ends) + '까지)';
+    else if (a.trial_over) trTd.textContent = '종료 (' + subsDay(a.trial_ends) + ')';
+    else trTd.textContent = subsDay(a.trial_ends);
+    tr.appendChild(trTd);
+    const stTd = el('td');
+    const badge = el('span', 'subs-badge ' + (a.billing_state || 'trial'), a.billing_label || a.billing_state || '');
+    stTd.appendChild(badge);
+    if (a.billing_state === 'paid') stTd.appendChild(el('small', 'subs-plan', ' ' + (a.billing_plan === 'annual' ? '연간' : a.billing_plan === 'store' ? '매장 추가' : '월간') + (a.paid_until ? ' ~ ' + a.paid_until : '')));
+    tr.appendChild(stTd);
+    tr.appendChild(subsEditCell(a));
+    markNode(tr);                  /* 변조 감시 표식 */
+    tbody.appendChild(tr);
+  });
+}
+async function loadSubs() {
+  if (!adminServerToken()) { renderSubs(); return; }
+  if (subsLoading) return;
+  subsLoading = true;
+  const q = (($('subsQuery') && $('subsQuery').value) || '').trim();
+  subsSetMsg('info', '가입자 목록을 불러오는 중…');
+  try {
+    const r = await fetch(MP_API_BASE + '/api/martpop/admin/accounts' + (q ? '?q=' + encodeURIComponent(q) : ''), { headers: subsAuthHeaders(), cache: 'no-store' });
+    if (r.status === 403 || r.status === 401) {
+      try { sessionStorage.removeItem(TOK_KEY); } catch (e) {}
+      SUB_DATA = null;
+      subsSetMsg('err', '관리자 서버 인증이 필요합니다. PIN을 다시 확인해 주세요.');
+      renderSubs();
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!j || j.ok !== true) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    SUB_DATA = j;
+    subsSetMsg('ok', '가입자 ' + (((j.summary || {}).total) || 0) + '명 · ' + (j.asOf || '') + ' 기준' + (q ? ' (검색: ' + q + ')' : ''));
+    renderSubs();
+  } catch (e) {
+    subsSetMsg('err', '가입자 목록을 불러오지 못했습니다: ' + (e && e.message ? e.message : e));
+  } finally { subsLoading = false; }
+}
+async function subsPinGo() {
+  const inp = $('subsPin'); const msg = $('subsPinMsg');
+  const v = String((inp && inp.value) || '').trim();
+  if (!v) { if (msg) msg.textContent = 'PIN을 입력해 주세요.'; return; }
+  if (msg) msg.textContent = '확인 중…';
+  const ok = await serverAdminLogin(v);
+  if (inp) inp.value = '';
+  if (ok) { if (msg) msg.textContent = ''; log('UNLOCK', '가입자·결제 서버 토큰(2시간) 발급'); loadSubs(); }
+  else { if (msg) msg.textContent = 'PIN이 맞지 않습니다.'; }
 }
 
 function renderStores() {
@@ -875,6 +1075,7 @@ function setTab(name) {
   if (name === 'security') renderLogs();
   if (name === 'templates') renderTemplates();
   if (name === 'complaints') renderComplaints();
+  if (name === 'subs') { renderSubs(); if (adminServerToken() && !SUB_DATA) loadSubs(); }
   markTree($('adminRoot'));
 }
 
@@ -1445,6 +1646,11 @@ export function initAdmin(o) {
     $('tplPreview').style.width = d.w > d.h ? '190px' : '150px';
   });
   $('btnLogExport').addEventListener('click', exportLogs);
+  $('btnSubsRefresh')?.addEventListener('click', () => loadSubs());
+  $('btnSubsSearch')?.addEventListener('click', () => loadSubs());
+  $('subsQuery')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadSubs(); } });
+  $('btnSubsPin')?.addEventListener('click', () => subsPinGo());
+  $('subsPin')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); subsPinGo(); } });
   $('btnComplaintExport').addEventListener('click', exportComplaints);
   $('btnComplaintMailAll').addEventListener('click', mailAllComplaints);
   $('btnLogClear').addEventListener('click', () => {

@@ -11,7 +11,10 @@ ROOT = os.path.dirname(HERE)
 CATALOG = os.path.join(ROOT, "data", "pop-templates.json")
 INBOX = os.path.join(ROOT, "data", "template-inbox.json")
 
-KINDS = {"clean", "timesale", "flash", "fresh", "butcher", "seafood", "bogo", "split"}
+KINDS = {"clean", "timesale", "flash", "fresh", "butcher", "seafood", "bogo", "split",
+         "bigprice", "mart3", "photoprice", "plain", "minimal", "vivid",
+         "tred", "tyellow", "tink", "tstrike", "tbadge",
+         "closing", "bundle", "origin", "weekend"}
 REQUIRED = ("id", "name", "kind", "bg", "accent", "ink")
 COLOR_KEYS = ("bg", "accent", "ink", "soft")
 
