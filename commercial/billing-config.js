@@ -93,10 +93,10 @@ export function readPreviewParam(search) {
  *           'expiring' D-14 ~ D-1  (전환 예고 배너)
  *           'grace'    만료 유예 기간(읽기·백업만)
  *           'expired'  D-0 만료 — 잠금(읽기·백업은 가능)
- *           'active'   유료 결제 중 또는 평생 무료 승인 마트
+ *           'active'   유료 결제 중 또는 무료 이용 계정
  *
  * 미리보기 규칙: preview 값은 "더 잠그는 방향"으로만 작용한다.
- *   · 유료/평생무료 계정은 preview 로도 잠기지 않는다.
+ *   · 유료/무료 계정은 preview 로도 잠기지 않는다.
  *   · 이미 만료된 계정은 preview='trial'/'expiring' 로 풀리지 않는다.
  *   · 실제 권한 판단의 기준은 항상 서버 /api/martpop/account/me 응답이다.
  */
@@ -112,7 +112,7 @@ export function computeBillingState({ me = null, preview = '', cfg = BILLING_CON
 
     /* 유료 결제 완료 */
     const paid = ['monthly', 'annual', 'store', 'paid'].includes(plan) || status === 'paid' || planCode === 'paid';
-    /* 승인된 연합회 마트 = 평생 무료 */
+    /* 서버가 status/plan 'free' 로 내려준 무료 이용 계정 = 제한 없음 (레거시 호환) */
     const free = status === 'free' || plan === 'free' || planCode === 'free' || planCode === 'lifetime_free';
 
     if (paid) {
@@ -167,6 +167,6 @@ export function billingSummary(state) {
   if (state.stage === 'expiring') return `무료 체험 D-${state.daysLeft}`;
   if (state.stage === 'grace') return '무료 체험 종료 (유예 기간)';
   if (state.stage === 'expired') return '무료 체험 종료';
-  if (state.stage === 'active') return state.paid ? '유료 플랜 이용 중' : '평생 무료 승인 마트';
+  if (state.stage === 'active') return state.paid ? '유료 플랜 이용 중' : '무료 플랜 이용 중';
   return '회원가입 전';
 }

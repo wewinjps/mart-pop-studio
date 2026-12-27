@@ -358,7 +358,7 @@ function placeItem(ctx, text, size, wantBase, photoBottom, pad = 18) {
   return Math.max(wantBase, Math.round(photoBottom + pad + asc));
 }
 
-const brand = (s) => (s.mart || '마트연합회');
+const brand = (s) => (s.mart || '우리마트');
 const itemText = (s) => (s.item || '오늘의 특가').trim();
 const saleText = (s) => {
   const n = Number(s.sale) || Number(s.orig) || 0;
@@ -558,8 +558,7 @@ function pctBadge(ctx, s, t, o) {
   return { cx, cy, r, rect: rectAt(cx + sh.dx, cy + sh.dy, r) };
 }
 
-/* 하단 한 줄 — 예전의 '마트연합회 회원' 문구 자리.
-   행사 이름을 적었고 하단 행사 배너를 끈 경우에만 그 이름이 보인다(안 적으면 아무것도 안 나온다). */
+/* 하단 한 줄 — 행사 이름을 적었고 하단 행사 배너를 끈 경우에만 그 이름이 보인다(안 적으면 아무것도 안 나온다). */
 function footerNote(s) {
   const ev = s.event || {};
   const n = String(ev.name || '').trim();
@@ -584,7 +583,7 @@ function L_clean(ctx, W, H, s, img, t) {
   ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
   ctx.fillStyle = accent; ctx.fillRect(0, 0, W, 12);
 
-  // 브랜드 줄 — 등록한 마트 이름을 그대로 크게 (마트연합회 고정 문구 없음)
+  // 브랜드 줄 — 등록한 마트 이름을 그대로 크게 (고정 단체 문구 없음)
   const bx = 60, by = 32;
   const mname = brand(s);
   ctx.fillStyle = accent; roundRect(ctx, bx, by, 54, 54, 15); ctx.fill();
@@ -662,7 +661,7 @@ function L_clean(ctx, W, H, s, img, t) {
   ctx.fillStyle = '#E9E5DD'; ctx.fillRect(60, 1524, W - 120, 2);
   setFont(ctx, 32, 700, 0); ctx.fillStyle = '#6E7482';
   if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 360, 32, 700), 60, 1568);
-  // 예전 '마트연합회 회원' 자리 — 행사 이름을 적었을 때만 보인다
+  // 행사 이름을 적었을 때만 보인다
   drawFooterNote(ctx, s, W - 60, 1568, 28, '#9AA0AC');
 }
 
@@ -2559,8 +2558,9 @@ function blankStack(ctx, W, H, s, t, o = {}) {
     boxAdd('sale', m, y + 310 - pr.size * 0.82, m + pr.w, y + 330);
   });
   if (showPct(s) && pct) withRole(ctx, s, 'pct', () => {
+    /* v3.1: 대금액의 쉼표(,) 꼬리가 '31% 할인' 줄과 닿지 않도록 간격을 36px 넓혔다 */
     setFont(ctx, 56, 800, 0); ctx.fillStyle = o.price || accent;
-    ctx.fillText(`${pct}% 할인`, m, y + 412);
+    ctx.fillText(`${pct}% 할인`, m, y + 448);
   });
   if (s.note) withRole(ctx, s, 'note', () => {
     setFont(ctx, 44, 700, 0); ctx.fillStyle = ink;
@@ -2810,27 +2810,28 @@ function L_hm_whred(ctx, W, H, s, img, t) {
   const shift = Math.min(it.base - 774, 22);
   const u = unitInfo(s);
   const parts = specParts(s);
-  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 38, 600, 0); ctx.fillStyle = '#555A66'; ctx.fillText(clipTo(ctx, s.spec, W - 320, 38, 600), 80, 842 + shift); });
+  /* v3.1 여백 정리: 규격 ↔ 정상가 ↔ 구분선 간격을 넓혀 글자가 서로 닿지 않게 */
+  if (s.spec) withRole(ctx, s, 'spec', () => { setFont(ctx, 36, 600, 0); ctx.fillStyle = '#555A66'; ctx.fillText(clipTo(ctx, s.spec, W - 320, 36, 600), 80, 834 + shift); });
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
-    setFont(ctx, 30, 700, 0.5); ctx.fillStyle = '#8A8F99'; ctx.fillText('정상가', 80, 902);
-    origLine(ctx, 178, 902, s.orig, '#8A8F99', 42);
+    setFont(ctx, 30, 700, 0.5); ctx.fillStyle = '#8A8F99'; ctx.fillText('정상가', 80, 912);
+    origLine(ctx, 178, 912, s.orig, '#8A8F99', 42);
   });
-  ctx.fillStyle = ink; ctx.fillRect(78, 928, W - 156, 3);
+  ctx.fillStyle = ink; ctx.fillRect(78, 940, W - 156, 3);
 
-  withRole(ctx, s, 'sale', () => bigPrice(ctx, 76, 1160, saleText(s), accent, 660, 214));
-  if (u) drawUnitBox(ctx, W - 400, 950, 310, 150, u, t.soft, accent, accent, 14);
-  setFont(ctx, 24, 800, 1); ctx.fillStyle = '#555A66';
-  const subTxt = [parts.origin ? `원산지 ${parts.origin}` : '', s.period ? `기간 ${s.period}` : ''].filter(Boolean).join('  ·  ');
-  if (subTxt) ctx.fillText(clipTo(ctx, subTxt, W - 430, 24, 800), W - 400, 1142);
+  withRole(ctx, s, 'sale', () => bigPrice(ctx, 76, 1154, saleText(s), accent, 640, 196));
+  if (u) drawUnitBox(ctx, W - 400, 948, 310, 146, u, t.soft, accent, accent, 14);
+  /* v3.1: 원산지 · 기간 줄이 오른쪽 표 테두리 밖으로 넘치지 않게 310px 안에서 두 줄로 줄바꿈 */
+  setFont(ctx, 21, 800, 0.5); ctx.fillStyle = '#555A66';
+  let subY = 1126;
+  if (parts.origin) { ctx.fillText(clipTo(ctx, `원산지 ${parts.origin}`, 310, 21, 800), W - 400, subY); subY += 28; }
+  if (s.period) { ctx.fillText(clipTo(ctx, `기간 ${s.period}`, 310, 21, 800), W - 400, subY); }
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
-    withRole(ctx, s, 'orig', () => {
-      setFont(ctx, 28, 700, 0.5); ctx.fillStyle = '#8A8F99';
-      ctx.fillText(`정상가 ${won(Number(s.orig))}원 대비 ${won(Math.max(0, Number(s.orig) - Number(s.sale || s.orig)))}원 절약`, 80, 1208);
-    });
+    setFont(ctx, 27, 700, 0.5); ctx.fillStyle = '#8A8F99';
+    ctx.fillText(`정상가 ${won(Number(s.orig))}원 대비 ${won(Math.max(0, Number(s.orig) - Number(s.sale || s.orig)))}원 절약`, 80, 1228);
   });
 
   /* 하단 3칸 표 */
-  const ty = 1264, th = 196, tw = (W - 156) / 3;
+  const ty = 1266, th = 186, tw = (W - 156) / 3;
   ctx.strokeStyle = ink; ctx.lineWidth = 3;
   for (let i = 0; i < 3; i++) {
     const x = 78 + i * tw;
@@ -2840,15 +2841,15 @@ function L_hm_whred(ctx, W, H, s, img, t) {
   }
   const cell = (i, label, value) => {
     const x = 78 + i * tw;
-    setFont(ctx, 22, 800, 1); ctx.fillStyle = accent; ctx.fillText(label, x + 20, ty + 48);
-    const vs = fitSize(ctx, value, tw - 40, 46, 20, 800, -0.5);
-    setFont(ctx, vs, 800, -0.5); ctx.fillStyle = ink; ctx.fillText(clipTo(ctx, value, tw - 40, vs, 800), x + 20, ty + 120);
+    setFont(ctx, 22, 800, 1); ctx.fillStyle = accent; ctx.fillText(label, x + 20, ty + 46);
+    const vs = fitSize(ctx, value, tw - 40, 44, 20, 800, -0.5);
+    setFont(ctx, vs, 800, -0.5); ctx.fillStyle = ink; ctx.fillText(clipTo(ctx, value, tw - 40, vs, 800), x + 20, ty + 116);
   };
   cell(0, '품목', s.item || '오늘의 특가');
   cell(1, '규격 · 원산지', parts.size || s.spec || '박스 단위');
   cell(2, '단위가격', u ? u.text : (parts.origin || '표시 확인'));
 
-  if (s.note) withRole(ctx, s, 'note', () => { setFont(ctx, 34, 700, 0); ctx.fillStyle = ink; ctx.fillText(clipTo(ctx, s.note, W - 156, 34, 700), 80, 1492); });
+  if (s.note) withRole(ctx, s, 'note', () => { setFont(ctx, 34, 700, 0); ctx.fillStyle = ink; ctx.fillText(clipTo(ctx, s.note, W - 156, 34, 700), 80, 1498); });
   setFont(ctx, 26, 700, 0); ctx.fillStyle = '#7A7F8A';
   if (s.period) ctx.fillText(clipTo(ctx, `판매기간 ${s.period}`, W - 340, 26, 700), 80, 1562);
   if (s.trial) { ctx.textAlign = 'right'; ctx.fillStyle = '#9AA0AC'; ctx.fillText('체험판 · 비회원', W - 60, 1562); ctx.textAlign = 'left'; }

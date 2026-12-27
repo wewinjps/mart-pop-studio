@@ -268,7 +268,7 @@ function renderWorkspaceUi() {
     if (!me || !me.username) who.textContent = '로그인 전';
     else {
       const g = (window.__mpsGate && typeof window.__mpsGate.state === 'function') ? window.__mpsGate.state() : null;
-      if (g && g.stage === 'active') who.textContent = me.username + ' · ' + (g.paid ? '유료 플랜' : '평생 무료');
+      if (g && g.stage === 'active') who.textContent = me.username + ' · ' + (g.paid ? '유료 플랜' : '무료 플랜');
       else if (g && g.locked) who.textContent = me.username + ' · 무료 체험 종료';
       else who.textContent = me.username + ' · 체험 D-' + (me.trial_days_left != null ? me.trial_days_left : 90);
     }

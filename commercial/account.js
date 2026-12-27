@@ -118,7 +118,7 @@ const T = {
     annualFullNote: '12개월 정가 {f} → 1개월 무료',
     annualNote: '1개월 무료 · 월 {m}원꼴',
     annualWas: '기존 {w} 대비',
-    freeNote: '기존에 승인받은 연합회 마트는 계속 평생 무료입니다.',
+    freeNote: '신규 가입은 3개월(90일) 무료 체험 뒤 본인 동의로만 유료 전환됩니다(자동 결제 없음).',
     trialLine: '신규 가입 3개월(90일) 무료 체험',
     start: '3개월 무료로 시작',
     saved: '보관함에 저장했습니다.',
@@ -170,8 +170,8 @@ const T = {
     heroTitle: '동네 마트의 특가 POP,<br><em>1분</em>이면 붙입니다.',
     heroSub: '오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑습니다. <b>마트팝 프로</b>는 마트 이름·제품 이름·판매가가 가장 크게 나오는 가격표 스튜디오입니다.',
     heroPoints: ['매장 POP 제작', '1MB 이하 초고화질 JPEG', '결제 정보 입력 없음'],
-    formTitle: '마트 이름으로 입장',
-    formSub: '연합회에서 <b>승인된 마트</b>는 <b>아이디 = 마트 이름</b>, <b>비밀번호 = 가입 때 적은 전화번호</b>로 열립니다.',
+    formTitle: '마트팝 프로 시작하기',
+    formSub: '상용화 버전은 <b>회원가입 후 이용</b>합니다. <b>아이디·비밀번호</b>만 만들면 <b>3개월(90일) 무료</b>로 시작합니다.',
     labelMart: '마트 이름 <span>(아이디)</span>',
     labelPw: '비밀번호 <span>(가입 때 적은 전화번호)</span>',
     enter: '입장'
@@ -255,7 +255,7 @@ const T = {
     annualFullNote: '12 months {f} → 1 month free',
     annualNote: '1 month free · about {m}/mo',
     annualWas: 'vs {w} before',
-    freeNote: 'Stores approved before January 2027 stay free for life.',
+    freeNote: 'New sign-ups get 3 months (90 days) free; paid plans switch on only when you agree — no auto-charge.',
     trialLine: 'New sign-up: 3 months (90 days) free',
     start: 'Start 3 months free',
     saved: 'Saved to your library.',
@@ -305,8 +305,8 @@ const T = {
     heroTitle: 'A store price tag,<br><em>ready in a minute</em>.',
     heroSub: 'Print today\'s deal with fresh product photos and big type. <b>MARTPOP PRO</b> is a price tag studio built for small grocery stores.',
     heroPoints: ['Store POP signs', 'High-quality JPEG under 1 MB', 'No payment details needed'],
-    formTitle: 'Enter with your store name',
-    formSub: 'Approved stores sign in with <b>store name</b> and the <b>phone number</b> they registered.',
+    formTitle: 'Get started with Martpop Pro',
+    formSub: 'This commercial edition requires an account. Create an <b>ID and password</b> to start with <b>3 months (90 days) free</b>.',
     labelMart: 'Store name <span>(ID)</span>',
     labelPw: 'Password <span>(phone number)</span>',
     enter: 'Enter'
@@ -390,7 +390,7 @@ const T = {
     annualFullNote: '12か月定価 {f} → 1か月無料',
     annualNote: '1か月無料・月あたり {m}',
     annualWas: '旧 {w} より',
-    freeNote: '2027年1月までに承認された店舗は永久無料です。',
+    freeNote: '新規登録は3か月（90日）無料体験のあと、本人の同意でのみ有料に切り替わります（自動課金なし）。',
     trialLine: '新規登録 3か月（90日間）無料',
     start: '3か月無料で始める',
     saved: '保管庫に保存しました。',
@@ -440,8 +440,8 @@ const T = {
     heroTitle: '商店の特価POPを、<br><em>1分</em>で。',
     heroSub: '本日の特価を、新鮮な実写写真と大きな文字ですぐ印刷。<b>MARTPOP PRO</b> は店名・商品名・価格が最も大きく出る価格表スタジオです。',
     heroPoints: ['店頭POPの作成', '1MB以下の高画質JPEG', '決済情報の入力なし'],
-    formTitle: '店名で入場',
-    formSub: '承認された店舗は<b>店名</b>と登録した<b>電話番号</b>で入れます。',
+    formTitle: 'マートポップ プロを始める',
+    formSub: '商用版は<b>会員登録後</b>に利用します。<b>ID・パスワード</b>だけで<b>3か月（90日間）無料</b>で始められます。',
     labelMart: '店名 <span>(ID)</span>',
     labelPw: 'パスワード <span>(電話番号)</span>',
     enter: '入場'
@@ -477,7 +477,7 @@ const X = {
     upPricing: '요금제 자세히',
     panelExpiredNote: '무료 체험이 종료되었어요. 저장한 POP는 보관함에서 그대로 보거나 이미지로 백업할 수 있고, 새 제작·다운로드·인쇄는 유료 플랜 전환 후 가능합니다.',
     panelPlanPaid: '유료 플랜 이용 중',
-    panelPlanFree: '평생 무료 승인 마트',
+    panelPlanFree: '무료 플랜',
     signReasonLead: '🔒 {a} 회원가입 후 이용할 수 있어요.',
     signReasonSub: '아이디·비밀번호만 만들면 3개월(90일) 동안 무료로 저장·다운로드·인쇄·AI·고객관리를 모두 쓸 수 있습니다.',
     libBackup: '⬇ 이미지 백업',
@@ -513,7 +513,7 @@ const X = {
     upPricing: 'Plan details',
     panelExpiredNote: 'Your trial has ended. Saved POPs remain viewable and downloadable from the library; new POPs, printing and editing need a paid plan.',
     panelPlanPaid: 'Paid plan',
-    panelPlanFree: 'Free for life (approved store)',
+    panelPlanFree: 'Free plan',
     signReasonLead: '🔒 {a} is available after signing up.',
     signReasonSub: 'An ID and password give you 3 months (90 days) free — saving, downloads, printing, AI and customer lists included.',
     libBackup: '⬇ Image backup',
@@ -549,7 +549,7 @@ const X = {
     upPricing: '料金の詳細',
     panelExpiredNote: '無料体験が終了しました。保存したPOPは保管庫から閲覧・画像バックアップが可能で、新規作成・印刷・編集は有料プランが必要です。',
     panelPlanPaid: '有料プラン利用中',
-    panelPlanFree: '永久無料の承認店舗',
+    panelPlanFree: '無料プラン',
     signReasonLead: '🔒 {a} は会員登録後にご利用いただけます。',
     signReasonSub: 'IDとパスワードだけで3か月（90日）無料。保存・ダウンロード・印刷・AI・顧客管理すべて使えます。',
     libBackup: '⬇ 画像バックアップ',
@@ -705,7 +705,10 @@ function renderBanner() {
   let box = qs('#mpStart');
   if (!box) {
     box = el('div'); box.id = 'mpStart';
-    card.insertBefore(box, card.firstChild);
+    /* 상용화 로그인 카드: h2·sub 바로 아래(#mpStartAnchor)에 「3개월 무료 가입」 카드를 넣는다 */
+    const anchor = qs('#mpStartAnchor');
+    if (anchor && anchor.parentNode === card) card.insertBefore(box, anchor);
+    else card.insertBefore(box, card.firstChild);
   }
   box.textContent = '';
   box.appendChild(el('h3', null, t('bannerTitle')));
@@ -903,7 +906,7 @@ function renderChip() {
   } else if (st.stage === 'active') {
     b.dataset.plan = 'paid';
     const lbl = st.paid ? (lang === 'ko' ? '유료 플랜' : lang === 'ja' ? '有料プラン' : 'Paid plan')
-      : (lang === 'ko' ? '평생 무료' : lang === 'ja' ? '永久無料' : 'Free for life');
+      : (lang === 'ko' ? '무료 플랜' : lang === 'ja' ? '無料プラン' : 'Free plan');
     b.appendChild(document.createTextNode(lbl));
   } else if (st.locked) {
     b.dataset.plan = 'trial_over';
@@ -1529,8 +1532,10 @@ function openPricing() {
 
   const warn = el('div', 'mpWarn');
   warn.appendChild(el('b', null, t('priceOpen')));
-  warn.appendChild(document.createElement('br'));
-  warn.appendChild(document.createTextNode(t('freeNote')));
+  if (t('freeNote')) {
+    warn.appendChild(document.createElement('br'));
+    warn.appendChild(document.createTextNode(t('freeNote')));
+  }
   box.appendChild(warn);
 
   if (!me) {
@@ -1722,8 +1727,6 @@ function translateScreen() {
   if (enter) enter.textContent = t('enter');
   const trial = qs('#btnTrial');
   if (trial) trial.textContent = lang === 'en' ? '👀 Preview designs before sign-up (preview only)' : lang === 'ja' ? '👀 登録前にデザインを見る（プレビューのみ）' : '👀 가입 전 디자인 둘러보기 (미리보기 전용)';
-  const reg = qs('#btnRegGuide');
-  if (reg) reg.textContent = lang === 'en' ? '📝 Request association store approval' : lang === 'ja' ? '📝 連合会マートの承認を申請' : '📝 연합회 마트 가입 승인 요청';
 }
 
 /* ── 시작 ───────────────────────────────────────────────── */

@@ -1,11 +1,11 @@
-/* 마트연합회 POP 스튜디오 — 카탈로그·문구 소재 */
+/* 마트팝 프로 (MARTPOP PRO) — 카탈로그·문구 소재 */
 
 export const BRAND = {
-  union: '마트연합회',
+  union: '마트팝 프로',
   studio: 'POP 스튜디오',
-  mark: 'MU',
+  mark: 'MP',
   contact: 'wewinjps@gmail.com',
-  version: '1.5.7',
+  version: '1.8.0',
 };
 
 /* 품목 카탈로그: 사진 파일은 photos/<id>.jpg (Pollinations 실사 생성·저장소 동봉) */
@@ -90,18 +90,18 @@ export const AI_MOODS = [
 
 export const PLANS = [
   {
-    id: 'member', tag: '추천', name: '연합회 가입 마트',
-    price: '0원', period: '평생 무료',
-    lines: ['아이디=마트 이름 · 비밀번호=등록 전화번호로 로그인', 'POP 틀 15종(글자 전용 5종) 무제한 · 저장 무제한', '1MB 이하 JPEG · A4 1·2·4·6·8분할 인쇄', 'AI 문구·사진 생성 무제한 요청'],
+    id: 'trial', tag: '추천', name: '3개월 무료 체험',
+    price: '0원', period: '90일 무료',
+    lines: ['아이디·비밀번호 간편가입 후 90일 전 기능 무료', 'POP 틀 52종 · 무지틀 5종 · 스티커 43종', '1MB 이하 JPEG · A4 1·2·4·6·8분할 인쇄', '단위가격·원산지 자동 표기'],
   },
   {
-    id: 'trial', name: '비회원 체험',
-    price: '1회 무료', period: '체험 완료',
-    lines: ['마트 이름만으로 1장 제작', '틀·화질·용량은 회원과 동일', '체험 후에는 이용권 안내'],
+    id: 'monthly', name: '월간 플랜',
+    price: '9,900원', period: '/월 · 부가세 포함',
+    lines: ['POP 저장·인쇄 무제한', '전단지·POS 고객관리', 'AI 사진 월 300장'],
   },
   {
-    id: 'paid', name: '비회원 이용권',
-    price: '연합회 문의', period: '발급 후 이용',
-    lines: ['POP 1장 단위 또는 월 단위', '가격·조건은 연합회에서 안내', '홈페이지에서 결제하지 않습니다'],
+    id: 'annual', name: '연간 플랜',
+    price: '108,900원', period: '/년 · 월 9,075원꼴',
+    lines: ['월간 플랜의 모든 기능', '1개월 무료(11개월분 결제)', '1년간 가격 동결'],
   },
 ];

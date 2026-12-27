@@ -715,33 +715,49 @@ function d_crown(ctx, s, c) {
   ctx.restore();
 }
 
-/* 엄지척 */
+/* 엄지척 — v3.1 리드로잉: 높이 든 곡선 엄지 + 접힌 네 손가락 + 흰 소매 커프스 실루엣 (한눈에 귀엽고 명확하게) */
 function d_thumb(ctx, s, c) {
+  const dark = 'rgba(0,0,0,.24)';
   ctx.save();
-  softShadow(ctx, s, 0.8);
+  ctx.rotate(-0.08);
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  softShadow(ctx, s, 0.85);
   ctx.fillStyle = c;
-  /* 손등(주먹) */
-  rr(ctx, -s * 0.34, -s * 0.04, s * 0.62, s * 0.44, s * 0.13); ctx.fill();
-  /* 셋째~다섯째 손가락 굴곡선 */
-  clearShadow(ctx);
-  ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = s * 0.035; ctx.lineCap = 'round';
-  for (let i = 0; i < 3; i++) {
-    ctx.beginPath();
-    ctx.moveTo(-s * 0.18 + i * s * 0.16, s * 0.10);
-    ctx.lineTo(-s * 0.18 + i * s * 0.16, s * 0.36);
-    ctx.stroke();
+  /* ① 엄지 — 손바닥 왼쪽에서 위로 길게 뻗는 둥근 곡선 기둥 */
+  ctx.beginPath();
+  ctx.moveTo(-s * 0.29, s * 0.12);
+  ctx.bezierCurveTo(-s * 0.33, -s * 0.06, -s * 0.31, -s * 0.28, -s * 0.22, -s * 0.39);
+  ctx.bezierCurveTo(-s * 0.14, -s * 0.48, s * 0.01, -s * 0.48, s * 0.055, -s * 0.37);
+  ctx.bezierCurveTo(s * 0.085, -s * 0.28, s * 0.045, -s * 0.14, s * 0.01, -s * 0.02);
+  ctx.lineTo(s * 0.01, s * 0.16);
+  ctx.closePath(); ctx.fill();
+  /* ② 손바닥(주먹) — 둥글게 감기는 곡선 실루엣 */
+  rr(ctx, -s * 0.24, s * 0.03, s * 0.62, s * 0.44, s * 0.16); ctx.fill();
+  /* ③ 접힌 네 손가락 — 둥근 캡슐 4개를 나란히 */
+  const w = s * 0.108, gap = s * 0.010, x0 = -s * 0.105;
+  const tops = [0.035, -0.02, -0.015, 0.02];
+  for (let i = 0; i < 4; i++) {
+    const x = x0 + i * (w + gap), top = tops[i] * s;
+    rr(ctx, x, top, w, s * 0.40 - top, w / 2); ctx.fill();
+    ctx.strokeStyle = dark; ctx.lineWidth = s * 0.022;
+    rr(ctx, x, top, w, s * 0.40 - top, w / 2); ctx.stroke();
+    ctx.fillStyle = c;
   }
-  /* 엄지 (위로 뻗은 둥근 기둥) */
-  softShadow(ctx, s, 0.8);
-  ctx.fillStyle = c;
-  rr(ctx, -s * 0.40, -s * 0.48, s * 0.22, s * 0.46, s * 0.11); ctx.fill();
+  /* 엄지 밑 굴곡선 */
+  ctx.strokeStyle = dark; ctx.lineWidth = s * 0.026;
+  ctx.beginPath(); ctx.moveTo(-s * 0.21, s * 0.13); ctx.quadraticCurveTo(-s * 0.10, s * 0.045, s * 0.02, s * 0.11); ctx.stroke();
   clearShadow(ctx);
-  ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = s * 0.03;
-  rr(ctx, -s * 0.34, -s * 0.04, s * 0.62, s * 0.44, s * 0.13); ctx.stroke();
-  /* 소매 커프스 */
+  /* ④ 소매 커프스 — 흰 사각 + 단추 구멍 */
+  ctx.save(); ctx.translate(s * 0.378, s * 0.25); ctx.rotate(0.03);
   ctx.fillStyle = '#FFFFFF';
-  ctx.globalAlpha = 0.85;
-  rr(ctx, s * 0.22, -s * 0.02, s * 0.12, s * 0.40, s * 0.04); ctx.fill();
+  rr(ctx, -s * 0.05, -s * 0.21, s * 0.11, s * 0.42, s * 0.05); ctx.fill();
+  ctx.strokeStyle = dark; ctx.lineWidth = s * 0.026;
+  rr(ctx, -s * 0.05, -s * 0.21, s * 0.11, s * 0.42, s * 0.05); ctx.stroke();
+  ctx.fillStyle = c; ctx.beginPath(); ctx.arc(s * 0.008, -s * 0.13, s * 0.02, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+  /* 엄지 하이라이트 */
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = s * 0.036;
+  ctx.beginPath(); ctx.moveTo(-s * 0.235, -s * 0.27); ctx.quadraticCurveTo(-s * 0.235, -s * 0.36, -s * 0.16, -s * 0.40); ctx.stroke();
   ctx.restore();
 }
 
@@ -1018,7 +1034,7 @@ export const STICKERS = [
   { id: 'bolt', name: '번개', tab: 'deco', colorable: true, color: '#FFD400', box: [0.72, 0.98], draw: d_bolt, preview: 0.76 },
   { id: 'flame', name: '불꽃', tab: 'deco', colorable: true, color: '#FF5A00', box: [0.86, 0.98], draw: d_flame, preview: 0.76 },
   { id: 'crown', name: '왕관', tab: 'deco', colorable: true, color: '#FFD400', box: [0.98, 0.82], draw: d_crown, preview: 0.84 },
-  { id: 'thumb', name: '엄지척', tab: 'deco', colorable: true, color: '#FFC107', box: [0.86, 0.96], draw: d_thumb, preview: 0.72 },
+  { id: 'thumb', name: '엄지척', tab: 'deco', colorable: true, color: '#FFC107', box: [0.88, 1.0], draw: d_thumb, preview: 0.72 },
   { id: 'heart', name: '하트', tab: 'deco', colorable: true, color: '#E11D2E', box: [0.90, 0.86], draw: d_heart, preview: 0.76 },
   { id: 'arrowdown', name: '아래 화살표', tab: 'deco', colorable: true, color: '#E11D2E', box: [0.72, 0.98], draw: d_arrowdown, preview: 0.72 },
   { id: 'arrowright', name: '오른쪽 화살표', tab: 'deco', colorable: true, color: '#1D4ED8', box: [0.98, 0.70], draw: d_arrowright, preview: 0.82 },

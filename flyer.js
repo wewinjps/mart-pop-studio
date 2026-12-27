@@ -375,9 +375,9 @@ export function drawFlyer(canvas, s, imgs) {
     ctx.textAlign = 'left';
     setFont(ctx, 18, 600, 0.5);
     ctx.fillStyle = t.sub;
-    ctx.fillText('마트연합회 POP 스튜디오', PAD, 1488);
+    ctx.fillText('마트팝 프로 POP 스튜디오', PAD, 1488);
     ctx.textAlign = 'right';
-    ctx.fillText(s.trial ? '체험판 · 마트연합회 비회원' : '마트연합회 회원 마트', W - PAD, 1488);
+    ctx.fillText(s.trial ? '미리보기 · 마트팝 프로' : '마트팝 프로', W - PAD, 1488);
     ctx.textAlign = 'left';
   }
 
