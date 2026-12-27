@@ -29,7 +29,7 @@ function signInNote(text) {
   box.className = 'ai-signin';
   box.appendChild(document.createTextNode(text + ' '));
   const b = document.createElement('button');
-  b.type = 'button'; b.textContent = '1달 무료로 시작';
+  b.type = 'button'; b.textContent = '3개월 무료로 시작';
   b.addEventListener('click', () => {
     if (typeof window.__mpOpenAuth === 'function') window.__mpOpenAuth('signup');
     else window.scrollTo({ top: 0, behavior: 'smooth' });

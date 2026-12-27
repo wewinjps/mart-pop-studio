@@ -1,25 +1,32 @@
 /* ============================================================
- * 마트팝 프로 — 1달 무료 시작(회원) · 내 보관함 · 요금제 안내
- * 2026-12-17 · 계정은 https://donjul-api.onrender.com 의 martpop_* 전용 테이블
+ * 마트팝 프로 — 3개월(90일) 무료 시작(회원) · 내 보관함 · 요금제 안내
+ * 2026-12-17 최초 · 2026-12-27 요금 개편(월 9,900 · 연 108,900) + 간편가입 + 아이디/비밀번호 찾기
+ * 계정은 https://donjul-api.onrender.com 의 martpop_* 전용 테이블
  *
  * 이 파일이 하는 일
- *   ① 첫 화면에 "🎁 1달 무료 시작" 카드 — 막지 않고 권한다
- *   ② 아이디·비밀번호만으로 가입/로그인 (전화·이메일·카드·실명 0건)
- *   ③ 30일 무료 체험 카운터 (서버가 유일한 기준)
- *   ④ 내 POP 보관함 — 계정별 저장, 남의 것은 404
- *   ⑤ 요금제 안내 — 결제 버튼 없음, "정식 유료 오픈 준비 중"만
- *   ⑥ navigator.language 로 한국어/English/日本語 자동 전환 + 현지 통화 표시
+ *   ① 첫 화면에 "🎁 신규 가입 3개월(90일) 무료" 카드 — 막지 않고 권한다
+ *   ② 아이디·비밀번호 + 복구용 이메일(선택)로 간편가입 / 로그인(아이디 또는 이메일)
+ *   ③ 가입 직후 1회성 복구 코드(MP-XXXX-XXXX-XXXX) 저장 카드
+ *   ④ 아이디·비밀번호 찾기 3갈래 — 이메일로 아이디 · 이메일로 재설정 링크 · 복구 코드로 즉시 재설정
+ *   ⑤ ?reset_token=… 링크 → 새 비밀번호 입력 모달(성공 시 URL 토큰 즉시 제거)
+ *   ⑥ 90일 무료 체험 카운터(서버가 유일한 기준) · 마이페이지 복구용 이메일 등록/변경/삭제
+ *   ⑦ 내 POP 보관함 — 계정별 저장, 남의 것은 404
+ *   ⑧ 요금제 안내 — 결제 버튼 없음, "정식 유료 오픈 준비 중"만
+ *   ⑨ navigator.language 로 한국어/English/日本語 자동 전환 + 현지 통화 표시
  *
  * 안전 원칙
  *   - 사용자·서버가 준 문자열은 textContent 로만 화면에 넣는다(innerHTML 금지).
  *   - 토큰은 localStorage 에 두되, 화면 표시·권한 판단은 항상 서버 응답을 따른다.
+ *   - 복구 코드·리셋 토큰은 서버 응답에서 받은 그 순간에만 보여 주고 저장하지 않는다.
  *   - 결제·청구 요청은 이 파일 어디에도 없다.
  * ============================================================ */
 import { detectLocale, detectCurrency, formatMoney, setLocale, setCurrency } from './i18n.js';
 
 const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
+const REMEMBER_KEY = 'mps.remember';
 const REF = (new URLSearchParams(location.search).get('ref') || '').slice(0, 32);
+const TRIAL_DAYS_FALLBACK = 90;
 
 let lang = detectLocale();
 let cur = detectCurrency(lang);
@@ -29,35 +36,57 @@ let saves = [];
 /* ── 문구 ───────────────────────────────────────────────── */
 const T = {
   ko: {
-    bannerTitle: '🎁 첫 가입 30일 무료',
-    bannerSub: '아이디만 만들면 30일 동안 전 기능을 무료로 씁니다. 카드·전화번호·이메일은 받지 않습니다.',
-    bannerCta: '1달 무료 시작',
+    bannerTitle: '🎁 신규 가입 3개월(90일) 무료',
+    bannerSub: '아이디·비밀번호만 만들면 90일 동안 전 기능을 무료로 씁니다. 복구용 이메일(선택)은 찾기 전용이고 광고는 0건입니다.',
+    bannerCta: '3개월 무료 바로 시작',
     bannerLogin: '이미 계정이 있나요? 로그인',
+    bannerPrice: '월 9,900원 (기존 19,900원) · 연 108,900원',
     chipLogin: '로그인',
     chipTrial: '체험 D-{n}',
     chipOver: '체험 종료',
-    signupTitle: '1달 무료 시작',
+    signupTitle: '3개월 무료로 시작',
     loginTitle: '로그인',
-    signupSub: '아이디와 비밀번호만 정하면 됩니다. 30일 동안 전 기능 무료.',
-    loginSub: '만든 아이디로 로그인합니다.',
-    user: '아이디',
+    findTitle: '아이디·비밀번호 찾기',
+    signupSub: '아이디·비밀번호만 정하면 90일 동안 전 기능이 무료입니다. 복구용 이메일(선택)을 넣으면 잊어버려도 스스로 찾습니다.',
+    loginSub: '아이디 또는 복구용 이메일로 로그인합니다.',
+    findSub: '이메일이 있으면 메일로, 없어도 가입 때 받은 복구 코드로 지금 바로 재설정할 수 있습니다.',
+    tabLogin: '로그인',
+    tabSignup: '간편가입',
+    tabFind: '아이디·비번 찾기',
+    user: '① 아이디',
+    userOrEmail: '아이디 또는 이메일',
     userHint: '영문·숫자로 시작하는 4~20자 (영문·숫자·._-)',
-    pw: '비밀번호',
+    pw: '② 비밀번호',
     pwHint: '8자 이상',
     pw2: '비밀번호 확인',
-    agree: '이용약관과 개인정보 안내를 확인했고, 아이디·비밀번호만 수집하는 데 동의합니다.',
-    submitSignup: '30일 무료 시작',
+    emailOpt: '③ 복구용 이메일 (선택·권장)',
+    emailHint: '아이디·비밀번호를 잊었을 때만 사용합니다. 광고·홍보 메일은 0건.',
+    agree: '이용약관과 개인정보 안내를 확인했고, 아이디·비밀번호(와 선택한 복구용 이메일) 수집에 동의합니다.',
+    submitSignup: '3개월 무료 바로 시작',
     submitLogin: '로그인',
+    rememberId: '아이디 기억하기',
     toLogin: '이미 계정이 있나요? 로그인',
-    toSignup: '처음이신가요? 1달 무료 시작',
+    toSignup: '처음이신가요? 3개월 무료 시작',
+    toFind: '아이디·비밀번호를 잊었나요?',
     close: '닫기',
     panelTitle: '내 계정',
-    panelPlan: '30일 무료 체험',
+    panelPlan: '3개월(90일) 무료 체험',
     panelLeft: '{n}일 남음',
     panelEnded: '체험 기간이 끝났습니다. 정식 유료 오픈 전까지는 지금처럼 무료로 쓰실 수 있습니다.',
     panelLibrary: '내 POP 보관함',
     panelPricing: '요금제 보기',
     panelLogout: '로그아웃',
+    panelEmailTitle: '복구용 이메일',
+    panelEmailNone: '등록된 복구용 이메일이 없습니다. 이메일을 넣어 두면 아이디·비밀번호를 잊었을 때 메일로 찾을 수 있습니다.',
+    panelEmailHas: '등록된 이메일: {e}',
+    panelRecoveryHas: '복구 코드: 보관 중 ✓',
+    panelEmailNew: '복구용 이메일',
+    panelEmailPw: '현재 비밀번호',
+    panelEmailSave: '이메일 저장·변경',
+    panelEmailRemove: '이메일 삭제',
+    panelEmailSaved: '복구용 이메일을 저장했습니다.',
+    panelEmailRemoved: '복구용 이메일을 삭제했습니다.',
+    panelPlanNow: '요금 안내',
     libTitle: '내 POP 보관함',
     libEmpty: '아직 저장한 POP가 없습니다. POP 스튜디오에서 만든 뒤 아래 버튼을 눌러 보관하세요.',
     libSave: '현재 POP 보관하기',
@@ -79,9 +108,15 @@ const T = {
     perYear: '/년',
     vatIncl: '부가세 포함',
     vatExcl: '세금 별도',
-    annualNote: '2개월 무료 · 약 17% 할인',
+    wasLabel: '기존',
+    monthlyOff: '50% 인하',
+    annualOff: '45% 인하',
+    annualFullNote: '12개월 정가 {f} → 1개월 무료',
+    annualNote: '1개월 무료 · 월 {m}원꼴',
+    annualWas: '기존 {w} 대비',
     freeNote: '기존에 승인받은 연합회 마트는 계속 평생 무료입니다.',
-    start: '1달 무료로 시작',
+    trialLine: '신규 가입 3개월(90일) 무료 체험',
+    start: '3개월 무료로 시작',
     saved: '보관함에 저장했습니다.',
     deleted: '삭제했습니다.',
     capFail: 'POP 화면을 찾지 못했습니다. POP 스튜디오에서 만든 뒤 다시 눌러 주세요.',
@@ -92,9 +127,42 @@ const T = {
     errUserTaken: '이미 쓰고 있는 아이디입니다. 다른 아이디를 넣어 주세요.',
     errPw: '비밀번호는 8자 이상으로 정해 주세요.',
     errAgree: '이용약관·개인정보 안내 확인에 체크해 주세요.',
+    errEmail: '이메일 형식을 확인해 주세요. 예: name@example.com',
     errNet: '서버에 연결하지 못했습니다. 잠시 후 다시 시도해 주세요.',
+    errCurPw: '현재 비밀번호를 넣어 주세요.',
     terms: '이용약관',
     privacy: '개인정보 안내',
+    showPw: '비밀번호 보기',
+    hidePw: '비밀번호 숨기기',
+
+    /* 복구 코드 카드 */
+    rcTitle: '복구 코드를 안전하게 보관하세요',
+    rcSub: '아이디와 비밀번호를 잊었을 때 이 코드 하나로 바로 되찾을 수 있습니다. 이 창을 닫으면 다시 보여 드리지 않습니다.',
+    rcNewTitle: '새 복구 코드가 발급되었습니다',
+    rcNewSub: '비밀번호를 바꿨습니다. 예전 복구 코드는 이제 쓸 수 없습니다. 새 코드를 안전하게 보관해 주세요(다시 보여 드리지 않습니다).',
+    rcCopy: '복구 코드 복사',
+    rcCopied: '복구 코드를 복사했습니다.',
+    rcConfirm: '안전하게 보관했어요',
+
+    /* 아이디·비밀번호 찾기 */
+    findIdTitle: '① 이메일로 아이디 찾기',
+    findIdDesc: '가입 때 넣은 복구용 이메일로 가입한 아이디를 보내 드립니다.',
+    findIdBtn: '아이디 메일 받기',
+    findPwTitle: '② 이메일로 비밀번호 재설정 링크 받기',
+    findPwDesc: '30분 동안 1번만 쓸 수 있는 재설정 링크를 보내 드립니다.',
+    findPwBtn: '재설정 링크 받기',
+    findRcTitle: '③ 복구 코드로 지금 바로 재설정',
+    findRcDesc: '이메일 없이 가입했거나 메일이 오지 않을 때. 가입 때 받은 복구 코드(MP-XXXX-XXXX-XXXX)를 넣으세요.',
+    rcUser: '아이디',
+    rcCode: '복구 코드',
+    newPw: '새 비밀번호',
+    findRcBtn: '새 비밀번호로 재설정',
+    resetTitle: '새 비밀번호 정하기',
+    resetSub: '이 링크는 30분 동안 1회만 쓸 수 있습니다. 새 비밀번호를 정하면 기존 로그인은 모두 해제됩니다.',
+    resetBtn: '비밀번호 변경',
+    resetDone: '비밀번호를 변경했습니다. 새 비밀번호로 로그인해 주세요.',
+    backToLogin: '← 로그인으로 돌아가기',
+
     heroTitle: '동네 마트의 특가 POP,<br><em>1분</em>이면 붙입니다.',
     heroSub: '오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑습니다. <b>마트팝 프로</b>는 마트 이름·제품 이름·판매가가 가장 크게 나오는 가격표 스튜디오입니다.',
     heroPoints: ['매장 POP 제작', '1MB 이하 초고화질 JPEG', '결제 정보 입력 없음'],
@@ -105,35 +173,57 @@ const T = {
     enter: '입장'
   },
   en: {
-    bannerTitle: '🎁 30 days free on first sign-up',
-    bannerSub: 'Pick an ID and password and use every feature free for 30 days. We do not ask for a card, phone number or email.',
-    bannerCta: 'Start 30 days free',
+    bannerTitle: '🎁 New sign-up: 3 months (90 days) free',
+    bannerSub: 'Pick an ID and password and use every feature free for 90 days. A recovery email (optional) is used only to find your account — zero ads.',
+    bannerCta: 'Start 3 months free',
     bannerLogin: 'Already have an account? Log in',
+    bannerPrice: '₩9,900/mo (was ₩19,900) · ₩108,900/yr',
     chipLogin: 'Log in',
     chipTrial: 'Trial D-{n}',
     chipOver: 'Trial ended',
-    signupTitle: 'Start 30 days free',
+    signupTitle: 'Start 3 months free',
     loginTitle: 'Log in',
-    signupSub: 'Just an ID and a password. Every feature free for 30 days.',
-    loginSub: 'Log in with the ID you made.',
-    user: 'ID',
+    findTitle: 'Find ID / password',
+    signupSub: 'Just an ID and a password — every feature free for 90 days. Add an optional recovery email and you can find your account by yourself.',
+    loginSub: 'Log in with your ID or recovery email.',
+    findSub: 'With email you get a mail; without email you can reset right now using the recovery code you received at sign-up.',
+    tabLogin: 'Log in',
+    tabSignup: 'Quick sign-up',
+    tabFind: 'Find ID/PW',
+    user: '① ID',
+    userOrEmail: 'ID or email',
     userHint: '4–20 characters, letters or numbers first (letters, numbers, . _ -)',
-    pw: 'Password',
+    pw: '② Password',
     pwHint: '8 characters or more',
     pw2: 'Confirm password',
-    agree: 'I have read the Terms and Privacy notice and agree that only an ID and password are collected.',
-    submitSignup: 'Start 30 days free',
+    emailOpt: '③ Recovery email (optional, recommended)',
+    emailHint: 'Used only when you forget your ID or password. Zero marketing mail.',
+    agree: 'I have read the Terms and Privacy notice and agree to the collection of an ID, password and the optional recovery email.',
+    submitSignup: 'Start 3 months free',
     submitLogin: 'Log in',
+    rememberId: 'Remember my ID',
     toLogin: 'Already have an account? Log in',
-    toSignup: 'New here? Start 30 days free',
+    toSignup: 'New here? Start 3 months free',
+    toFind: 'Forgot your ID or password?',
     close: 'Close',
     panelTitle: 'My account',
-    panelPlan: '30-day free trial',
+    panelPlan: '3-month (90-day) free trial',
     panelLeft: '{n} days left',
     panelEnded: 'Your trial has ended. Until paid plans open, you can keep using the basic features free.',
     panelLibrary: 'My POP library',
     panelPricing: 'See plans',
     panelLogout: 'Log out',
+    panelEmailTitle: 'Recovery email',
+    panelEmailNone: 'No recovery email yet. Add one to find your ID or password by mail.',
+    panelEmailHas: 'Registered email: {e}',
+    panelRecoveryHas: 'Recovery code: saved ✓',
+    panelEmailNew: 'Recovery email',
+    panelEmailPw: 'Current password',
+    panelEmailSave: 'Save / change email',
+    panelEmailRemove: 'Remove email',
+    panelEmailSaved: 'Recovery email saved.',
+    panelEmailRemoved: 'Recovery email removed.',
+    panelPlanNow: 'Pricing',
     libTitle: 'My POP library',
     libEmpty: 'Nothing saved yet. Make a POP in the studio, then save it here.',
     libSave: 'Save current POP',
@@ -155,9 +245,15 @@ const T = {
     perYear: '/yr',
     vatIncl: 'incl. VAT',
     vatExcl: 'excl. tax',
-    annualNote: 'Two months free · save about 17%',
+    wasLabel: 'was',
+    monthlyOff: '50% off',
+    annualOff: '45% off',
+    annualFullNote: '12 months {f} → 1 month free',
+    annualNote: '1 month free · about {m}/mo',
+    annualWas: 'vs {w} before',
     freeNote: 'Stores approved before January 2027 stay free for life.',
-    start: 'Start 30 days free',
+    trialLine: 'New sign-up: 3 months (90 days) free',
+    start: 'Start 3 months free',
     saved: 'Saved to your library.',
     deleted: 'Deleted.',
     capFail: 'No POP canvas found. Make a POP in the studio and try again.',
@@ -168,9 +264,40 @@ const T = {
     errUserTaken: 'That ID is already in use. Please pick another one.',
     errPw: 'Use at least 8 characters for the password.',
     errAgree: 'Please tick the terms and privacy box.',
+    errEmail: 'Check the email format. e.g. name@example.com',
     errNet: 'Could not reach the server. Please try again.',
+    errCurPw: 'Enter your current password.',
     terms: 'Terms',
     privacy: 'Privacy notice',
+    showPw: 'Show password',
+    hidePw: 'Hide password',
+
+    rcTitle: 'Keep your recovery code safe',
+    rcSub: 'If you forget your ID or password, this one code gets your account back. It will not be shown again after you close this window.',
+    rcNewTitle: 'A new recovery code has been issued',
+    rcNewSub: 'Your password was changed and the old recovery code no longer works. Keep this new code safe (it will not be shown again).',
+    rcCopy: 'Copy recovery code',
+    rcCopied: 'Recovery code copied.',
+    rcConfirm: 'I saved it safely',
+
+    findIdTitle: '① Find my ID by email',
+    findIdDesc: 'We send the IDs registered with your recovery email.',
+    findIdBtn: 'Email my ID',
+    findPwTitle: '② Get a password reset link by email',
+    findPwDesc: 'We send a link that works once for 30 minutes.',
+    findPwBtn: 'Send reset link',
+    findRcTitle: '③ Reset now with a recovery code',
+    findRcDesc: 'No email, or mail not arriving? Enter the recovery code (MP-XXXX-XXXX-XXXX) from sign-up.',
+    rcUser: 'ID',
+    rcCode: 'Recovery code',
+    newPw: 'New password',
+    findRcBtn: 'Reset with new password',
+    resetTitle: 'Set a new password',
+    resetSub: 'This link works once for 30 minutes. Setting a new password signs out every existing session.',
+    resetBtn: 'Change password',
+    resetDone: 'Password changed. Please log in with your new password.',
+    backToLogin: '← Back to log in',
+
     heroTitle: 'A store price tag,<br><em>ready in a minute</em>.',
     heroSub: 'Print today\'s deal with fresh product photos and big type. <b>MARTPOP PRO</b> is a price tag studio built for small grocery stores.',
     heroPoints: ['Store POP signs', 'High-quality JPEG under 1 MB', 'No payment details needed'],
@@ -181,35 +308,57 @@ const T = {
     enter: 'Enter'
   },
   ja: {
-    bannerTitle: '🎁 初回登録から30日間無料',
-    bannerSub: 'IDとパスワードだけで、30日間すべての機能を無料で使えます。カード・電話番号・メールは不要です。',
-    bannerCta: '30日間無料で始める',
+    bannerTitle: '🎁 新規登録から3か月（90日間）無料',
+    bannerSub: 'IDとパスワードだけで、90日間すべての機能を無料で使えます。復旧用メール（任意）はアカウント探し専用・広告0件。',
+    bannerCta: '3か月無料で始める',
     bannerLogin: 'アカウントをお持ちですか？ ログイン',
+    bannerPrice: '月9,900ウォン（旧19,900）・年108,900ウォン',
     chipLogin: 'ログイン',
     chipTrial: '体験 D-{n}',
     chipOver: '体験終了',
-    signupTitle: '30日間無料で始める',
+    signupTitle: '3か月無料で始める',
     loginTitle: 'ログイン',
-    signupSub: 'IDとパスワードだけで始められます。30日間すべての機能が無料。',
-    loginSub: '作成したIDでログインします。',
-    user: 'ID',
+    findTitle: 'ID・パスワードを探す',
+    signupSub: 'IDとパスワードだけで90日間すべての機能が無料。復旧用メール（任意）を入れると、忘れても自分で見つけられます。',
+    loginSub: 'IDまたは復旧用メールでログインします。',
+    findSub: 'メールがあればメールで。なくても登録時の復旧コードですぐ再設定できます。',
+    tabLogin: 'ログイン',
+    tabSignup: 'かんたん登録',
+    tabFind: 'ID・PW探す',
+    user: '① ID',
+    userOrEmail: 'ID または メール',
     userHint: '英数字で始まる4〜20文字（英数字・._-）',
-    pw: 'パスワード',
+    pw: '② パスワード',
     pwHint: '8文字以上',
     pw2: 'パスワード確認',
-    agree: '利用規約と個人情報の案内を確認し、IDとパスワードのみ収集することに同意します。',
-    submitSignup: '30日間無料で始める',
+    emailOpt: '③ 復旧用メール（任意・推奨）',
+    emailHint: 'ID・パスワードを忘れたときだけ使います。広告メールは0件。',
+    agree: '利用規約と個人情報の案内を確認し、ID・パスワード（および任意の復旧用メール）の収集に同意します。',
+    submitSignup: '3か月無料で始める',
     submitLogin: 'ログイン',
+    rememberId: 'IDを覚えておく',
     toLogin: 'アカウントをお持ちですか？ ログイン',
-    toSignup: 'はじめてですか？ 30日間無料',
+    toSignup: 'はじめてですか？ 3か月無料',
+    toFind: 'ID・パスワードを忘れましたか？',
     close: '閉じる',
     panelTitle: 'マイアカウント',
-    panelPlan: '30日間無料体験',
+    panelPlan: '3か月（90日間）無料体験',
     panelLeft: '残り{n}日',
     panelEnded: '体験期間が終了しました。有料プラン開始までは無料でお使いいただけます。',
     panelLibrary: 'マイPOP保管庫',
     panelPricing: '料金プラン',
     panelLogout: 'ログアウト',
+    panelEmailTitle: '復旧用メール',
+    panelEmailNone: '復旧用メールが未登録です。登録するとID・パスワードを忘れたときメールで探せます。',
+    panelEmailHas: '登録メール: {e}',
+    panelRecoveryHas: '復旧コード: 保管中 ✓',
+    panelEmailNew: '復旧用メール',
+    panelEmailPw: '現在のパスワード',
+    panelEmailSave: 'メールを保存・変更',
+    panelEmailRemove: 'メールを削除',
+    panelEmailSaved: '復旧用メールを保存しました。',
+    panelEmailRemoved: '復旧用メールを削除しました。',
+    panelPlanNow: '料金案内',
     libTitle: 'マイPOP保管庫',
     libEmpty: 'まだ保存したPOPはありません。スタジオで作成してから保存してください。',
     libSave: '今のPOPを保存',
@@ -231,9 +380,15 @@ const T = {
     perYear: '/年',
     vatIncl: '税込',
     vatExcl: '税別',
-    annualNote: '2か月無料・約17%お得',
+    wasLabel: '旧',
+    monthlyOff: '50% 値下げ',
+    annualOff: '45% 値下げ',
+    annualFullNote: '12か月定価 {f} → 1か月無料',
+    annualNote: '1か月無料・月あたり {m}',
+    annualWas: '旧 {w} より',
     freeNote: '2027年1月までに承認された店舗は永久無料です。',
-    start: '30日間無料で始める',
+    trialLine: '新規登録 3か月（90日間）無料',
+    start: '3か月無料で始める',
     saved: '保管庫に保存しました。',
     deleted: '削除しました。',
     capFail: 'POP画面が見つかりません。スタジオで作成してから再度お試しください。',
@@ -244,9 +399,40 @@ const T = {
     errUserTaken: 'このIDはすでに使われています。別のIDを入力してください。',
     errPw: 'パスワードは8文字以上にしてください。',
     errAgree: '利用規約・個人情報の確認にチェックしてください。',
+    errEmail: 'メール形式を確認してください。例: name@example.com',
     errNet: 'サーバーに接続できませんでした。しばらくしてから再度お試しください。',
+    errCurPw: '現在のパスワードを入力してください。',
     terms: '利用規約',
     privacy: '個人情報の案内',
+    showPw: 'パスワードを表示',
+    hidePw: 'パスワードを隠す',
+
+    rcTitle: '復旧コードを大切に保管してください',
+    rcSub: 'ID・パスワードを忘れたとき、このコード1つですぐ取り戻せます。この画面を閉じると二度と表示されません。',
+    rcNewTitle: '新しい復旧コードが発行されました',
+    rcNewSub: 'パスワードを変更しました。以前の復旧コードはもう使えません。新しいコードを安全に保管してください（再表示されません）。',
+    rcCopy: '復旧コードをコピー',
+    rcCopied: '復旧コードをコピーしました。',
+    rcConfirm: '安全に保管しました',
+
+    findIdTitle: '① メールでIDを探す',
+    findIdDesc: '登録した復旧用メールにIDをお送りします。',
+    findIdBtn: 'IDをメールで受け取る',
+    findPwTitle: '② メールでパスワード再設定リンクを受け取る',
+    findPwDesc: '30分間1回だけ使える再設定リンクをお送りします。',
+    findPwBtn: '再設定リンクを受け取る',
+    findRcTitle: '③ 復旧コードですぐ再設定',
+    findRcDesc: 'メールなしで登録した、またはメールが届かないとき。登録時の復旧コード（MP-XXXX-XXXX-XXXX）を入力してください。',
+    rcUser: 'ID',
+    rcCode: '復旧コード',
+    newPw: '新しいパスワード',
+    findRcBtn: '新しいパスワードで再設定',
+    resetTitle: '新しいパスワードを決める',
+    resetSub: 'このリンクは30分間1回だけ使えます。新しいパスワードを決めると既存のログインはすべて解除されます。',
+    resetBtn: 'パスワードを変更',
+    resetDone: 'パスワードを変更しました。新しいパスワードでログインしてください。',
+    backToLogin: '← ログインに戻る',
+
     heroTitle: '商店の特価POPを、<br><em>1分</em>で。',
     heroSub: '本日の特価を、新鮮な実写写真と大きな文字ですぐ印刷。<b>MARTPOP PRO</b> は店名・商品名・価格が最も大きく出る価格表スタジオです。',
     heroPoints: ['店頭POPの作成', '1MB以下の高画質JPEG', '決済情報の入力なし'],
@@ -259,12 +445,20 @@ const T = {
 };
 const t = (k) => (T[lang] && T[lang][k] != null ? T[lang][k] : T.ko[k]);
 
-/* ── 금액 ───────────────────────────────────────────────── */
+/* ── 금액 ─────────────────────────────────────────────────
+ * 2026-12-27 개편 기준 — KRW [월 9,900 · 연 108,900(월×11) · 매장 추가 9,900]
+ * 해외 통화도 같은 공식(연간 = 월 × 11)으로 비례 조정했다(1차 환산 후 반올림). */
 const PRICES = {
-  KRW: [19900, 199000, 9900], USD: [1499, 14900, 799], JPY: [2280, 22800, 1140],
-  EUR: [1399, 13900, 749], GBP: [1199, 11900, 649], TWD: [449, 4490, 259],
-  SGD: [1990, 19900, 990], AUD: [2199, 21900, 1099], CAD: [2099, 20900, 1099],
-  THB: [49900, 499000, 24900], VND: [379000, 3790000, 189000], IDR: [229000, 2290000, 119000]
+  KRW: [9900, 108900, 9900], USD: [799, 8789, 799], JPY: [1140, 12540, 1140],
+  EUR: [699, 7689, 699], GBP: [599, 6589, 599], TWD: [229, 2519, 229],
+  SGD: [990, 10890, 990], AUD: [1099, 12089, 1099], CAD: [1049, 11539, 1049],
+  THB: [24900, 273900, 24900], VND: [189000, 2079000, 189000], IDR: [114000, 1254000, 114000]
+};
+/* 개편 전(구) 월·연 요금 — 취소선 비교용 */
+const WAS = {
+  KRW: [19900, 199000], USD: [1499, 14900], JPY: [2280, 22800], EUR: [1399, 13900],
+  GBP: [1199, 11900], TWD: [449, 4490], SGD: [1990, 19900], AUD: [2199, 21900],
+  CAD: [2099, 20900], THB: [49900, 499000], VND: [379000, 3790000], IDR: [229000, 2290000]
 };
 const money = (amt) => formatMoney(amt, cur, { locale: lang === 'ko' ? 'ko-KR' : lang === 'ja' ? 'ja-JP' : 'en-US' });
 
@@ -278,6 +472,7 @@ const el = (tag, cls, text) => {
 const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const setToken = (v) => { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} };
 const qs = (sel) => document.querySelector(sel);
+const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
 
 async function api(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { 'Content-Type': 'application/json' };
@@ -299,7 +494,8 @@ function injectCss() {
   css.textContent = `
   #mpStart{margin:0 0 14px;border:1px solid #F3C9CC;border-left:6px solid #E11D2E;border-radius:14px;padding:14px 15px;background:linear-gradient(180deg,#FFF6F6,#fff)}
   #mpStart h3{margin:0 0 4px;font-size:15px;letter-spacing:-.02em}
-  #mpStart p{margin:0 0 10px;font-size:12.5px;color:#3B4250;line-height:1.5}
+  #mpStart p{margin:0 0 8px;font-size:12.5px;color:#3B4250;line-height:1.5}
+  #mpStart .mpBannerPrice{display:inline-block;margin:0 0 9px;padding:3px 10px;border-radius:999px;background:#fff;border:1px solid #F3C9CC;font-size:11.5px;font-weight:800;color:#B31322}
   #mpStart .row{display:flex;gap:8px;flex-wrap:wrap}
   #mpStart button{border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer}
   #mpStart .go{background:#E11D2E;color:#fff;box-shadow:0 6px 16px rgba(225,29,46,.25)}
@@ -314,31 +510,64 @@ function injectCss() {
   .mpMask{position:fixed;inset:0;background:rgba(16,18,24,.55);z-index:2147483000;display:flex;align-items:flex-start;justify-content:center;padding:28px 14px;overflow:auto}
   .mpBox{width:100%;max-width:430px;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(15,15,20,.35);padding:20px}
   .mpBox h2{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
-  .mpBox .sub{margin:0 0 14px;font-size:12.5px;color:#3B4250;line-height:1.55}
+  .mpBox h3{margin:14px 0 4px;font-size:13px;letter-spacing:-.02em}
+  .mpBox .sub{margin:0 0 12px;font-size:12.5px;color:#3B4250;line-height:1.55}
   .mpBox label{display:block;font-size:12px;font-weight:800;margin:10px 0 5px;color:#14161C}
-  .mpBox input[type=text],.mpBox input[type=password]{width:100%;border:1px solid #E7E3DC;border-radius:10px;padding:11px 12px;font-size:14px;background:#FFFDF9}
-  .mpBox .hint{font-size:11px;color:#79808F;margin:4px 0 0}
+  .mpBox input[type=text],.mpBox input[type=password],.mpBox input[type=email]{width:100%;border:1px solid #E7E3DC;border-radius:10px;padding:11px 12px;font-size:14px;background:#FFFDF9}
+  .mpBox .hint{font-size:11px;color:#79808F;margin:4px 0 0;line-height:1.5}
   .mpBox .agree{display:flex;gap:8px;align-items:flex-start;margin:14px 0 6px;font-size:11.5px;color:#3B4250;line-height:1.5}
   .mpBox .agree input{margin-top:2px}
   .mpBox .agree a{color:#B31322;font-weight:800;text-decoration:none}
   .mpBox .act{display:flex;gap:8px;margin-top:14px}
   .mpBox .act button{flex:1;border-radius:10px;padding:12px;font-weight:800;font-size:14px;cursor:pointer;border:1px solid #14161C;background:#fff;color:#14161C}
   .mpBox .act .primary{background:#E11D2E;border-color:#E11D2E;color:#fff}
-  .mpBox .switch{width:100%;margin-top:10px;background:none;border:0;color:#79808F;font-size:12px;text-decoration:underline;cursor:pointer}
-  .mpBox .msg{min-height:16px;font-size:12px;color:#B31322;margin-top:8px}
+  .mpBox .switch{width:100%;margin-top:8px;background:none;border:0;color:#79808F;font-size:12px;text-decoration:underline;cursor:pointer;padding:4px 0}
+  .mpBox .msg{min-height:16px;font-size:12px;color:#B31322;margin-top:8px;line-height:1.5}
   .mpBox .msg.ok{color:#0E7C4A}
+  .mpBox .msg.warn{color:#7A4A00}
   .mpX{float:right;border:0;background:#F4F0E9;border-radius:999px;width:30px;height:30px;font-size:15px;cursor:pointer;color:#3B4250}
+  .mpTabs{display:flex;gap:4px;margin:2px 0 12px;padding:4px;background:#F4F0E9;border-radius:12px}
+  .mpTab{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 6px;font-size:12px;font-weight:800;color:#3B4250;cursor:pointer;white-space:nowrap}
+  .mpTab.on{background:#fff;color:#14161C;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .mpPwWrap{position:relative}
+  .mpPwWrap input{padding-right:44px !important}
+  .mpEye{position:absolute;right:6px;top:50%;transform:translateY(-50%);border:0;background:transparent;font-size:16px;cursor:pointer;padding:6px 8px;border-radius:8px;color:#3B4250}
+  .mpEye.on{background:#F4F0E9}
+  .mpCheck{display:flex !important;align-items:center;gap:7px;font-size:12px !important;font-weight:700 !important;margin:10px 0 0 !important;color:#3B4250 !important;cursor:pointer}
+  .mpCheck input{margin:0}
+  .mpOpt{color:#79808F;font-weight:600}
+  .mpFindSec{border:1px solid #E7E3DC;border-radius:12px;padding:10px 12px;margin:10px 0 0;background:#FFFDF9}
+  .mpFindSec h3{margin:0 0 3px}
+  .mpFindSec .hint{margin:0 0 8px}
+  .mpFindSec button.mpGo{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px;font-weight:800;font-size:13px;background:#14161C;color:#fff;cursor:pointer}
+  .mpFindSec button.mpGo.alt{background:#E11D2E}
+  .mpRcCode{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:.06em;text-align:center;padding:16px 10px;border-radius:12px;background:#14161C;color:#fff;margin:8px 0 10px;user-select:all;word-break:break-all}
+  .mpRcCopy,.mpRcDone{display:block;width:100%;border-radius:10px;padding:11px;font-weight:800;font-size:13px;cursor:pointer;margin-top:8px}
+  .mpRcCopy{border:1px solid #14161C;background:#fff;color:#14161C}
+  .mpRcDone{border:0;background:#E11D2E;color:#fff}
   .mpPrice{display:grid;gap:10px;margin-top:6px}
   .mpPlan{border:1px solid #E7E3DC;border-radius:14px;padding:14px}
   .mpPlan.rec{border:2px solid #14161C}
-  .mpPlan h3{margin:0 0 2px;font-size:14px}
+  .mpPlan .ph{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .mpPlan h3{margin:0;font-size:14px}
+  .mpPlan .off{font-size:10.5px;font-weight:800;color:#fff;background:#E11D2E;border-radius:999px;padding:2px 8px}
+  .mpPlan .amtRow{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;margin-top:4px}
   .mpPlan .amt{font-size:22px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+  .mpPlan .was{font-size:12px;color:#79808F;font-weight:700}
+  .mpPlan .was s{text-decoration:line-through}
   .mpPlan .per{font-size:11.5px;color:#79808F}
   .mpPlan .tax{font-size:11px;color:#79808F;margin-top:3px}
   .mpPlan .note{font-size:11px;color:#0E7C4A;font-weight:800;margin-top:5px}
   .mpPlan ul{margin:8px 0 0;padding:0;list-style:none;font-size:11.5px;color:#3B4250;display:grid;gap:4px}
   .mpPlan li::before{content:"✓ ";color:#0E7C4A;font-weight:900}
+  .mpTrial{margin:8px 0 0;padding:9px 12px;border-radius:10px;background:#EAF7F0;border:1px solid #BFE6D2;font-size:12px;font-weight:800;color:#0B6B40;text-align:center}
   .mpWarn{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:#FFF4E5;border:1px solid #F0D9B5;font-size:11.5px;color:#7A4A00;line-height:1.5}
+  .mpEmailBox{margin-top:14px;padding:12px;border:1px solid #E7E3DC;border-radius:12px;background:#FFFDF9}
+  .mpEmailBox .et{font-size:12px;font-weight:800;margin-bottom:4px}
+  .mpEmailBox input{margin-top:6px}
+  .mpEmailBox .row2{display:flex;gap:6px;margin-top:10px}
+  .mpEmailBox .row2 button{flex:1;border-radius:9px;padding:9px 6px;font-weight:800;font-size:12px;cursor:pointer;border:1px solid #14161C;background:#fff;color:#14161C}
+  .mpEmailBox .row2 button.pri{background:#14161C;color:#fff;border-color:#14161C}
   .mpLib{display:grid;gap:10px;max-height:52vh;overflow:auto;margin-top:10px}
   .mpCard{display:flex;gap:10px;align-items:center;border:1px solid #E7E3DC;border-radius:12px;padding:8px}
   .mpCard img{width:56px;height:74px;object-fit:cover;border-radius:6px;background:#F4F0E9;flex:none}
@@ -347,7 +576,7 @@ function injectCss() {
   .mpCard button{border:1px solid #E7E3DC;background:#fff;border-radius:8px;padding:7px 9px;font-size:11px;font-weight:800;cursor:pointer}
   .mpBig{position:fixed;inset:0;background:rgba(16,18,24,.8);z-index:2147483100;display:flex;align-items:center;justify-content:center;padding:20px}
   .mpBig img{max-width:92vw;max-height:86vh;border-radius:8px;background:#fff}
-  @media(max-width:520px){.mpBox{max-width:100%;padding:16px}.mpPlan .amt{font-size:20px}}
+  @media(max-width:520px){.mpBox{max-width:100%;padding:16px}.mpPlan .amt{font-size:20px}.mpRcCode{font-size:20px}}
   `;
   document.head.appendChild(css);
 }
@@ -364,6 +593,13 @@ function renderBanner() {
   box.textContent = '';
   box.appendChild(el('h3', null, t('bannerTitle')));
   box.appendChild(el('p', null, t('bannerSub')));
+  const [pm, py] = PRICES[cur] || PRICES.KRW;
+  const [wm] = WAS[cur] || WAS.KRW;
+  const pl = el('div', 'mpBannerPrice');
+  pl.appendChild(document.createTextNode(t('monthly') + ' ' + money(pm) + ' '));
+  const s = el('s', null, money(wm)); pl.appendChild(s);
+  pl.appendChild(document.createTextNode(' · ' + t('annual') + ' ' + money(py)));
+  box.appendChild(pl);
   const row = el('div', 'row');
   const go = el('button', 'go', t('bannerCta'));
   go.type = 'button';
@@ -393,7 +629,7 @@ function renderChip() {
       document.body.appendChild(f);
     }
     f.textContent = '';
-    f.appendChild(document.createTextNode(me ? '👤' : '👤'));
+    f.appendChild(document.createTextNode('👤'));
     if (me) {
       const bd = el('span', 'bd', me.trial_over ? '!' : 'D-' + me.trial_days_left);
       f.appendChild(bd);
@@ -441,108 +677,378 @@ function modal(onClose) {
   return { mask, box, close };
 }
 
-/* ── 가입/로그인 ────────────────────────────────────────── */
+/* 비밀번호 입력 + 표시/숨김 눈 버튼 */
+function pwField(id, autocomplete) {
+  const wrap = el('div', 'mpPwWrap');
+  const inp = el('input'); inp.type = 'password'; inp.id = id; inp.maxLength = 128;
+  inp.autocomplete = autocomplete || 'current-password';
+  const eye = el('button', 'mpEye', '👁'); eye.type = 'button';
+  eye.setAttribute('aria-label', t('showPw')); eye.title = t('showPw');
+  eye.onclick = () => {
+    const show = inp.type === 'password';
+    inp.type = show ? 'text' : 'password';
+    eye.textContent = show ? '🙈' : '👁';
+    eye.classList.toggle('on', show);
+    eye.setAttribute('aria-label', show ? t('hidePw') : t('showPw'));
+  };
+  wrap.appendChild(inp); wrap.appendChild(eye);
+  return { wrap, inp, eye };
+}
+
+function copyText(text) {
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) return navigator.clipboard.writeText(text).then(() => true).catch(() => fallbackCopy(text));
+  } catch { /* 아래 폴백 */ }
+  return Promise.resolve(fallbackCopy(text));
+}
+function fallbackCopy(text) {
+  try {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.setAttribute('readonly', '');
+    ta.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.appendChild(ta); ta.select();
+    const ok = document.execCommand('copy');
+    ta.remove();
+    return ok;
+  } catch { return false; }
+}
+
+/* ── 복구 코드 저장 카드 (가입 직후 · 재발급 직후 1회만 표시) ── */
+function showRecoveryCode(code, opts = {}) {
+  const { box, close } = modal();
+  box.appendChild(el('h2', null, opts.title || t('rcTitle')));
+  box.appendChild(el('p', 'sub', opts.sub || t('rcSub')));
+  const card = el('div', 'mpRcCode', code);
+  card.id = 'mpRcCode';
+  card.setAttribute('role', 'textbox');
+  box.appendChild(card);
+  const copy = el('button', 'mpRcCopy', t('rcCopy')); copy.type = 'button'; copy.id = 'mpRcCopy';
+  copy.onclick = async () => {
+    const ok = await copyText(code);
+    if (ok) { copy.textContent = '✓ ' + t('rcCopied'); toast(t('rcCopied')); }
+  };
+  box.appendChild(copy);
+  const done = el('button', 'mpRcDone', t('rcConfirm')); done.type = 'button'; done.id = 'mpRcDone';
+  done.onclick = () => { close(); if (opts.onDone) opts.onDone(); };
+  box.appendChild(done);
+}
+
+/* ── 탭형 가입/로그인/찾기 모달 ─────────────────────────── */
 function openAuth(mode = 'signup') {
   const { box, close } = modal();
-  const render = (m) => {
+  let tab = mode === 'find' ? 'find' : (mode === 'login' ? 'login' : 'signup');
+  const ctx = { close, switchTab: (m) => { tab = m; draw(); } };
+  const draw = () => {
     box.textContent = '';
     const x = el('button', 'mpX', '✕'); x.type = 'button'; x.onclick = close; box.appendChild(x);
-    box.appendChild(el('h2', null, m === 'signup' ? t('signupTitle') : t('loginTitle')));
-    box.appendChild(el('p', 'sub', m === 'signup' ? t('signupSub') : t('loginSub')));
-
-    const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 20;
-    user.autocomplete = 'username'; user.setAttribute('autocapitalize', 'none');
-    const pw = el('input'); pw.type = 'password'; pw.id = 'mpPw'; pw.maxLength = 128;
-    pw.autocomplete = m === 'signup' ? 'new-password' : 'current-password';
-    const pw2 = el('input'); pw2.type = 'password'; pw2.maxLength = 128; pw2.autocomplete = 'new-password';
-
-    box.appendChild(el('label', null, t('user'))); box.appendChild(user);
-    box.appendChild(el('p', 'hint', t('userHint')));
-    /* 2026-12-24 — 가입 전 아이디 형식·중복을 서버에서 바로 확인 */
-    const uChk = el('p', 'hint'); uChk.id = 'mpUserChk'; uChk.style.margin = '3px 0 0'; uChk.setAttribute('role', 'status');
-    box.appendChild(uChk);
-    let uState = null, uTimer = 0;
-    const checkUser = async () => {
-      const v = user.value.trim();
-      uState = null; uChk.textContent = '';
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(v)) return;
-      uChk.style.color = '#79808F'; uChk.textContent = '아이디 확인 중…';
-      try {
-        const r = await api('/api/martpop/account/available?username=' + encodeURIComponent(v), { auth: false });
-        if (user.value.trim() !== v) return;
-        const j = r.data || {};
-        if (j.ok !== true) { uChk.textContent = ''; return; }
-        uState = !!j.available;
-        uChk.style.color = j.available ? '#0E7C4A' : '#B31322';
-        uChk.textContent = String(j.message || (j.available ? '사용할 수 있는 아이디입니다.' : '이미 쓰고 있는 아이디입니다.'));
-      } catch { uChk.textContent = ''; }
-    };
-    user.addEventListener('input', () => { clearTimeout(uTimer); uTimer = setTimeout(checkUser, 500); });
-    user.addEventListener('blur', () => { clearTimeout(uTimer); checkUser(); });
-    box.appendChild(el('label', null, t('pw'))); box.appendChild(pw);
-    box.appendChild(el('p', 'hint', t('pwHint')));
-    if (m === 'signup') { box.appendChild(el('label', null, t('pw2'))); box.appendChild(pw2); }
-
-    let agree = null;
-    if (m === 'signup') {
-      const wrap = el('label', 'agree');
-      agree = el('input'); agree.type = 'checkbox';
-      const span = el('span');
-      span.appendChild(document.createTextNode(t('agree') + ' '));
-      const a1 = el('a', null, t('terms')); a1.href = 'commercial/terms.html#terms'; a1.target = '_blank'; a1.rel = 'noopener';
-      const a2 = el('a', null, t('privacy')); a2.href = 'commercial/terms.html#privacy'; a2.target = '_blank'; a2.rel = 'noopener';
-      span.appendChild(a1); span.appendChild(document.createTextNode(' · ')); span.appendChild(a2);
-      wrap.appendChild(agree); wrap.appendChild(span);
-      box.appendChild(wrap);
-    }
-
-    const msg = el('div', 'msg'); msg.setAttribute('role', 'alert');
-    box.appendChild(msg);
-
-    const act = el('div', 'act');
-    const submit = el('button', 'primary', m === 'signup' ? t('submitSignup') : t('submitLogin'));
-    submit.type = 'button';
-    const cancel = el('button', null, t('close')); cancel.type = 'button'; cancel.onclick = close;
-    act.appendChild(submit); act.appendChild(cancel);
-    box.appendChild(act);
-
-    const sw = el('button', 'switch', m === 'signup' ? t('toLogin') : t('toSignup'));
-    sw.type = 'button';
-    sw.onclick = () => render(m === 'signup' ? 'login' : 'signup');
-    box.appendChild(sw);
-
-    const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
-    submit.onclick = async () => {
-      const u = user.value.trim(), p = pw.value;
-      if (!u || !p) return fail(t('errRequired'));
-      if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
-      if (m === 'signup' && uState === false) return fail(t('errUserTaken'));
-      if (p.length < 8) return fail(t('errPw'));
-      if (m === 'signup' && p !== pw2.value) return fail(t('errMismatch'));
-      if (m === 'signup' && agree && !agree.checked) return fail(t('errAgree'));
-      submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
-      try {
-        const r = await api('/api/martpop/account/' + (m === 'signup' ? 'register' : 'login'),
-          { method: 'POST', auth: false, body: Object.assign({ username: u, password: p, lang, ref: REF },
-            (m === 'signup' ? { agree: 1 } : {}),
-            (m === 'signup' && window.CPT_FUNNEL && window.CPT_FUNNEL.attributionBody) ? window.CPT_FUNNEL.attributionBody() : {}) });
-        if (!r.data || r.data.ok !== true) {
-          submit.disabled = false;
-          return fail(r.data && r.data.error ? String(r.data.error) : t('errNet'));
-        }
-        setToken(r.data.token || '');
-        me = r.data;
-        close();
-        afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
-        /* 가입하면 바로 내 작업실로 — 작업실 모듈이 서버에서 내 것만 불러온다 */
-        window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: m } }));
-      } catch {
-        submit.disabled = false; fail(t('errNet'));
-      }
-    };
-    setTimeout(() => user.focus(), 30);
+    const tabs = el('div', 'mpTabs'); tabs.setAttribute('role', 'tablist');
+    [['login', t('tabLogin')], ['signup', t('tabSignup')], ['find', t('tabFind')]].forEach(([id, label]) => {
+      const b = el('button', 'mpTab' + (tab === id ? ' on' : ''), label);
+      b.type = 'button'; b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', tab === id ? 'true' : 'false');
+      b.dataset.tab = id;
+      b.onclick = () => ctx.switchTab(id);
+      tabs.appendChild(b);
+    });
+    box.appendChild(tabs);
+    if (tab === 'signup') renderSignup(box, ctx);
+    else if (tab === 'find') renderFind(box, ctx);
+    else renderLogin(box, ctx);
   };
-  render(mode);
+  draw();
+}
+
+/* ── 로그인 탭 ──────────────────────────────────────────── */
+function renderLogin(box, ctx) {
+  box.appendChild(el('h2', null, t('loginTitle')));
+  box.appendChild(el('p', 'sub', t('loginSub')));
+
+  const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 254;
+  user.autocomplete = 'username'; user.setAttribute('autocapitalize', 'none');
+  user.placeholder = t('userOrEmail');
+  try { user.value = localStorage.getItem(REMEMBER_KEY) || ''; } catch {}
+  box.appendChild(el('label', null, t('userOrEmail'))); box.appendChild(user);
+
+  box.appendChild(el('label', null, t('pw'))); const pw = pwField('mpPw', 'current-password'); box.appendChild(pw.wrap);
+
+  const remWrap = el('label', 'mpCheck');
+  const rem = el('input'); rem.type = 'checkbox'; rem.id = 'mpRemember';
+  try { rem.checked = !!localStorage.getItem(REMEMBER_KEY); } catch {}
+  remWrap.appendChild(rem); remWrap.appendChild(el('span', null, t('rememberId')));
+  box.appendChild(remWrap);
+
+  const msg = el('div', 'msg'); msg.setAttribute('role', 'alert'); msg.id = 'mpLoginMsg';
+  box.appendChild(msg);
+
+  const act = el('div', 'act');
+  const submit = el('button', 'primary', t('submitLogin')); submit.type = 'button'; submit.id = 'mpLoginGo';
+  const cancel = el('button', null, t('close')); cancel.type = 'button'; cancel.onclick = ctx.close;
+  act.appendChild(submit); act.appendChild(cancel);
+  box.appendChild(act);
+
+  const f1 = el('button', 'switch', t('toFind')); f1.type = 'button'; f1.onclick = () => ctx.switchTab('find');
+  const f2 = el('button', 'switch', t('toSignup')); f2.type = 'button'; f2.onclick = () => ctx.switchTab('signup');
+  box.appendChild(f1); box.appendChild(f2);
+
+  const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
+  const go = async () => {
+    const u = user.value.trim(), p = pw.inp.value;
+    if (!u || !p) return fail(t('errRequired'));
+    if (!isEmail(u) && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
+    submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+    try {
+      const r = await api('/api/martpop/account/login', { method: 'POST', auth: false, body: { username: u, password: p } });
+      if (!r.data || r.data.ok !== true) { submit.disabled = false; return fail((r.data && r.data.error) || t('errNet')); }
+      try {
+        if (rem.checked) localStorage.setItem(REMEMBER_KEY, u); else localStorage.removeItem(REMEMBER_KEY);
+      } catch {}
+      setToken(r.data.token || '');
+      me = r.data;
+      ctx.close();
+      afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
+      window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: 'login' } }));
+    } catch { submit.disabled = false; fail(t('errNet')); }
+  };
+  submit.onclick = go;
+  pw.inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+  user.addEventListener('keydown', (e) => { if (e.key === 'Enter') pw.inp.focus(); });
+  setTimeout(() => (user.value ? pw.inp.focus() : user.focus()), 30);
+}
+
+/* ── 간편가입 탭 ────────────────────────────────────────── */
+function renderSignup(box, ctx) {
+  box.appendChild(el('h2', null, t('signupTitle')));
+  box.appendChild(el('p', 'sub', t('signupSub')));
+
+  /* ① 아이디 — 실시간 형식·중복 체크 */
+  box.appendChild(el('label', null, t('user')));
+  const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 20;
+  user.autocomplete = 'username'; user.setAttribute('autocapitalize', 'none'); user.placeholder = 'mymart01';
+  box.appendChild(user);
+  box.appendChild(el('p', 'hint', t('userHint')));
+  const uChk = el('p', 'hint'); uChk.id = 'mpUserChk'; uChk.style.margin = '3px 0 0'; uChk.setAttribute('role', 'status');
+  box.appendChild(uChk);
+  let uState = null, uTimer = 0;
+  const checkUser = async () => {
+    const v = user.value.trim();
+    uState = null; uChk.textContent = '';
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(v)) return;
+    uChk.style.color = '#79808F'; uChk.textContent = '⏳ 아이디 확인 중…';
+    try {
+      const r = await api('/api/martpop/account/available?username=' + encodeURIComponent(v), { auth: false });
+      if (user.value.trim() !== v) return;
+      const j = r.data || {};
+      if (j.ok !== true) { uChk.textContent = ''; return; }
+      uState = !!j.available;
+      uChk.style.color = j.available ? '#0E7C4A' : '#B31322';
+      uChk.textContent = (j.available ? '✅ ' : '❌ ') + String(j.message || (j.available ? '사용할 수 있는 아이디입니다.' : '이미 쓰고 있는 아이디입니다.'));
+    } catch { uChk.textContent = ''; }
+  };
+  user.addEventListener('input', () => { clearTimeout(uTimer); uTimer = setTimeout(checkUser, 450); });
+  user.addEventListener('blur', () => { clearTimeout(uTimer); checkUser(); });
+
+  /* ② 비밀번호 + 확인 (표시/숨김 눈 버튼) */
+  box.appendChild(el('label', null, t('pw')));
+  const pw = pwField('mpPw', 'new-password'); pw.inp.placeholder = '8자 이상';
+  box.appendChild(pw.wrap);
+  box.appendChild(el('p', 'hint', t('pwHint')));
+  box.appendChild(el('label', null, t('pw2')));
+  const pw2 = pwField('mpPw2', 'new-password');
+  box.appendChild(pw2.wrap);
+
+  /* ③ 복구용 이메일 (선택·권장) */
+  box.appendChild(el('label', null, t('emailOpt')));
+  const email = el('input'); email.type = 'email'; email.id = 'mpEmail'; email.maxLength = 254;
+  email.autocomplete = 'email'; email.placeholder = 'name@example.com';
+  box.appendChild(email);
+  box.appendChild(el('p', 'hint', t('emailHint')));
+
+  /* ④ 약관 동의 1개 (필수) */
+  const wrap = el('label', 'agree');
+  const agree = el('input'); agree.type = 'checkbox'; agree.id = 'mpAgree';
+  const span = el('span');
+  span.appendChild(document.createTextNode(t('agree') + ' '));
+  const a1 = el('a', null, t('terms')); a1.href = 'commercial/terms.html#terms'; a1.target = '_blank'; a1.rel = 'noopener';
+  const a2 = el('a', null, t('privacy')); a2.href = 'commercial/terms.html#privacy'; a2.target = '_blank'; a2.rel = 'noopener';
+  span.appendChild(a1); span.appendChild(document.createTextNode(' · ')); span.appendChild(a2);
+  wrap.appendChild(agree); wrap.appendChild(span);
+  box.appendChild(wrap);
+
+  const msg = el('div', 'msg'); msg.setAttribute('role', 'alert'); msg.id = 'mpSignupMsg';
+  box.appendChild(msg);
+
+  const act = el('div', 'act');
+  const submit = el('button', 'primary', t('submitSignup')); submit.type = 'button'; submit.id = 'mpSignupGo';
+  const cancel = el('button', null, t('close')); cancel.type = 'button'; cancel.onclick = ctx.close;
+  act.appendChild(submit); act.appendChild(cancel);
+  box.appendChild(act);
+
+  const toL = el('button', 'switch', t('toLogin')); toL.type = 'button'; toL.onclick = () => ctx.switchTab('login');
+  box.appendChild(toL);
+
+  const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
+  submit.onclick = async () => {
+    const u = user.value.trim(), p = pw.inp.value, e = email.value.trim();
+    if (!u || !p) return fail(t('errRequired'));
+    if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
+    if (uState === false) return fail(t('errUserTaken'));
+    if (p.length < 8) return fail(t('errPw'));
+    if (p !== pw2.inp.value) return fail(t('errMismatch'));
+    if (e && !isEmail(e)) return fail(t('errEmail'));
+    if (!agree.checked) return fail(t('errAgree'));
+    submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+    try {
+      const body = Object.assign({ username: u, password: p, lang, ref: REF, agree: 1 },
+        (e ? { email: e } : {}),
+        (window.CPT_FUNNEL && window.CPT_FUNNEL.attributionBody) ? window.CPT_FUNNEL.attributionBody() : {});
+      const r = await api('/api/martpop/account/register', { method: 'POST', auth: false, body });
+      if (!r.data || r.data.ok !== true) { submit.disabled = false; return fail((r.data && r.data.error) || t('errNet')); }
+      setToken(r.data.token || '');
+      me = r.data;
+      ctx.close();
+      const rc = r.data.recovery_code || '';
+      const finished = () => {
+        afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
+        window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: 'signup' } }));
+      };
+      if (rc) showRecoveryCode(rc, { onDone: finished });
+      else finished();
+    } catch { submit.disabled = false; fail(t('errNet')); }
+  };
+  setTimeout(() => user.focus(), 30);
+}
+
+/* ── 아이디·비밀번호 찾기 탭 ────────────────────────────── */
+function renderFind(box, ctx) {
+  box.appendChild(el('h2', null, t('findTitle')));
+  box.appendChild(el('p', 'sub', t('findSub')));
+
+  const mkMsg = (id) => { const m = el('div', 'msg'); m.id = id; m.setAttribute('role', 'status'); return m; };
+  const say = (m, ok, text) => { m.className = 'msg' + (ok === true ? ' ok' : ok === 'warn' ? ' warn' : ''); m.textContent = text; };
+
+  /* ① 이메일로 아이디 찾기 */
+  const sec1 = el('div', 'mpFindSec');
+  sec1.appendChild(el('h3', null, t('findIdTitle')));
+  sec1.appendChild(el('p', 'hint', t('findIdDesc')));
+  const e1 = el('input'); e1.type = 'email'; e1.id = 'mpFindIdEmail'; e1.maxLength = 254; e1.placeholder = 'name@example.com'; e1.autocomplete = 'email';
+  sec1.appendChild(e1);
+  const b1 = el('button', 'mpGo', t('findIdBtn')); b1.type = 'button'; b1.id = 'mpFindIdGo';
+  sec1.appendChild(b1);
+  const m1 = mkMsg('mpFindIdMsg'); sec1.appendChild(m1);
+  b1.onclick = async () => {
+    const e = e1.value.trim();
+    if (!isEmail(e)) return say(m1, false, t('errEmail'));
+    b1.disabled = true; say(m1, null, '…');
+    try {
+      const r = await api('/api/martpop/account/find-id', { method: 'POST', auth: false, body: { email: e } });
+      b1.disabled = false;
+      if (!r.data || r.data.ok !== true) return say(m1, false, (r.data && r.data.error) || t('errNet'));
+      say(m1, r.data.email_ready === false ? 'warn' : true, String(r.data.message || ''));
+    } catch { b1.disabled = false; say(m1, false, t('errNet')); }
+  };
+  box.appendChild(sec1);
+
+  /* ② 이메일로 비밀번호 재설정 링크 받기 */
+  const sec2 = el('div', 'mpFindSec');
+  sec2.appendChild(el('h3', null, t('findPwTitle')));
+  sec2.appendChild(el('p', 'hint', t('findPwDesc')));
+  const e2 = el('input'); e2.type = 'email'; e2.id = 'mpFindPwEmail'; e2.maxLength = 254; e2.placeholder = 'name@example.com'; e2.autocomplete = 'email';
+  sec2.appendChild(e2);
+  const b2 = el('button', 'mpGo', t('findPwBtn')); b2.type = 'button'; b2.id = 'mpFindPwGo';
+  sec2.appendChild(b2);
+  const m2 = mkMsg('mpFindPwMsg'); sec2.appendChild(m2);
+  b2.onclick = async () => {
+    const e = e2.value.trim();
+    if (!isEmail(e)) return say(m2, false, t('errEmail'));
+    b2.disabled = true; say(m2, null, '…');
+    try {
+      const r = await api('/api/martpop/account/forgot-password', { method: 'POST', auth: false, body: { email: e } });
+      b2.disabled = false;
+      if (!r.data || r.data.ok !== true) return say(m2, false, (r.data && r.data.error) || t('errNet'));
+      say(m2, r.data.email_ready === false ? 'warn' : true, String(r.data.message || ''));
+    } catch { b2.disabled = false; say(m2, false, t('errNet')); }
+  };
+  box.appendChild(sec2);
+
+  /* ③ 복구 코드로 즉시 재설정 */
+  const sec3 = el('div', 'mpFindSec');
+  sec3.appendChild(el('h3', null, t('findRcTitle')));
+  sec3.appendChild(el('p', 'hint', t('findRcDesc')));
+  const u3 = el('input'); u3.type = 'text'; u3.id = 'mpRcUser'; u3.maxLength = 20; u3.autocomplete = 'username';
+  u3.setAttribute('autocapitalize', 'none'); u3.placeholder = t('rcUser');
+  sec3.appendChild(u3);
+  const c3 = el('input'); c3.type = 'text'; c3.id = 'mpRcCodeIn'; c3.maxLength = 32; c3.autocomplete = 'off';
+  c3.setAttribute('autocapitalize', 'characters'); c3.placeholder = 'MP-XXXX-XXXX-XXXX';
+  c3.style.marginTop = '6px'; c3.style.fontFamily = 'ui-monospace,Menlo,Consolas,monospace';
+  sec3.appendChild(c3);
+  const p3 = pwField('mpRcNewPw', 'new-password'); p3.wrap.style.marginTop = '6px'; p3.inp.placeholder = t('pwHint');
+  sec3.appendChild(p3.wrap);
+  const b3 = el('button', 'mpGo alt', t('findRcBtn')); b3.type = 'button'; b3.id = 'mpRcResetGo';
+  sec3.appendChild(b3);
+  const m3 = mkMsg('mpRcResetMsg'); sec3.appendChild(m3);
+  b3.onclick = async () => {
+    const u = u3.value.trim(), rc = c3.value.trim(), np = p3.inp.value;
+    if (!u || !rc) return say(m3, false, t('errRequired'));
+    if (np.length < 8) return say(m3, false, t('errPw'));
+    b3.disabled = true; say(m3, null, '…');
+    try {
+      const r = await api('/api/martpop/account/reset-with-recovery-code', {
+        method: 'POST', auth: false, body: { username: u, recovery_code: rc, new_password: np } });
+      b3.disabled = false;
+      if (!r.data || r.data.ok !== true) return say(m3, false, (r.data && r.data.error) || t('errNet'));
+      ctx.close();
+      showRecoveryCode(r.data.recovery_code, { title: t('rcNewTitle'), sub: t('rcNewSub'), onDone: () => openAuth('login') });
+    } catch { b3.disabled = false; say(m3, false, t('errNet')); }
+  };
+  box.appendChild(sec3);
+
+  const back = el('button', 'switch', t('backToLogin')); back.type = 'button'; back.onclick = () => ctx.switchTab('login');
+  box.appendChild(back);
+}
+
+/* ── ?reset_token= 링크 → 새 비밀번호 모달 ──────────────── */
+function clearResetTokenFromUrl() {
+  try {
+    const u = new URL(location.href);
+    if (u.searchParams.has('reset_token')) {
+      u.searchParams.delete('reset_token');
+      history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+    }
+  } catch { /* 무시 */ }
+}
+
+function openResetModal(token) {
+  const { box, close } = modal();
+  box.appendChild(el('h2', null, t('resetTitle')));
+  box.appendChild(el('p', 'sub', t('resetSub')));
+  box.appendChild(el('label', null, t('newPw')));
+  const p1 = pwField('mpResetPw', 'new-password'); p1.inp.placeholder = t('pwHint');
+  box.appendChild(p1.wrap);
+  box.appendChild(el('label', null, t('pw2')));
+  const p2 = pwField('mpResetPw2', 'new-password');
+  box.appendChild(p2.wrap);
+  const msg = el('div', 'msg'); msg.setAttribute('role', 'alert'); msg.id = 'mpResetMsg';
+  box.appendChild(msg);
+  const act = el('div', 'act');
+  const go = el('button', 'primary', t('resetBtn')); go.type = 'button'; go.id = 'mpResetGo';
+  const cancel = el('button', null, t('close')); cancel.type = 'button'; cancel.onclick = close;
+  act.appendChild(go); act.appendChild(cancel);
+  box.appendChild(act);
+  const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
+  go.onclick = async () => {
+    const a = p1.inp.value, b = p2.inp.value;
+    if (a.length < 8) return fail(t('errPw'));
+    if (a !== b) return fail(t('errMismatch'));
+    go.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+    try {
+      const r = await api('/api/martpop/account/reset-password', { method: 'POST', auth: false, body: { token, new_password: a } });
+      if (!r.data || r.data.ok !== true) { go.disabled = false; return fail((r.data && r.data.error) || t('errNet')); }
+      clearResetTokenFromUrl();
+      close();
+      toast(t('resetDone'));
+      setTimeout(() => openAuth('login'), 180);
+    } catch { go.disabled = false; fail(t('errNet')); }
+  };
+  setTimeout(() => p1.inp.focus(), 30);
 }
 
 function afterAuth(msgText) {
@@ -554,7 +1060,7 @@ function toast(text) {
   let n = qs('#mpToast');
   if (!n) {
     n = el('div'); n.id = 'mpToast';
-    n.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#14161C;color:#fff;padding:11px 16px;border-radius:999px;font-size:12.5px;font-weight:700;z-index:1200;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw';
+    n.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#14161C;color:#fff;padding:11px 16px;border-radius:999px;font-size:12.5px;font-weight:700;z-index:1200;box-shadow:0 10px 30px rgba(0,0,0,.25);max-width:90vw;text-align:center';
     document.body.appendChild(n);
   }
   n.textContent = text; n.hidden = false;
@@ -574,16 +1080,79 @@ function openPanel() {
   if (me.trial_over) box.appendChild(el('p', 'hint', t('panelEnded')));
 
   const bar = el('div');
-  bar.style.cssText = 'height:8px;border-radius:99px;background:#F1EDE6;overflow:hidden;margin:6px 0 14px';
+  bar.style.cssText = 'height:8px;border-radius:99px;background:#F1EDE6;overflow:hidden;margin:6px 0 10px';
   const fill = el('div');
-  const pct = Math.max(0, Math.min(100, Math.round((me.trial_days_left / (me.trial_days || 30)) * 100)));
+  const total = me.trial_days || TRIAL_DAYS_FALLBACK;
+  const pct = Math.max(0, Math.min(100, Math.round((me.trial_days_left / total) * 100)));
   fill.style.cssText = `height:100%;width:${pct}%;background:#0E7C4A`;
   bar.appendChild(fill); box.appendChild(bar);
 
+  /* 새 요금 안내 — 결제 버튼 없음 */
+  const [pm, py] = PRICES[cur] || PRICES.KRW;
+  const [wm, wy] = WAS[cur] || WAS.KRW;
+  const pr = el('p', 'hint');
+  pr.appendChild(el('b', null, t('panelPlanNow') + ' '));
+  pr.appendChild(document.createTextNode(t('monthly') + ' ' + money(pm) + ' ('));
+  const sw = el('s', null, money(wm)); pr.appendChild(sw);
+  pr.appendChild(document.createTextNode(') · ' + t('annual') + ' ' + money(py) + ' ('));
+  const sy = el('s', null, money(wy)); pr.appendChild(sy);
+  pr.appendChild(document.createTextNode(') · ' + t('trialLine')));
+  box.appendChild(pr);
+
   const lib = el('button', 'primary', t('panelLibrary'));
-  lib.style.cssText = 'width:100%;border:0;border-radius:10px;padding:12px;font-weight:800;background:#14161C;color:#fff;cursor:pointer';
+  lib.style.cssText = 'width:100%;margin-top:8px;border:0;border-radius:10px;padding:12px;font-weight:800;background:#14161C;color:#fff;cursor:pointer';
   lib.onclick = () => { close(); openLibrary(); };
   box.appendChild(lib);
+
+  /* 복구용 이메일 등록·변경·삭제 */
+  const em = el('div', 'mpEmailBox'); em.id = 'mpEmailBox';
+  em.appendChild(el('div', 'et', t('panelEmailTitle')));
+  em.appendChild(el('p', 'hint', me.has_email ? t('panelEmailHas').replace('{e}', me.email_masked || '') : t('panelEmailNone')));
+  if (me.has_recovery_code) em.appendChild(el('p', 'hint', t('panelRecoveryHas')));
+  const emIn = el('input'); emIn.type = 'email'; emIn.id = 'mpEmailIn'; emIn.maxLength = 254;
+  emIn.autocomplete = 'email'; emIn.placeholder = 'name@example.com';
+  emIn.style.cssText = 'width:100%;border:1px solid #E7E3DC;border-radius:10px;padding:10px 12px;font-size:13px;background:#fff';
+  em.appendChild(emIn);
+  const emPw = el('input'); emPw.type = 'password'; emPw.id = 'mpEmailPw'; emPw.maxLength = 128;
+  emPw.autocomplete = 'current-password'; emPw.placeholder = t('panelEmailPw');
+  emPw.style.cssText = 'width:100%;border:1px solid #E7E3DC;border-radius:10px;padding:10px 12px;font-size:13px;background:#fff';
+  em.appendChild(emPw);
+  const emMsg = el('div', 'msg'); emMsg.id = 'mpEmailMsg'; emMsg.setAttribute('role', 'alert');
+  const row2 = el('div', 'row2');
+  const saveBtn = el('button', 'pri', t('panelEmailSave')); saveBtn.type = 'button'; saveBtn.id = 'mpEmailSave';
+  row2.appendChild(saveBtn);
+  if (me.has_email) {
+    const rmBtn = el('button', null, t('panelEmailRemove')); rmBtn.type = 'button'; rmBtn.id = 'mpEmailRemove';
+    row2.appendChild(rmBtn);
+  }
+  em.appendChild(row2);
+  em.appendChild(emMsg);
+  box.appendChild(em);
+
+  const emFail = (s) => { emMsg.className = 'msg'; emMsg.textContent = s; };
+  const emCall = async (body, okText) => {
+    const cp = emPw.value;
+    if (!cp) return emFail(t('errCurPw'));
+    const r = await api('/api/martpop/account/email', { method: 'POST', body: Object.assign({ current_password: cp }, body) });
+    if (!r.data || r.data.ok !== true) return emFail((r.data && r.data.error) || t('errNet'));
+    me = r.data;
+    close();
+    openPanel();
+    toast(okText);
+  };
+  saveBtn.onclick = async () => {
+    const e = emIn.value.trim();
+    if (!isEmail(e)) return emFail(t('errEmail'));
+    saveBtn.disabled = true;
+    try { await emCall({ email: e }, t('panelEmailSaved')); } catch { emFail(t('errNet')); }
+    saveBtn.disabled = false;
+  };
+  const rmBtn = qs('#mpEmailRemove');
+  if (rmBtn) rmBtn.onclick = async () => {
+    rmBtn.disabled = true;
+    try { await emCall({ remove: true }, t('panelEmailRemoved')); } catch { emFail(t('errNet')); }
+    rmBtn.disabled = false;
+  };
 
   const row = el('div', 'act');
   const pricing = el('button', null, t('panelPricing')); pricing.onclick = () => { close(); openPricing(); };
@@ -599,10 +1168,11 @@ function openPanel() {
 
 /* ── 요금제 (결제 버튼 없음) ────────────────────────────── */
 function openPricing() {
-  const { box } = modal();
+  const { box, close } = modal();
   box.appendChild(el('h2', null, t('priceTitle')));
   box.appendChild(el('p', 'sub', t('priceNote')));
   const [m, y, s] = PRICES[cur] || PRICES.KRW;
+  const was = WAS[cur] || WAS.KRW;
   const tax = cur === 'USD' || cur === 'CAD' ? t('vatExcl') : t('vatIncl');
   const wrap = el('div', 'mpPrice');
 
@@ -610,18 +1180,30 @@ function openPricing() {
     monthly: lang === 'ja' ? ['POP保存・印刷無制限', 'チラシ・POS顧客管理', 'AI写真 月300枚']
       : lang === 'en' ? ['Unlimited POP saves', 'Flyers and POS customer list', '300 AI photos a month']
       : ['POP 저장·인쇄 무제한', '전단지·POS 고객관리', 'AI 사진 월 300장'],
-    annual: lang === 'ja' ? ['月額の全機能', '2か月分無料', '12か月間価格固定']
-      : lang === 'en' ? ['Everything in Monthly', 'Two months free', 'Price held for 12 months']
-      : ['월간 플랜의 모든 기능', '2개월분 무료', '1년간 가격 동결'],
+    annual: lang === 'ja' ? ['月額の全機能', '1か月分無料（11か月分）', '12か月間価格固定']
+      : lang === 'en' ? ['Everything in Monthly', 'One month free (11 months billed)', 'Price held for 12 months']
+      : ['월간 플랜의 모든 기능', '1개월 무료(11개월분 결제)', '1년간 가격 동결'],
     store: lang === 'ja' ? ['店舗を1つ追加', '店舗ごとにPOPを分離']
       : lang === 'en' ? ['One more store', 'Separate POPs per store']
       : ['매장 1개 추가', '매장별 POP 분리']
   };
-  const mk = (title, amt, per, note, rec, list) => {
+
+  const mk = (title, amt, per, note, rec, list, extra) => {
+    extra = extra || {};
     const c = el('div', 'mpPlan' + (rec ? ' rec' : ''));
-    c.appendChild(el('h3', null, title));
-    const a = el('div', 'amt', money(amt));
-    c.appendChild(a);
+    const ph = el('div', 'ph');
+    ph.appendChild(el('h3', null, title));
+    if (extra.off) ph.appendChild(el('span', 'off', extra.off));
+    c.appendChild(ph);
+    const ar = el('div', 'amtRow');
+    ar.appendChild(el('span', 'amt', money(amt)));
+    if (extra.wasAmt) {
+      const w = el('span', 'was');
+      w.appendChild(el('s', null, money(extra.wasAmt)));
+      if (extra.wasTag) w.appendChild(document.createTextNode(' ' + extra.wasTag));
+      ar.appendChild(w);
+    }
+    c.appendChild(ar);
     c.appendChild(el('div', 'per', per));
     c.appendChild(el('div', 'tax', tax));
     if (note) c.appendChild(el('div', 'note', note));
@@ -630,10 +1212,19 @@ function openPricing() {
     c.appendChild(ul);
     return c;
   };
-  wrap.appendChild(mk(t('monthly'), m, t('perMonth'), null, true, feats.monthly));
-  wrap.appendChild(mk(t('annual'), y, t('perYear'), t('annualNote'), false, feats.annual));
-  wrap.appendChild(mk(t('store'), s, t('perMonth'), null, false, feats.store));
+
+  wrap.appendChild(mk(t('monthly'), m, t('perMonth'), null, true, feats.monthly, {
+    off: t('monthlyOff'), wasAmt: was[0]
+  }));
+  wrap.appendChild(mk(t('annual'), y, t('perYear'),
+    t('annualNote').replace('{m}', money(Math.round(y / 12))), false, feats.annual, {
+      off: t('annualOff'), wasAmt: m * 12, wasTag: '· ' + t('annualWas').replace('{w}', money(was[1]))
+    }));
+  wrap.appendChild(mk(t('store'), s, t('perMonth'), null, false, feats.store, {}));
   box.appendChild(wrap);
+
+  const trial = el('div', 'mpTrial', t('trialLine'));
+  box.appendChild(trial);
 
   const warn = el('div', 'mpWarn');
   warn.appendChild(el('b', null, t('priceOpen')));
@@ -644,7 +1235,7 @@ function openPricing() {
   if (!me) {
     const go = el('button', 'primary', t('start'));
     go.style.cssText = 'width:100%;margin-top:12px;border:0;border-radius:10px;padding:12px;font-weight:800;background:#E11D2E;color:#fff;cursor:pointer';
-    go.onclick = () => { box.parentElement.remove(); document.body.style.overflow = ''; openAuth('signup'); };
+    go.onclick = () => { close(); openAuth('signup'); };
     box.appendChild(go);
   }
 }
@@ -825,6 +1416,11 @@ async function boot() {
       }
     } catch { /* 오프라인이어도 앱은 그대로 동작한다 */ }
   }
+
+  /* 비밀번호 재설정 링크로 들어왔으면 새 비밀번호 모달을 바로 연다 */
+  let resetTok = '';
+  try { resetTok = (new URLSearchParams(location.search).get('reset_token') || '').trim(); } catch {}
+  if (resetTok) setTimeout(() => openResetModal(resetTok), 60);
 }
 
 let _rz = 0;
@@ -838,7 +1434,10 @@ else boot();
 
 try {
   window.__mpOpenAuth = (mode) => openAuth(mode || 'signup');
-  window.__mpAccount = { me: () => me, refresh: boot, logout: () => { setToken(''); me = null; location.reload(); } };
+  window.__mpAccount = {
+    me: () => me, refresh: boot, openPricing: () => openPricing(), openPanel: () => openPanel(),
+    logout: () => { setToken(''); me = null; location.reload(); }
+  };
 } catch (e) { /* 무시 */ }
 
-export { openAuth, openPricing, openLibrary, printSaved };
+export { openAuth, openPricing, openLibrary, printSaved, openResetModal, showRecoveryCode };

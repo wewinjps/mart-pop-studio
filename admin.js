@@ -566,12 +566,14 @@ function renderSubsCards(sm) {
   const box = $('subsCards');
   if (!box) return;
   box.textContent = '';
+  const pp = sm.planPrices || {};
+  const mon = pp.monthly || 9900;
   const items = [
     ['전체 가입자', (sm.total || 0) + '명', '누적'],
-    ['무료체험중', (sm.trial || 0) + '명', '만료임박 ' + (sm.expiring || 0) + '명'],
+    ['무료체험중', (sm.trial || 0) + '명', '만료임박 ' + (sm.expiring || 0) + '명 · 90일 무료'],
     ['결제예정(1/2 오픈)', (sm.scheduled || 0) + '명', '체험 종료·전환 대기'],
     ['유료결제', (sm.paid || 0) + '명', '수동 표시'],
-    ['예상 MRR', subsWon(sm.mrrKrw || 0), '유료 기준 · 월 19,900원'],
+    ['예상 MRR', subsWon(sm.mrrKrw || 0), '유료 기준 · 월 ' + Number(mon).toLocaleString('ko-KR') + '원'],
   ];
   items.forEach(([k, v, sub]) => {
     const c = el('div', 'subs-card');
@@ -581,6 +583,16 @@ function renderSubsCards(sm) {
     markNode(c);                 /* 변조 감시 표식 — 동적 노드도 data-mps="1" 필수 */
     box.appendChild(c);
   });
+}
+function showSubsReset(username, url, exp) {
+  const box = $('subsResetBox');
+  const inp = $('subsResetUrl');
+  const who = $('subsResetWho');
+  if (!box || !inp) return;
+  inp.value = url;
+  box.hidden = false;
+  if (who) who.textContent = (username || '') + ' · 1회용 · 30분 만료 (' + String(exp || '').slice(0, 19).replace('T', ' ') + ') · 본인에게만 전달하세요';
+  try { inp.focus(); inp.select(); } catch (e) {}
 }
 function subsEditCell(a) {
   const td = el('td');
@@ -594,7 +606,7 @@ function subsEditCell(a) {
   });
   const planSel = document.createElement('select');
   planSel.className = 'subs-sel';
-  [['monthly', '월간 19,900'], ['annual', '연간 199,000'], ['store', '매장추가 9,900']].forEach(([v, l]) => {
+  [['monthly', '월간 9,900'], ['annual', '연간 108,900'], ['store', '매장추가 9,900']].forEach(([v, l]) => {
     const o = document.createElement('option'); o.value = v; o.textContent = l;
     if ((a.billing_plan || 'monthly') === v) o.selected = true;
     planSel.appendChild(o);
@@ -617,6 +629,23 @@ function subsEditCell(a) {
     btn.disabled = false;
   });
   wrap.appendChild(sel); wrap.appendChild(planSel); wrap.appendChild(until); wrap.appendChild(btn);
+  /* 2026-12-27 — 고객 문의 시 1회용(30분) 비밀번호 재설정 링크 수동 발급 */
+  const rlBtn = el('button', 'btn btn-sm', '재설정 링크 발급'); rlBtn.type = 'button';
+  rlBtn.title = '1회용 30분 비밀번호 재설정 링크를 발급합니다(서버 기록에만 남음)';
+  rlBtn.addEventListener('click', async () => {
+    if (!guardAlive()) return;
+    rlBtn.disabled = true;
+    try {
+      const r = await fetch(MP_API_BASE + '/api/martpop/admin/accounts/' + encodeURIComponent(a.id) + '/reset-link', {
+        method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, subsAuthHeaders()), cache: 'no-store', body: '{}',
+      });
+      const j = await r.json().catch(() => ({}));
+      if (j && j.ok && j.url) { showSubsReset(a.username, j.url, j.expires_at); toast(a.username + ' · 재설정 링크 발급(30분 1회용)'); log('SUBS', a.username + ' 비밀번호 재설정 링크 발급'); }
+      else toast('발급 실패: ' + ((j && j.error) || ('HTTP ' + r.status)));
+    } catch (e) { toast('서버에 연결하지 못했습니다.'); }
+    rlBtn.disabled = false;
+  });
+  wrap.appendChild(rlBtn);
   td.appendChild(wrap);
   markNode(td);                  /* 변조 감시 표식 */
   return td;
@@ -633,7 +662,7 @@ function renderSubs() {
     if ($('subsCount')) $('subsCount').textContent = '';
     tbody.textContent = '';
     const tr = el('tr'); const td = el('td', 'empty', '관리자 PIN을 한 번 확인하면 서버 가입자 목록이 표시됩니다.');
-    td.colSpan = 6; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    td.colSpan = 7; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
     return;
   }
   if (pinBox) pinBox.hidden = true;
@@ -644,7 +673,7 @@ function renderSubs() {
   if ($('subsCount')) $('subsCount').textContent = `· 조회 ${list.length}명 · ${SUB_DATA.asOf || ''} 기준 · 저장소 ${((SUB_DATA.store || {}).backend) || '–'}`;
   if (!list.length) {
     const tr = el('tr'); const td = el('td', 'empty', '아직 가입한 계정이 없습니다. (아이디·비번으로 자가 가입하면 여기에 바로 표시됩니다)');
-    td.colSpan = 6; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    td.colSpan = 7; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
     return;
   }
   list.forEach((a) => {
@@ -653,6 +682,11 @@ function renderSubs() {
     tr.appendChild(el('td', 'mono', subsDay(a.created)));
     const utm = (a.utm && a.utm.utm_source && a.utm.utm_source !== a.signup_path) ? ' · ' + a.utm.utm_source : '';
     tr.appendChild(el('td', '', String(a.signup_path || 'direct') + utm));
+    /* 이메일·복구 — 이메일은 마스킹만, 복구 코드 보유 여부 */
+    const emTd = el('td', 'mono');
+    emTd.textContent = a.has_email ? (a.email_masked || '등록') : '이메일 없음';
+    emTd.appendChild(el('small', 'subs-plan', a.has_recovery_code ? ' · 복구코드 ✓' : ' · 복구코드 –'));
+    tr.appendChild(emTd);
     const trTd = el('td', 'mono');
     if (a.billing_state === 'trial') trTd.textContent = 'D-' + a.trial_days_left + ' (' + subsDay(a.trial_ends) + '까지)';
     else if (a.trial_over) trTd.textContent = '종료 (' + subsDay(a.trial_ends) + ')';
@@ -1651,6 +1685,12 @@ export function initAdmin(o) {
   $('subsQuery')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadSubs(); } });
   $('btnSubsPin')?.addEventListener('click', () => subsPinGo());
   $('subsPin')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); subsPinGo(); } });
+  $('btnSubsResetCopy')?.addEventListener('click', () => {
+    const inp = $('subsResetUrl');
+    const url = inp ? String(inp.value || '') : '';
+    if (!url) return;
+    try { inp.select(); const ok = document.execCommand('copy'); if (ok) toast('재설정 링크를 복사했습니다.'); } catch (e) { toast('복사하지 못했습니다. 링크를 직접 선택해 복사해 주세요.'); }
+  });
   $('btnComplaintExport').addEventListener('click', exportComplaints);
   $('btnComplaintMailAll').addEventListener('click', mailAllComplaints);
   $('btnLogClear').addEventListener('click', () => {

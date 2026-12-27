@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=1.6.0">
+<link rel="stylesheet" href="styles.css?v=1.6.1">
 </head>
 <body>
 
@@ -1032,7 +1032,7 @@
       <div class="tabpane on" data-pane="subs">
         <div class="abox">
           <h3>👥 가입자 · 결제 체크</h3>
-          <p class="sub">마트팝 프로에 <b>아이디·비밀번호로 자가 가입</b>한 계정의 서버 기록입니다 — 아이디 · 가입일 · 가입 경로 · 30일 무료체험 잔여일 · 결제 상태. 실제 PG 결제는 <b>2027-01-02 ㈜선행 설립·통신판매업 신고 후</b> 오픈 예정이라 지금은 관리자가 <b>결제 상태를 수동으로</b> 표시합니다(실제 결제·청구 없음).</p>
+          <p class="sub">마트팝 프로에 <b>아이디·비밀번호로 자가 가입</b>한 계정의 서버 기록입니다 — 아이디 · 가입일 · 가입 경로 · 복구용 이메일(마스킹) · <b>90일(3개월) 무료체험</b> 잔여일 · 결제 상태. 실제 PG 결제는 <b>2027-01-02 ㈜선행 설립·통신판매업 신고 후</b> 오픈 예정이라 지금은 관리자가 <b>결제 상태를 수동으로</b> 표시합니다(실제 결제·청구 없음).</p>
           <div class="act" style="margin-bottom:8px;flex-wrap:wrap;gap:8px">
             <button class="btn btn-dark" id="btnSubsRefresh" type="button">🔄 가입자 새로고침</button>
             <input id="subsQuery" type="text" placeholder="아이디 · 가입경로 검색" maxlength="30" style="max-width:180px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;font-family:inherit">
@@ -1048,17 +1048,25 @@
             <div class="msg" id="subsPinMsg" role="alert"></div>
           </div>
           <div class="msg" id="subsMsg" role="status"></div>
+          <div class="subs-reset" id="subsResetBox" hidden>
+            <b>🔑 1회용 비밀번호 재설정 링크 (30분)</b>
+            <div class="subs-reset-row">
+              <input id="subsResetUrl" type="text" readonly aria-label="비밀번호 재설정 링크">
+              <button class="btn btn-sm btn-dark" id="btnSubsResetCopy" type="button">복사</button>
+            </div>
+            <span class="subs-pin-note" id="subsResetWho"></span>
+          </div>
           <div class="subs-cards" id="subsCards"></div>
         </div>
         <div class="abox">
           <h3>가입자 목록 <span id="subsCount" class="subs-count"></span></h3>
           <div class="tbl-scroll">
             <table class="tbl subs-tbl">
-              <thead><tr><th>아이디</th><th>가입일</th><th>가입 경로</th><th>무료체험</th><th>결제 상태</th><th>상태 변경(수동)</th></tr></thead>
-              <tbody id="subsRows"><tr><td colspan="6" class="empty">가입자 목록을 불러오는 중…</td></tr></tbody>
+              <thead><tr><th>아이디</th><th>가입일</th><th>가입 경로</th><th>이메일·복구</th><th>무료체험</th><th>결제 상태</th><th>상태 변경(수동)</th></tr></thead>
+              <tbody id="subsRows"><tr><td colspan="7" class="empty">가입자 목록을 불러오는 중…</td></tr></tbody>
             </table>
           </div>
-          <p class="hint">※ 비밀번호·해시·솔트는 서버가 절대 돌려주지 않습니다. 목록은 <code>martpop_accounts</code> 에서 <b>관리자 서명 토큰(X-Admin-Token)</b>으로만 읽습니다 · 무인증 403 · 실제 결제 버튼 0건.</p>
+          <p class="hint">※ 비밀번호·해시·솔트·복구 코드·재설정 토큰은 서버가 절대 돌려주지 않습니다(이메일은 마스킹만). 목록은 <code>martpop_accounts</code> 에서 <b>관리자 서명 토큰(X-Admin-Token)</b>으로만 읽습니다 · 무인증 403 · 실제 결제 버튼 0건. 요금 기준: 월 9,900원 · 연 108,900원 · 매장 추가 9,900원.</p>
         </div>
       </div>
 
@@ -1305,12 +1313,12 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=1.6.2"></script>
+<script type="module" src="app.js?v=1.6.3"></script>
 <script src="funnel-beacon.js?v=20261220a" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20261224a"></script>
-<script type="module" src="commercial/workspace.js?v=20261217a"></script>
+<script type="module" src="commercial/account.js?v=20261227a"></script>
+<script type="module" src="commercial/workspace.js?v=20261227a"></script>
 <script type="module" src="commercial/samples.js?v=20261217a"></script>
-<script type="module" src="commercial/ai-studio.js?v=20261217a"></script>
+<script type="module" src="commercial/ai-studio.js?v=20261227a"></script>
 <script type="module" src="commercial/fax.js?v=20261217a"></script>
 <script type="module" src="commercial/entry.js?v=20261217a"></script>
 <script type="module" src="commercial/kakao-studio.js?v=20261218a"></script>

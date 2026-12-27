@@ -264,7 +264,7 @@ function renderWorkspaceUi() {
   const panel = qs('#mpWorkspace');
   if (panel) panel.dataset.signed = signedIn() ? '1' : '0';
   const who = qs('#mpWsWho');
-  if (who) who.textContent = me && me.username ? me.username + ' · 체험 D-' + (me.trial_days_left != null ? me.trial_days_left : 30) : '로그인 전';
+  if (who) who.textContent = me && me.username ? me.username + ' · 체험 D-' + (me.trial_days_left != null ? me.trial_days_left : 90) : '로그인 전';
   renderMyItems(); renderDrafts(); renderRecents();
 }
 

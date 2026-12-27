@@ -141,7 +141,7 @@ function makeDefaultPop(name) {
 
 /* ───────── 트랙 이동 ───────── */
 function modeChipText(mode) {
-  if (mode === 'account') return '마트팝 회원 · 30일 무료';
+  if (mode === 'account') return '마트팝 회원 · 3개월 무료';
   if (mode === 'friend') return '지인 모드 · 무제한';
   return mode === 'member' ? '연합회 정회원 · 평생 무료'
     : mode === 'admin' ? '관리자 세션'

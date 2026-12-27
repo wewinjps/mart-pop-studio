@@ -1018,3 +1018,9 @@ h1, h2, h3, p, td, th, .card { word-break: keep-all; }
 .subs-pin-row{display:flex;gap:6px}
 .subs-pin-row input{flex:1;min-width:0;height:38px;border:1px solid var(--line);border-radius:9px;padding:0 10px;font-size:14px;text-align:center;letter-spacing:.2em}
 .subs-pin-note{display:block;font-size:10.5px;color:var(--ink-2);margin-top:5px;line-height:1.5}
+/* 2026-12-27 · 관리자 재설정 링크 발급 결과 상자 */
+.subs-reset{border:1px solid #C9DDF7;background:#F2F8FF;border-radius:12px;padding:10px 12px;margin:6px 0 10px;font-size:12px}
+.subs-reset b{display:block;font-size:12px;margin-bottom:6px}
+.subs-reset-row{display:flex;gap:6px}
+.subs-reset-row input{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:9px;padding:0 10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff}
+.subs-tbl td .subs-plan{display:inline;margin-left:2px}
