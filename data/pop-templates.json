@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.24-r1",
-  "updated": "2026-12-24",
-  "note": "이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다. 2~4번은 가격 대문짝, 5~7번은 무지·미니멀·원색 기본형, 끝 4종(2026-12-24)은 마감할인·2+1 묶음·원산지신선·주말전단 실전형입니다.",
+  "version": "2026.12.27-r1",
+  "updated": "2026-12-27",
+  "note": "마트팝 프로 v3 — 기존 25종 + 무지틀 5종 + 대형마트 프로급 12종 + 업종·시즌 9종 + 추천 1종 = 총 52종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare. 이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다.",
   "templates": [
     {
       "id": "clean",
@@ -14,7 +14,10 @@
       "ink": "#14161C",
       "soft": "#FFF3F3",
       "note": "화이트·레드 기본형",
-      "badgeDefault": "특가세일!"
+      "badgeDefault": "특가세일!",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "bigprice",
@@ -27,7 +30,10 @@
       "ink": "#14161C",
       "soft": "#FFF3F3",
       "note": "글자 중심 · 마트명·품목명·판매가 초대형",
-      "badgeDefault": "오늘만 이 가격"
+      "badgeDefault": "오늘만 이 가격",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "mart3",
@@ -40,7 +46,10 @@
       "ink": "#14161C",
       "soft": "#EFFAF7",
       "note": "마트명 띠 · 품목명 · 가격 밴드",
-      "badgeDefault": "오늘의 특가"
+      "badgeDefault": "오늘의 특가",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "photoprice",
@@ -52,7 +61,10 @@
       "accent": "#E11D2E",
       "ink": "#14161C",
       "soft": "#FFF3F3",
-      "note": "사진 1/3 + 품목명·판매가 크게"
+      "note": "사진 1/3 + 품목명·판매가 크게",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "plain",
@@ -65,7 +77,10 @@
       "ink": "#111111",
       "soft": "#F5F5F5",
       "note": "배경색 0% · 검정 잉크만 · 색지 인쇄용",
-      "badgeDefault": "오늘의 특가"
+      "badgeDefault": "오늘의 특가",
+      "cats": [
+        "blank"
+      ]
     },
     {
       "id": "minimal",
@@ -77,7 +92,10 @@
       "accent": "#14161C",
       "ink": "#14161C",
       "soft": "#F5F6F8",
-      "note": "얇은 선 하나 · 큰 글씨만"
+      "note": "얇은 선 하나 · 큰 글씨만",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "vivid",
@@ -89,7 +107,10 @@
       "accent": "#1741D1",
       "ink": "#FFFFFF",
       "soft": "#EDF1FF",
-      "note": "선명한 원색 면 + 넉넉한 여백"
+      "note": "선명한 원색 면 + 넉넉한 여백",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "timesale",
@@ -101,7 +122,10 @@
       "accent": "#FFD400",
       "ink": "#FFFFFF",
       "soft": "#8E0D15",
-      "note": "레드 풀배너"
+      "note": "레드 풀배너",
+      "cats": [
+        "flash"
+      ]
     },
     {
       "id": "flash",
@@ -113,7 +137,10 @@
       "accent": "#141414",
       "ink": "#141414",
       "soft": "#FFF0A8",
-      "note": "옐로우·블랙"
+      "note": "옐로우·블랙",
+      "cats": [
+        "flash"
+      ]
     },
     {
       "id": "fresh",
@@ -125,7 +152,10 @@
       "accent": "#0B5D3B",
       "ink": "#17352A",
       "soft": "#E7F0E4",
-      "note": "딥그린·내추럴"
+      "note": "딥그린·내추럴",
+      "cats": [
+        "fresh"
+      ]
     },
     {
       "id": "butcher",
@@ -137,7 +167,11 @@
       "accent": "#C9A54B",
       "ink": "#FFFFFF",
       "soft": "#26231D",
-      "note": "블랙·골드"
+      "note": "블랙·골드",
+      "cats": [
+        "industry",
+        "fresh"
+      ]
     },
     {
       "id": "seafood",
@@ -149,7 +183,11 @@
       "accent": "#57D8FF",
       "ink": "#FFFFFF",
       "soft": "#0B4168",
-      "note": "오션 블루"
+      "note": "오션 블루",
+      "cats": [
+        "industry",
+        "fresh"
+      ]
     },
     {
       "id": "bogo",
@@ -161,7 +199,10 @@
       "accent": "#FF3B30",
       "ink": "#14161C",
       "soft": "#FFF0EE",
-      "note": "더블 배지"
+      "note": "더블 배지",
+      "cats": [
+        "bundle"
+      ]
     },
     {
       "id": "split",
@@ -173,7 +214,10 @@
       "accent": "#E11D2E",
       "ink": "#14161C",
       "soft": "#FFF3F3",
-      "note": "가로형"
+      "note": "가로형",
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "bakery",
@@ -185,7 +229,10 @@
       "accent": "#7A4B22",
       "ink": "#33241A",
       "soft": "#F1E4D0",
-      "note": "브라운·베이크"
+      "note": "브라운·베이크",
+      "cats": [
+        "industry"
+      ]
     },
     {
       "id": "daily",
@@ -197,7 +244,10 @@
       "accent": "#1F4E79",
       "ink": "#14161C",
       "soft": "#EDF3F9",
-      "note": "네이비·가로형"
+      "note": "네이비·가로형",
+      "cats": [
+        "industry"
+      ]
     },
     {
       "id": "tred",
@@ -210,7 +260,10 @@
       "ink": "#14161C",
       "soft": "#FFF3F3",
       "note": "글자 전용 · 사진 없음",
-      "text": true
+      "text": true,
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "tyellow",
@@ -223,7 +276,10 @@
       "ink": "#141414",
       "soft": "#FFF0A8",
       "note": "글자 전용 · 전통 마트 POP",
-      "text": true
+      "text": true,
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "tink",
@@ -236,7 +292,10 @@
       "ink": "#111111",
       "soft": "#F2F2F2",
       "note": "글자 전용 · 흑백 레이저",
-      "text": true
+      "text": true,
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "tstrike",
@@ -249,7 +308,10 @@
       "ink": "#14161C",
       "soft": "#FFF3F3",
       "note": "글자 전용 · 정상가 취소선",
-      "text": true
+      "text": true,
+      "cats": [
+        "weekly"
+      ]
     },
     {
       "id": "tbadge",
@@ -262,7 +324,10 @@
       "ink": "#14161C",
       "soft": "#FFF0EE",
       "note": "글자 전용 · 행사 배지",
-      "text": true
+      "text": true,
+      "cats": [
+        "bundle"
+      ]
     },
     {
       "id": "closing",
@@ -275,7 +340,10 @@
       "ink": "#FFFFFF",
       "soft": "#12293D",
       "note": "오늘 마감할인 · 영업 종료 전까지 · 오렌지·네이비",
-      "badgeDefault": "오늘 마감할인"
+      "badgeDefault": "오늘 마감할인",
+      "cats": [
+        "flash"
+      ]
     },
     {
       "id": "bundle",
@@ -288,7 +356,10 @@
       "ink": "#12312A",
       "soft": "#DDF3E7",
       "note": "2+1 대형 숫자 · 묶음 강조 · 민트·딥그린",
-      "badgeDefault": "묶음 특가"
+      "badgeDefault": "묶음 특가",
+      "cats": [
+        "bundle"
+      ]
     },
     {
       "id": "origin",
@@ -301,7 +372,10 @@
       "ink": "#1B2E23",
       "soft": "#E8F1E4",
       "note": "원산지·당도·신선도 3박스 · 크림·포레스트",
-      "badgeDefault": "산지직송"
+      "badgeDefault": "산지직송",
+      "cats": [
+        "fresh"
+      ]
     },
     {
       "id": "weekend",
@@ -314,7 +388,448 @@
       "ink": "#17181C",
       "soft": "#FDECE9",
       "note": "주말 특가전 마스트헤드 · 전단 대문형",
-      "badgeDefault": "주말 특가"
+      "badgeDefault": "주말 특가",
+      "cats": [
+        "weekly"
+      ]
+    },
+    {
+      "id": "blankwhite",
+      "name": "무지 화이트",
+      "kind": "blankwhite",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1A1A1A",
+      "ink": "#14161C",
+      "soft": "#F4F4F4",
+      "note": "순백 클린 · 자유 배치 · 배경색 선택",
+      "cats": [
+        "blank"
+      ],
+      "text": true
+    },
+    {
+      "id": "blankcream",
+      "name": "무지 크림",
+      "kind": "blankcream",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#F8F1E3",
+      "accent": "#6B4E2E",
+      "ink": "#2B2218",
+      "soft": "#EFE4D0",
+      "note": "미색 · 고급 식품 · 자유 배치",
+      "cats": [
+        "blank"
+      ],
+      "text": true
+    },
+    {
+      "id": "blankyellow",
+      "name": "무지 연노랑",
+      "kind": "blankyellow",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFF6C4",
+      "accent": "#141414",
+      "ink": "#141414",
+      "soft": "#FFEFA0",
+      "note": "특가 메모지 · 눈에 띄는 노랑",
+      "cats": [
+        "blank"
+      ],
+      "text": true
+    },
+    {
+      "id": "blankboard",
+      "name": "무지 블랙보드",
+      "kind": "blankboard",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#1E2A25",
+      "accent": "#FFE066",
+      "ink": "#FFFFFF",
+      "soft": "#2A3833",
+      "note": "칠판 · 카페·베이커리·델리",
+      "cats": [
+        "blank"
+      ],
+      "text": true
+    },
+    {
+      "id": "blankgrid",
+      "name": "무지 모눈",
+      "kind": "blankgrid",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#2B6CB0",
+      "ink": "#14161C",
+      "soft": "#EAF1FA",
+      "note": "모눈 격자 · 정렬 쉬운 자유 틀",
+      "cats": [
+        "blank"
+      ],
+      "text": true
+    },
+    {
+      "id": "hm_yellow",
+      "name": "노란 주간특가",
+      "kind": "hm_yellow",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFD400",
+      "accent": "#E11D2E",
+      "ink": "#141414",
+      "soft": "#FFE873",
+      "note": "고채도 옐로우 · 블랙/레드 초대형 숫자 · 상단 띠",
+      "cats": [
+        "weekly"
+      ],
+      "badgeDefault": "주간특가"
+    },
+    {
+      "id": "hm_redcard",
+      "name": "레드카드 마감",
+      "kind": "hm_redcard",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDF8",
+      "accent": "#C8102E",
+      "ink": "#1B1B1F",
+      "soft": "#FDE8E8",
+      "note": "딥레드 리본 · 카드 없이 즉시 · 원가 취소선",
+      "cats": [
+        "weekly"
+      ],
+      "badgeDefault": "즉시할인"
+    },
+    {
+      "id": "hm_warehouse_navy",
+      "name": "창고형 벌크 네이비",
+      "kind": "hm_warehouse",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#0F2742",
+      "accent": "#FFD400",
+      "ink": "#FFFFFF",
+      "soft": "#1A3A5C",
+      "note": "직선 그리드 · 좌측 거대 가격 · 100g/1개당 단가",
+      "cats": [
+        "warehouse"
+      ],
+      "badgeDefault": "창고형 벌크"
+    },
+    {
+      "id": "hm_warehouse_red",
+      "name": "창고형 벌크 화이트",
+      "kind": "hm_whred",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#D0021B",
+      "ink": "#111111",
+      "soft": "#F3F4F6",
+      "note": "화이트·레드 표형 · 박스 단위 · 단위가격",
+      "cats": [
+        "warehouse"
+      ],
+      "badgeDefault": "박스 특가"
+    },
+    {
+      "id": "hm_fresh_origin",
+      "name": "신선 원산지 크림",
+      "kind": "hm_fresh_origin",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBF8EF",
+      "accent": "#145A32",
+      "ink": "#1F2A24",
+      "soft": "#E9F2E7",
+      "note": "규격·원산지·등급 크게 · 100g당 가격",
+      "cats": [
+        "fresh"
+      ],
+      "badgeDefault": "산지직송"
+    },
+    {
+      "id": "hm_flash",
+      "name": "타임세일 플래시",
+      "kind": "hm_flash",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#111111",
+      "accent": "#FFD400",
+      "ink": "#FFFFFF",
+      "soft": "#2A2A2A",
+      "note": "대각 스트라이프 · 번개 · 시각/수량 칩",
+      "cats": [
+        "flash"
+      ],
+      "badgeDefault": "타임세일"
+    },
+    {
+      "id": "hm_bogo_split",
+      "name": "1+1 좌우분할",
+      "kind": "hm_bogo",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E52521",
+      "ink": "#16181D",
+      "soft": "#FFECEA",
+      "note": "1+1 원형 스티커 · 개당 체감가 · 좌우 분할",
+      "cats": [
+        "bundle"
+      ],
+      "badgeDefault": "1+1"
+    },
+    {
+      "id": "hm_compare",
+      "name": "가격 비교표",
+      "kind": "hm_compare",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1D4ED8",
+      "ink": "#14161C",
+      "soft": "#EEF2FF",
+      "note": "정상가 vs 우리 마트 · 절약액 막대 비교",
+      "cats": [
+        "compare"
+      ],
+      "badgeDefault": "가격 비교"
+    },
+    {
+      "id": "hm_md",
+      "name": "MD 추천 카드",
+      "kind": "hm_md",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#F7F5EF",
+      "accent": "#B45309",
+      "ink": "#1E1B16",
+      "soft": "#EFE7D6",
+      "note": "MD 추천 · 산지직송 · 오늘입고 카드",
+      "cats": [
+        "compare",
+        "fresh"
+      ],
+      "badgeDefault": "MD 추천"
+    },
+    {
+      "id": "hm_esl_land",
+      "name": "미니 쇼카드 가로",
+      "kind": "hm_esl",
+      "w": 1200,
+      "h": 800,
+      "bg": "#FFFFFF",
+      "accent": "#0B5D3B",
+      "ink": "#14161C",
+      "soft": "#E7F0E4",
+      "note": "매대 쇼카드 가로 · ESL풍 16:10",
+      "cats": [
+        "industry",
+        "warehouse"
+      ],
+      "badgeDefault": "오늘의 특가"
+    },
+    {
+      "id": "hm_esl_port",
+      "name": "미니 쇼카드 세로",
+      "kind": "hm_esl",
+      "w": 800,
+      "h": 1200,
+      "bg": "#FFFFFF",
+      "accent": "#C8102E",
+      "ink": "#14161C",
+      "soft": "#FDECEC",
+      "note": "매대 쇼카드 세로 · ESL풍 2:3",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "오늘의 특가"
+    },
+    {
+      "id": "hm_endcap",
+      "name": "엔드캡 대형 가격표",
+      "kind": "hm_endcap",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#E11D2E",
+      "accent": "#FFD400",
+      "ink": "#FFFFFF",
+      "soft": "#B31322",
+      "note": "매대 끝 대형 · 초대형 노란 가격",
+      "cats": [
+        "warehouse",
+        "weekly"
+      ],
+      "badgeDefault": "엔드캡 특가"
+    },
+    {
+      "id": "pick_today",
+      "name": "오늘의 추천 Pick",
+      "kind": "pick_today",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFF7E8",
+      "accent": "#D97706",
+      "ink": "#1C1917",
+      "soft": "#FDEBC8",
+      "note": "점장 추천 카드 · 따뜻한 옐로·브라운",
+      "cats": [
+        "compare"
+      ],
+      "badgeDefault": "오늘의 추천"
+    },
+    {
+      "id": "meat_grade",
+      "name": "정육 등급·부위",
+      "kind": "meat_grade",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBF6F2",
+      "accent": "#9F1239",
+      "ink": "#1C1917",
+      "soft": "#F1E4DD",
+      "note": "1등급 방패 · 부위 강조 · 100g당",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "오늘 손질"
+    },
+    {
+      "id": "fish_auction",
+      "name": "수산 당일경매",
+      "kind": "fish_auction",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#ECFAF8",
+      "accent": "#0E7490",
+      "ink": "#0B2B33",
+      "soft": "#D3F0F3",
+      "note": "당일 경매 · 회·구이 · 100g당",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "당일 경매"
+    },
+    {
+      "id": "fruit_brix",
+      "name": "청과 당도 브릭스",
+      "kind": "fruit_brix",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#F4FBE8",
+      "accent": "#2E7D32",
+      "ink": "#17321A",
+      "soft": "#E0F1D2",
+      "note": "산지 · 당도 게이지 · 청과 특화",
+      "cats": [
+        "industry",
+        "fresh"
+      ],
+      "badgeDefault": "당도 선별"
+    },
+    {
+      "id": "bakery_deli",
+      "name": "베이커리 갓 구운",
+      "kind": "bakery_deli",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBF3E4",
+      "accent": "#8B4513",
+      "ink": "#2E1F12",
+      "soft": "#F0E0C8",
+      "note": "갓 구운 · 굽는 시간 표기 · 델리",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "갓 구운"
+    },
+    {
+      "id": "drink_box",
+      "name": "가공·음료 박스 묶음",
+      "kind": "drink_box",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#EFF6FF",
+      "accent": "#1D4ED8",
+      "ink": "#172554",
+      "soft": "#DBEAFE",
+      "note": "박스·묶음 · 개당 체감가",
+      "cats": [
+        "industry",
+        "bundle"
+      ],
+      "badgeDefault": "박스 특가"
+    },
+    {
+      "id": "refill_large",
+      "name": "생활용품 대용량 리필",
+      "kind": "refill_large",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#F0FDF4",
+      "accent": "#047857",
+      "ink": "#064E3B",
+      "soft": "#D1FAE5",
+      "note": "대용량 리필 · 단위가격 강조",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "대용량 리필"
+    },
+    {
+      "id": "dusk_sticker",
+      "name": "마감 떨이 노란딱지",
+      "kind": "dusk_sticker",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#1B2430",
+      "accent": "#FFD400",
+      "ink": "#FFFFFF",
+      "soft": "#2A3645",
+      "note": "해질녘 · 노란 딱지 · 떨이",
+      "cats": [
+        "flash"
+      ],
+      "badgeDefault": "해질녘 떨이"
+    },
+    {
+      "id": "gift_premium",
+      "name": "명절 선물세트",
+      "kind": "gift_premium",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#0B1B3A",
+      "accent": "#D4AF37",
+      "ink": "#FFFFFF",
+      "soft": "#13295A",
+      "note": "프리미엄 네이비·골드 · 선물세트",
+      "cats": [
+        "industry"
+      ],
+      "badgeDefault": "선물세트"
+    },
+    {
+      "id": "open_clearance",
+      "name": "오픈·재고정리",
+      "kind": "open_clearance",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFF8E1",
+      "accent": "#D92D20",
+      "ink": "#1A1A1A",
+      "soft": "#FFE9C7",
+      "note": "재고정리·오픈 · 줄무늬 · 한정",
+      "cats": [
+        "weekly",
+        "flash"
+      ],
+      "badgeDefault": "재고정리"
     }
   ]
 }

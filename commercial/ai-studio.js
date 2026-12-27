@@ -53,6 +53,7 @@ function currentPop() {
 
 /* ── ① 카피 ─────────────────────────────────────────────── */
 async function runCopy() {
+  if (!gateCheck('AI 문구 추천')) return;
   const btn = qs('#btnAiVariants');
   const box = qs('#aiCopyResults');
   if (!box) return;
@@ -140,6 +141,7 @@ function renderParsed() {
 }
 
 async function runParse() {
+  if (!gateCheck('AI 품목 정리')) return;
   const ta = qs('#aiParseText');
   const box = qs('#aiParseResult');
   const btn = qs('#btnAiParse');
@@ -169,6 +171,7 @@ async function runParse() {
 
 /* ── ③ 디자인 추천 ─────────────────────────────────────── */
 async function runDesign() {
+  if (!gateCheck('AI 디자인 추천')) return;
   const box = qs('#aiDesignBox');
   const btn = qs('#btnAiDesign');
   if (!box) return;
@@ -211,6 +214,14 @@ function boot() {
   qs('#btnAiVariants') && qs('#btnAiVariants').addEventListener('click', runCopy);
   qs('#btnAiParse') && qs('#btnAiParse').addEventListener('click', runParse);
   qs('#btnAiDesign') && qs('#btnAiDesign').addEventListener('click', runDesign);
+}
+
+/* 상용화 게이트 — app.js 의 commercialGate(평생무료 회원·관리자 통과, 미리보기 → 가입 안내, 만료 → 유료 전환 안내)를 우선 사용 */
+function gateCheck(action) {
+  const b = window.__mpstudio;
+  if (b && typeof b.gate === 'function') return b.gate(action);
+  if (window.__mpsGate && typeof window.__mpsGate.check === 'function') return window.__mpsGate.check(action);
+  return true;
 }
 
 document.addEventListener('DOMContentLoaded', boot);

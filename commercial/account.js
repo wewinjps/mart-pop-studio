@@ -21,6 +21,7 @@
  *   - 결제·청구 요청은 이 파일 어디에도 없다.
  * ============================================================ */
 import { detectLocale, detectCurrency, formatMoney, setLocale, setCurrency } from './i18n.js';
+import { BILLING_CONFIG, computeBillingState, billingReady, checkoutHref, readPreviewParam } from './billing-config.js';
 
 const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
@@ -32,12 +33,15 @@ let lang = detectLocale();
 let cur = detectCurrency(lang);
 let me = null;
 let saves = [];
+/* v3 상용화 전환 상태 — 서버 /account/me 응답(trial_days_left·plan·trial_over)이 유일한 기준 */
+const PREVIEW_BILLING = readPreviewParam();
+let bill = computeBillingState({ me: null, preview: PREVIEW_BILLING });
 
 /* ── 문구 ───────────────────────────────────────────────── */
 const T = {
   ko: {
-    bannerTitle: '🎁 신규 가입 3개월(90일) 무료',
-    bannerSub: '아이디·비밀번호만 만들면 90일 동안 전 기능을 무료로 씁니다. 복구용 이메일(선택)은 찾기 전용이고 광고는 0건입니다.',
+    bannerTitle: '🎁 회원가입 필수 · 신규 가입 3개월(90일) 무료',
+    bannerSub: '상용화 버전은 회원가입 후 이용합니다. 아이디·비밀번호만 만들면 90일 동안 전 기능을 무료로 쓰고, 복구용 이메일(선택)은 찾기 전용·광고 0건입니다. 가입 없이 저장·다운로드·인쇄·AI·고객관리는 할 수 없습니다.',
     bannerCta: '3개월 무료 바로 시작',
     bannerLogin: '이미 계정이 있나요? 로그인',
     bannerPrice: '월 9,900원 (기존 19,900원) · 연 108,900원',
@@ -173,8 +177,8 @@ const T = {
     enter: '입장'
   },
   en: {
-    bannerTitle: '🎁 New sign-up: 3 months (90 days) free',
-    bannerSub: 'Pick an ID and password and use every feature free for 90 days. A recovery email (optional) is used only to find your account — zero ads.',
+    bannerTitle: '🎁 Sign-up required · 3 months (90 days) free',
+    bannerSub: 'The commercial version requires an account. Pick an ID and password and use every feature free for 90 days. Saving, downloads, printing, AI photos and customer lists require sign-up.',
     bannerCta: 'Start 3 months free',
     bannerLogin: 'Already have an account? Log in',
     bannerPrice: '₩9,900/mo (was ₩19,900) · ₩108,900/yr',
@@ -308,8 +312,8 @@ const T = {
     enter: 'Enter'
   },
   ja: {
-    bannerTitle: '🎁 新規登録から3か月（90日間）無料',
-    bannerSub: 'IDとパスワードだけで、90日間すべての機能を無料で使えます。復旧用メール（任意）はアカウント探し専用・広告0件。',
+    bannerTitle: '🎁 会員登録必須 · 新規登録から3か月（90日間）無料',
+    bannerSub: '商用版は会員登録後ご利用いただけます。IDとパスワードだけで90日間すべての機能が無料。保存・ダウンロード・印刷・AI・顧客管理は登録が必要です。',
     bannerCta: '3か月無料で始める',
     bannerLogin: 'アカウントをお持ちですか？ ログイン',
     bannerPrice: '月9,900ウォン（旧19,900）・年108,900ウォン',
@@ -443,13 +447,124 @@ const T = {
     enter: '入場'
   }
 };
-const t = (k) => (T[lang] && T[lang][k] != null ? T[lang][k] : T.ko[k]);
+/* v3 추가 문구 — 상용화 전환 게이트 (한국어/English/日本語) */
+const X = {
+  ko: {
+    chipJoin: '3개월 무료 가입',
+    billTrial: '무료 체험 D-{n} · 3개월(90일) 무료 체험 중',
+    billExpTitle: '⏳ 무료 체험이 {n}일 남았어요',
+    billExpSub: '유료 전환 시 월 {m} / 연 {y} (월 {pm}꼴 · 부가세 포함) · 체험이 끝나도 저장한 POP는 그대로 보관·백업됩니다.',
+    billEndTitle: '🔒 무료 체험이 종료되었어요',
+    billEndSub: '저장한 POP는 삭제되지 않고 그대로 보관·백업됩니다. 새 제작·다운로드·인쇄는 유료 플랜 전환 후 이용할 수 있어요.',
+    billGraceTitle: '🔒 무료 체험 기간이 끝났어요 (유예 기간)',
+    billBtnPricing: '요금제 보기',
+    billBtnUp: '유료 플랜 전환 안내',
+    billPreviewTag: '미리보기 ?preview_billing={v} · 실제 권한과 무관',
+    upTitle: '유료 플랜 전환 안내',
+    upLead: '무료 체험 3개월(90일)이 끝났습니다. 저장한 POP는 삭제되지 않고 그대로 보관되며, 보관함에서 크게 보기와 이미지 백업을 계속 하실 수 있습니다.',
+    upAction: '지금 하려는 작업: {a} — 새 제작·다운로드·인쇄는 유료 플랜 전환 후 이용할 수 있습니다.',
+    upMonthly: '월간 플랜',
+    upAnnual: '연간 플랜',
+    upPer: '부가세 포함',
+    upAnnualNote: '월 {m}꼴 · 1개월 무료',
+    upOpen: '법인 설립·통신판매업 신고 후 정식 결제 오픈 예정 · 현재 연장·문의는 고객센터로',
+    upEntity: '결제 운영 예정: 주식회사 선행 (2027-01-02 설립 예정) · 통신판매업 신고 후 PG 결제(토스페이먼츠/포트원) 연결',
+    upPayMonthly: '월간 결제',
+    upPayAnnual: '연간 결제',
+    upSupport: '고객센터 문의',
+    upClose: '닫기',
+    upNoCharge: '자동 결제·자동 청구 없음 — 본인이 동의해 결제할 때만 유료로 전환됩니다.',
+    upPricing: '요금제 자세히',
+    panelExpiredNote: '무료 체험이 종료되었어요. 저장한 POP는 보관함에서 그대로 보거나 이미지로 백업할 수 있고, 새 제작·다운로드·인쇄는 유료 플랜 전환 후 가능합니다.',
+    panelPlanPaid: '유료 플랜 이용 중',
+    panelPlanFree: '평생 무료 승인 마트',
+    signReasonLead: '🔒 {a} 회원가입 후 이용할 수 있어요.',
+    signReasonSub: '아이디·비밀번호만 만들면 3개월(90일) 동안 무료로 저장·다운로드·인쇄·AI·고객관리를 모두 쓸 수 있습니다.',
+    libBackup: '⬇ 이미지 백업',
+    libLockedNote: '무료 체험이 끝나도 보관함의 POP는 그대로 볼 수 있고, 이미지 백업도 계속 됩니다. 인쇄·편집은 유료 플랜 전환 후 가능합니다.',
+    libBackupDone: 'POP 이미지를 백업했습니다.',
+    pricePayNote: '요금제를 선택하면 결제 페이지로 이동합니다. 결제 전 약관·환불 조건을 확인하실 수 있습니다.'
+  },
+  en: {
+    chipJoin: 'Start free',
+    billTrial: 'Free trial D-{n} · 3-month (90-day) trial',
+    billExpTitle: '⏳ {n} days left in your free trial',
+    billExpSub: 'Paid plans: {m}/mo or {y}/yr ({pm}/mo equivalent, VAT incl.). Saved POPs stay safe and can always be viewed and backed up.',
+    billEndTitle: '🔒 Your free trial has ended',
+    billEndSub: 'Saved POPs are kept and can still be viewed and backed up. New POPs, downloads and printing need a paid plan.',
+    billGraceTitle: '🔒 Your free trial has ended (grace period)',
+    billBtnPricing: 'See plans',
+    billBtnUp: 'Upgrade info',
+    billPreviewTag: 'Preview ?preview_billing={v} · does not change real permissions',
+    upTitle: 'Upgrade your plan',
+    upLead: 'Your 3-month (90-day) free trial has ended. Your saved POPs are not deleted — you can still view them and back them up as images from the library.',
+    upAction: 'Action: {a} — creating, downloading and printing require a paid plan.',
+    upMonthly: 'Monthly',
+    upAnnual: 'Annual',
+    upPer: 'VAT included',
+    upAnnualNote: '{m}/mo · one month free',
+    upOpen: 'Paid checkout opens after the corporation and e-commerce registration are complete. For extensions, contact support.',
+    upEntity: 'Planned operator: 주식회사 선행 (corporation planned for 2027-01-02) · PG checkout after e-commerce registration',
+    upPayMonthly: 'Pay monthly',
+    upPayAnnual: 'Pay annually',
+    upSupport: 'Contact support',
+    upClose: 'Close',
+    upNoCharge: 'No automatic billing — you are charged only after you agree and pay.',
+    upPricing: 'Plan details',
+    panelExpiredNote: 'Your trial has ended. Saved POPs remain viewable and downloadable from the library; new POPs, printing and editing need a paid plan.',
+    panelPlanPaid: 'Paid plan',
+    panelPlanFree: 'Free for life (approved store)',
+    signReasonLead: '🔒 {a} is available after signing up.',
+    signReasonSub: 'An ID and password give you 3 months (90 days) free — saving, downloads, printing, AI and customer lists included.',
+    libBackup: '⬇ Image backup',
+    libLockedNote: 'Even after the trial ends, library POPs can be viewed and backed up as images. Printing and editing need a paid plan.',
+    libBackupDone: 'POP image backed up.',
+    pricePayNote: 'Choosing a plan opens the checkout page. You can review the terms and refund policy before paying.'
+  },
+  ja: {
+    chipJoin: '3か月無料登録',
+    billTrial: '無料体験 D-{n} · 3か月（90日）無料体験中',
+    billExpTitle: '⏳ 無料体験はあと{n}日です',
+    billExpSub: '有料プラン: 月{m}・年{y}（月{pm}相当・税込）· 体験終了後も保存したPOPはそのまま保管・バックアップできます。',
+    billEndTitle: '🔒 無料体験が終了しました',
+    billEndSub: '保存したPOPは削除されず、閲覧・画像バックアップは引き続き可能です。新規作成・ダウンロード・印刷は有料プランへの切り替えが必要です。',
+    billGraceTitle: '🔒 無料体験期間が終了しました（猶予期間）',
+    billBtnPricing: '料金プラン',
+    billBtnUp: '有料プラン案内',
+    billPreviewTag: 'プレビュー ?preview_billing={v} · 実際の権限とは無関係',
+    upTitle: '有料プランへの切り替え',
+    upLead: '3か月（90日間）の無料体験が終了しました。保存したPOPは削除されず、保管庫から大きく見る・画像バックアップが引き続きできます。',
+    upAction: '現在の操作: {a} — 新規作成・ダウンロード・印刷は有料プランへの切り替え後にご利用いただけます。',
+    upMonthly: '月額プラン',
+    upAnnual: '年額プラン',
+    upPer: '税込',
+    upAnnualNote: '月{m}相当 · 1か月無料',
+    upOpen: '法人設立・通信販売業届出の完了後に正式決済を開始予定です。延長・お問い合わせはサポートまで。',
+    upEntity: '決済運営予定: 주식회사 선행（2027-01-02 設立予定）· 通信販売業届出後にPG決済を接続',
+    upPayMonthly: '月額で支払う',
+    upPayAnnual: '年額で支払う',
+    upSupport: 'サポートに問い合わせ',
+    upClose: '閉じる',
+    upNoCharge: '自動課金・自動請求はありません — 本人が同意して支払ったときだけ有料に切り替わります。',
+    upPricing: '料金の詳細',
+    panelExpiredNote: '無料体験が終了しました。保存したPOPは保管庫から閲覧・画像バックアップが可能で、新規作成・印刷・編集は有料プランが必要です。',
+    panelPlanPaid: '有料プラン利用中',
+    panelPlanFree: '永久無料の承認店舗',
+    signReasonLead: '🔒 {a} は会員登録後にご利用いただけます。',
+    signReasonSub: 'IDとパスワードだけで3か月（90日）無料。保存・ダウンロード・印刷・AI・顧客管理すべて使えます。',
+    libBackup: '⬇ 画像バックアップ',
+    libLockedNote: '無料体験終了後も保管庫のPOPは閲覧・画像バックアップできます。印刷・編集は有料プランが必要です。',
+    libBackupDone: 'POP画像をバックアップしました。',
+    pricePayNote: 'プランを選ぶと決済ページに移動します。決済前に規約・返金条件をご確認いただけます。'
+  }
+};
+const t = (k) => (X[lang] && X[lang][k] != null ? X[lang][k] : (T[lang] && T[lang][k] != null ? T[lang][k] : T.ko[k]));
 
 /* ── 금액 ─────────────────────────────────────────────────
  * 2026-12-27 개편 기준 — KRW [월 9,900 · 연 108,900(월×11) · 매장 추가 9,900]
  * 해외 통화도 같은 공식(연간 = 월 × 11)으로 비례 조정했다(1차 환산 후 반올림). */
 const PRICES = {
-  KRW: [9900, 108900, 9900], USD: [799, 8789, 799], JPY: [1140, 12540, 1140],
+  KRW: [BILLING_CONFIG.monthly, BILLING_CONFIG.annual, BILLING_CONFIG.storeAddon], USD: [799, 8789, 799], JPY: [1140, 12540, 1140],
   EUR: [699, 7689, 699], GBP: [599, 6589, 599], TWD: [229, 2519, 229],
   SGD: [990, 10890, 990], AUD: [1099, 12089, 1099], CAD: [1049, 11539, 1049],
   THB: [24900, 273900, 24900], VND: [189000, 2079000, 189000], IDR: [114000, 1254000, 114000]
@@ -569,7 +684,9 @@ function injectCss() {
   .mpEmailBox .row2 button{flex:1;border-radius:9px;padding:9px 6px;font-weight:800;font-size:12px;cursor:pointer;border:1px solid #14161C;background:#fff;color:#14161C}
   .mpEmailBox .row2 button.pri{background:#14161C;color:#fff;border-color:#14161C}
   .mpLib{display:grid;gap:10px;max-height:52vh;overflow:auto;margin-top:10px}
-  .mpCard{display:flex;gap:10px;align-items:center;border:1px solid #E7E3DC;border-radius:12px;padding:8px}
+  .mpCard{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border:1px solid #E7E3DC;border-radius:12px;padding:8px}
+  .mpCardBtns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex-basis:100%;border-top:1px dashed #EFEAE2;padding-top:6px}
+  .mpCardBtns button{flex:0 0 auto}
   .mpCard img{width:56px;height:74px;object-fit:cover;border-radius:6px;background:#F4F0E9;flex:none}
   .mpCard .nm{flex:1;min-width:0;font-size:12.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .mpCard .dt{font-size:10.5px;color:#79808F;font-weight:600}
@@ -614,12 +731,146 @@ function renderBanner() {
   box.hidden = !!me;
 }
 
-/* ── 상단 계정 칩 ───────────────────────────────────────── */
+/* ── v3 상용화 전환 상태 · 배너 · 게이트 ─────────────────── */
+function getBill() { return computeBillingState({ me, preview: PREVIEW_BILLING, cfg: BILLING_CONFIG }); }
+function refreshBill() {
+  bill = getBill();
+  renderBanners();
+  renderChip();
+  try { window.dispatchEvent(new CustomEvent('mps:billing', { detail: { ...bill, username: me ? me.username : null } })); } catch (e) { /* 무시 */ }
+  return bill;
+}
+function billingPrices() {
+  const [pm, py] = PRICES[cur] || PRICES.KRW;
+  return { pm, py, pmPer: Math.round(py / 12) };
+}
+function previewTagEl() {
+  return el('span', 'mp-bill-tag', t('billPreviewTag').replace('{v}', PREVIEW_BILLING || bill.stage));
+}
+
+/* 상단 얇은 배지(D-90~D-15) · D-14~D-1 전환 예고 · D-0 만료 배너 */
+function renderBanners() {
+  const host = qs('#mpBillingBanners');
+  if (!host) return;
+  host.textContent = '';
+  const st = bill;
+  if (!me && !st.preview) return;
+  const { pm, py, pmPer } = billingPrices();
+
+  if (st.stage === 'trial') {
+    const bar = el('div', 'mp-bill-bar');
+    const inr = el('div', 'mp-bill-in');
+    inr.appendChild(el('span', 'mp-bill-ic', '🎁'));
+    inr.appendChild(el('span', null, t('billTrial').replace('{n}', String(st.daysLeft))));
+    if (st.preview) inr.appendChild(previewTagEl());
+    inr.appendChild(el('span', 'mp-bill-sp'));
+    const pb = el('button', 'mp-bill-btn', t('billBtnPricing'));
+    pb.type = 'button'; pb.onclick = () => openPricing();
+    inr.appendChild(pb);
+    bar.appendChild(inr); host.appendChild(bar);
+    return;
+  }
+  if (st.stage === 'expiring') {
+    const w = el('div', 'mp-bill-warn');
+    const inr = el('div', 'mp-bill-in');
+    const copy = el('div', 'mp-bill-copy');
+    copy.appendChild(el('b', null, t('billExpTitle').replace('{n}', String(st.daysLeft))));
+    copy.appendChild(el('span', null, t('billExpSub').replace('{m}', money(pm)).replace('{y}', money(py)).replace('{pm}', money(pmPer))));
+    if (st.preview) copy.appendChild(previewTagEl());
+    inr.appendChild(copy);
+    inr.appendChild(el('span', 'mp-bill-sp'));
+    const b1 = el('button', 'mp-bill-btn dark', t('billBtnUp'));
+    b1.type = 'button'; b1.onclick = () => openUpgradeModal('');
+    const b2 = el('button', 'mp-bill-btn pri', t('billBtnPricing'));
+    b2.type = 'button'; b2.onclick = () => openPricing();
+    inr.appendChild(b1); inr.appendChild(b2);
+    w.appendChild(inr); host.appendChild(w);
+    return;
+  }
+  if (st.stage === 'expired' || st.stage === 'grace') {
+    const w = el('div', 'mp-bill-warn expired');
+    const inr = el('div', 'mp-bill-in');
+    const copy = el('div', 'mp-bill-copy');
+    copy.appendChild(el('b', null, st.stage === 'grace' ? t('billGraceTitle') : t('billEndTitle')));
+    copy.appendChild(el('span', null, t('billEndSub')));
+    if (st.preview) copy.appendChild(previewTagEl());
+    inr.appendChild(copy);
+    inr.appendChild(el('span', 'mp-bill-sp'));
+    const b1 = el('button', 'mp-bill-btn pri', t('billBtnUp'));
+    b1.type = 'button'; b1.onclick = () => openUpgradeModal('');
+    const b2 = el('button', 'mp-bill-btn dark', t('billBtnPricing'));
+    b2.type = 'button'; b2.onclick = () => openPricing();
+    inr.appendChild(b1); inr.appendChild(b2);
+    w.appendChild(inr); host.appendChild(w);
+  }
+}
+
+/* D-0 만료 — 유료 플랜 전환 안내 모달 (PG 오픈 전엔 정직하게 '준비 중' 안내만) */
+function openUpgradeModal(action) {
+  const { box, close } = modal();
+  box.appendChild(el('h2', null, t('upTitle')));
+  box.appendChild(el('p', 'mpUpLead', t('upLead')));
+  if (action) {
+    const a = el('div', 'mpReason');
+    a.textContent = t('upAction').replace('{a}', action);
+    box.appendChild(a);
+  }
+  const { pm, py, pmPer } = billingPrices();
+  const plans = el('div', 'mpUpPlans');
+  const mk = (name, amt, note, rec) => {
+    const c = el('div', 'mpUpPlan' + (rec ? ' rec' : ''));
+    c.appendChild(el('em', null, name));
+    c.appendChild(el('b', null, money(amt)));
+    c.appendChild(el('small', null, note));
+    return c;
+  };
+  plans.appendChild(mk(t('upMonthly'), pm, t('upPer') + ' · ' + t('perMonth'), true));
+  plans.appendChild(mk(t('upAnnual'), py, t('upAnnualNote').replace('{m}', money(pmPer)) + ' · ' + t('perYear'), false));
+  box.appendChild(plans);
+
+  if (billingReady()) {
+    /* 2027-01-02 ㈜선행 설립 + 통신판매업 신고 + PG 계약 후 enabled:true·checkoutUrl 채우면 자동 활성화 */
+    const row = el('div', 'mpUpRow');
+    const m = el('button', 'pri', t('upPayMonthly')); m.type = 'button';
+    m.onclick = () => { location.href = checkoutHref('monthly', me ? me.username : ''); };
+    const y = el('button', null, t('upPayAnnual')); y.type = 'button';
+    y.onclick = () => { location.href = checkoutHref('annual', me ? me.username : ''); };
+    row.appendChild(m); row.appendChild(y);
+    box.appendChild(row);
+  } else {
+    const n = el('div', 'mpUpNote');
+    n.appendChild(el('b', null, t('upOpen')));
+    n.appendChild(document.createElement('br'));
+    n.appendChild(document.createTextNode(t('upEntity')));
+    box.appendChild(n);
+  }
+  box.appendChild(el('p', 'hint', t('upNoCharge')));
+
+  const act = el('div', 'mpUpRow');
+  const pricing = el('button', null, t('upPricing')); pricing.type = 'button';
+  pricing.onclick = () => { close(); openPricing(); };
+  const support = el('button', 'pri', t('upSupport')); support.type = 'button';
+  support.onclick = () => { contactSupport(); };
+  act.appendChild(pricing); act.appendChild(support);
+  box.appendChild(act);
+  const closeB = el('button', 'switch', t('upClose')); closeB.type = 'button'; closeB.onclick = close;
+  box.appendChild(closeB);
+}
+
+function contactSupport() {
+  const addr = BILLING_CONFIG.supportEmail || 'wewinjps@gmail.com';
+  const subj = encodeURIComponent('[마트팝 프로] 유료 플랜 연장·전환 문의');
+  const body = encodeURIComponent(`마트팝 프로 유료 플랜 문의\n· 아이디: ${me ? me.username : '(미로그인)'}\n· 무료 체험 상태: ${bill.stage} (D-${bill.daysLeft == null ? 0 : bill.daysLeft})\n· 문의 내용: `);
+  try { location.href = `mailto:${addr}?subject=${subj}&body=${body}`; } catch (e) { /* 무시 */ }
+}
+
+/* 상단 계정 칩 (데스크톱) / 플로팅 버튼 (모바일) */
 function renderChip() {
   const mob = window.innerWidth <= 620;
   const bar = qs('.topbar-in');
   if (!bar) return;
   const top = qs('#mpAcct'), fab = qs('#mpFab');
+  const st = bill;
   if (mob) {
     if (top) top.remove();
     let f = fab;
@@ -631,9 +882,10 @@ function renderChip() {
     f.textContent = '';
     f.appendChild(document.createTextNode('👤'));
     if (me) {
-      const bd = el('span', 'bd', me.trial_over ? '!' : 'D-' + me.trial_days_left);
-      f.appendChild(bd);
-    }
+      const bdTxt = st.stage === 'active' ? (st.paid ? '유료' : '무료') : (st.locked ? '!' : 'D-' + st.daysLeft);
+      f.appendChild(el('span', 'bd', bdTxt));
+      f.dataset.plan = st.stage === 'active' ? 'paid' : (st.locked ? 'trial_over' : 'trial');
+    } else { f.dataset.plan = 'none'; }
     return;
   }
   if (fab && !mob) fab.remove();
@@ -644,21 +896,52 @@ function renderChip() {
     bar.appendChild(b);
   }
   b.textContent = '';
-  const dot = el('span', 'dot');
-  b.appendChild(dot);
+  b.appendChild(el('span', 'dot'));
   if (!me) {
     b.dataset.plan = 'none';
-    b.appendChild(document.createTextNode(t('chipLogin')));
-  } else if (me.trial_over) {
+    b.appendChild(document.createTextNode(t('chipJoin')));
+  } else if (st.stage === 'active') {
+    b.dataset.plan = 'paid';
+    const lbl = st.paid ? (lang === 'ko' ? '유료 플랜' : lang === 'ja' ? '有料プラン' : 'Paid plan')
+      : (lang === 'ko' ? '평생 무료' : lang === 'ja' ? '永久無料' : 'Free for life');
+    b.appendChild(document.createTextNode(lbl));
+  } else if (st.locked) {
     b.dataset.plan = 'trial_over';
     b.appendChild(document.createTextNode(t('chipOver')));
   } else {
     b.dataset.plan = 'trial';
-    b.appendChild(document.createTextNode(t('chipTrial').replace('{n}', String(me.trial_days_left))));
+    b.appendChild(document.createTextNode(t('chipTrial').replace('{n}', String(st.daysLeft))));
   }
 }
 
+/* 상용화 게이트 API — app.js · flyer · a4 · fax · ai-studio 가 호출 */
+try {
+  window.__mpsGate = {
+    state: () => ({ ...bill, hasAccount: !!me, username: me ? me.username : null, billingReady: billingReady(), config: BILLING_CONFIG }),
+    /* 허용이면 true. 계정이 없으면 3개월 무료 간편가입 모달, 만료면 유료 전환 모달을 띄우고 false. */
+    check(action) {
+      const label = action || '저장·다운로드·인쇄';
+      if (!me) { openAuth('signup', { reason: label }); return false; }
+      bill = getBill();
+      if (bill.locked) { openUpgradeModal(label); return false; }
+      return true;
+    },
+    requireAccount() { if (!me) { openAuth('signup', { reason: '계정' }); return false; } return true; },
+    openUpgrade: (a) => openUpgradeModal(a || ''),
+    openSignup: (a) => openAuth('signup', { reason: a || '' }),
+    openPricing: () => openPricing(),
+    refresh: () => refreshBill()
+  };
+} catch (e) { /* 무시 */ }
+
 /* ── 모달 뼈대 ──────────────────────────────────────────── */
+/* 한국어 조사 은/는 자동 선택 — 마지막 글자에 받침이 있으면 은, 없으면 는 */
+function koParticle(word) {
+  const t = String(word || '').replace(/[\s)\]}>」』"']+$/, '');
+  const ch = t.charCodeAt(t.length - 1);
+  if (ch >= 0xAC00 && ch <= 0xD7A3) return ((ch - 0xAC00) % 28) ? '은' : '는';
+  return '는';
+}
 function modal(onClose) {
   const mask = el('div', 'mpMask');
   const box = el('div', 'mpBox');
@@ -734,10 +1017,10 @@ function showRecoveryCode(code, opts = {}) {
 }
 
 /* ── 탭형 가입/로그인/찾기 모달 ─────────────────────────── */
-function openAuth(mode = 'signup') {
+function openAuth(mode = 'signup', opts = {}) {
   const { box, close } = modal();
   let tab = mode === 'find' ? 'find' : (mode === 'login' ? 'login' : 'signup');
-  const ctx = { close, switchTab: (m) => { tab = m; draw(); } };
+  const ctx = { close, switchTab: (m) => { tab = m; draw(); }, reason: opts && opts.reason ? String(opts.reason) : '' };
   const draw = () => {
     box.textContent = '';
     const x = el('button', 'mpX', '✕'); x.type = 'button'; x.onclick = close; box.appendChild(x);
@@ -750,6 +1033,15 @@ function openAuth(mode = 'signup') {
       tabs.appendChild(b);
     });
     box.appendChild(tabs);
+    if (tab === 'signup' && ctx.reason) {
+      const r = el('div', 'mpReason'); r.id = 'mpSignReason';
+      const rc = ctx.reason;
+      const rl = lang === 'ko' ? rc + koParticle(rc) : rc;
+      r.appendChild(el('b', null, t('signReasonLead').replace('{a}', rl)));
+      r.appendChild(document.createElement('br'));
+      r.appendChild(document.createTextNode(t('signReasonSub')));
+      box.appendChild(r);
+    }
     if (tab === 'signup') renderSignup(box, ctx);
     else if (tab === 'find') renderFind(box, ctx);
     else renderLogin(box, ctx);
@@ -1052,8 +1344,9 @@ function openResetModal(token) {
 }
 
 function afterAuth(msgText) {
-  renderChip(); renderBanner();
-  toast(msgText);
+  refreshBill();
+  renderBanner();
+  if (msgText) toast(msgText);
 }
 
 function toast(text) {
@@ -1072,19 +1365,26 @@ function openPanel() {
   if (!me) return openAuth('login');
   const { box, close } = modal();
   box.appendChild(el('h2', null, t('panelTitle')));
+  bill = getBill();
   const who = el('p', 'sub');
   who.appendChild(document.createTextNode(me.username + ' · '));
-  const plan = el('b', null, me.trial_over ? t('chipOver') : t('panelLeft').replace('{n}', String(me.trial_days_left)));
-  who.appendChild(plan);
+  const planTxt = bill.stage === 'active' ? (bill.paid ? t('panelPlanPaid') : t('panelPlanFree'))
+    : bill.locked ? t('chipOver') : t('panelLeft').replace('{n}', String(bill.daysLeft));
+  who.appendChild(el('b', null, planTxt));
   box.appendChild(who);
-  if (me.trial_over) box.appendChild(el('p', 'hint', t('panelEnded')));
-
+  if (bill.locked) {
+    const note = el('div', 'mpReason'); note.id = 'mpPanelExpiredNote'; note.textContent = t('panelExpiredNote');
+    box.appendChild(note);
+    const up = el('button', 'mpUpGo', t('billBtnUp')); up.type = 'button'; up.id = 'mpPanelUpgrade';
+    up.onclick = () => { close(); openUpgradeModal(''); };
+    box.appendChild(up);
+  }
   const bar = el('div');
   bar.style.cssText = 'height:8px;border-radius:99px;background:#F1EDE6;overflow:hidden;margin:6px 0 10px';
   const fill = el('div');
-  const total = me.trial_days || TRIAL_DAYS_FALLBACK;
-  const pct = Math.max(0, Math.min(100, Math.round((me.trial_days_left / total) * 100)));
-  fill.style.cssText = `height:100%;width:${pct}%;background:#0E7C4A`;
+  const total = bill.trialDays || TRIAL_DAYS_FALLBACK;
+  const pct = bill.stage === 'active' ? 100 : Math.max(0, Math.min(100, Math.round(((bill.daysLeft || 0) / total) * 100)));
+  fill.style.cssText = `height:100%;width:${pct}%;background:${bill.locked ? '#B31322' : '#0E7C4A'}`;
   bar.appendChild(fill); box.appendChild(bar);
 
   /* 새 요금 안내 — 결제 버튼 없음 */
@@ -1136,6 +1436,7 @@ function openPanel() {
     const r = await api('/api/martpop/account/email', { method: 'POST', body: Object.assign({ current_password: cp }, body) });
     if (!r.data || r.data.ok !== true) return emFail((r.data && r.data.error) || t('errNet'));
     me = r.data;
+    refreshBill();
     close();
     openPanel();
     toast(okText);
@@ -1159,7 +1460,7 @@ function openPanel() {
   const out = el('button', null, t('panelLogout'));
   out.onclick = async () => {
     try { await api('/api/martpop/account/logout', { method: 'POST' }); } catch {}
-    setToken(''); me = null; saves = []; close(); renderChip(); renderBanner();
+    setToken(''); me = null; saves = []; close(); refreshBill(); renderBanner();
     window.dispatchEvent(new CustomEvent('mps:signout'));   // 작업실 비우고 새로 시작
   };
   row.appendChild(pricing); row.appendChild(out);
@@ -1170,7 +1471,7 @@ function openPanel() {
 function openPricing() {
   const { box, close } = modal();
   box.appendChild(el('h2', null, t('priceTitle')));
-  box.appendChild(el('p', 'sub', t('priceNote')));
+  box.appendChild(el('p', 'sub', billingReady() ? t('pricePayNote') : t('priceNote')));
   const [m, y, s] = PRICES[cur] || PRICES.KRW;
   const was = WAS[cur] || WAS.KRW;
   const tax = cur === 'USD' || cur === 'CAD' ? t('vatExcl') : t('vatIncl');
@@ -1237,6 +1538,17 @@ function openPricing() {
     go.style.cssText = 'width:100%;margin-top:12px;border:0;border-radius:10px;padding:12px;font-weight:800;background:#E11D2E;color:#fff;cursor:pointer';
     go.onclick = () => { close(); openAuth('signup'); };
     box.appendChild(go);
+  } else if (billingReady()) {
+    const row = el('div', 'mpUpRow');
+    const m = el('button', 'pri', t('upPayMonthly')); m.type = 'button';
+    m.onclick = () => { location.href = checkoutHref('monthly', me.username); };
+    const y = el('button', null, t('upPayAnnual')); y.type = 'button';
+    y.onclick = () => { location.href = checkoutHref('annual', me.username); };
+    row.appendChild(m); row.appendChild(y); box.appendChild(row);
+  } else if (bill.locked) {
+    const up = el('button', 'mpUpGo alt', t('billBtnUp')); up.type = 'button';
+    up.onclick = () => { close(); openUpgradeModal(''); };
+    box.appendChild(up);
   }
 }
 
@@ -1245,6 +1557,8 @@ async function openLibrary() {
   if (!me) return openAuth('login');
   const { box, close } = modal();
   box.appendChild(el('h2', null, t('libTitle')));
+  bill = getBill();
+  if (bill.locked) { const lk = el('div', 'mpReason'); lk.id = 'mpLibLockedNote'; lk.textContent = t('libLockedNote'); box.appendChild(lk); }
   const count = el('p', 'sub', t('libCount').replace('{n}', String(saves.length)).replace('{max}', '20'));
   box.appendChild(count);
   const msg = el('div', 'msg'); box.appendChild(msg);
@@ -1252,6 +1566,7 @@ async function openLibrary() {
   const save = el('button', 'primary', t('libSave'));
   save.style.cssText = 'width:100%;border:0;border-radius:10px;padding:12px;font-weight:800;background:#E11D2E;color:#fff;cursor:pointer;margin:4px 0 10px';
   save.onclick = async () => {
+    if (window.__mpsGate && !window.__mpsGate.check('POP 보관함 저장')) return;
     if (!qs('#screenStudio.on')) { msg.className = 'msg'; msg.textContent = t('capFail'); return; }
     const cv = qs('#popCanvas');
     if (!cv) { msg.className = 'msg'; msg.textContent = t('capFail'); return; }
@@ -1303,6 +1618,7 @@ async function openLibrary() {
       card.appendChild(meta);
       const back = el('button', null, t('libEdit'));
       back.onclick = async () => {
+        if (window.__mpsGate && !window.__mpsGate.check('보관함 POP 편집')) return;
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
         if (!r.data || !r.data.ok) { msg.className = 'msg'; msg.textContent = t('errNet'); return; }
         if (!r.data.settings) { msg.className = 'msg'; msg.textContent = t('libNoSettings'); return; }
@@ -1322,6 +1638,7 @@ async function openLibrary() {
       };
       const pr = el('button', null, t('libPrint'));
       pr.onclick = async () => {
+        if (window.__mpsGate && !window.__mpsGate.check('저장된 POP 인쇄')) return;
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
         if (!r.data || !r.data.ok) { msg.className = 'msg'; msg.textContent = t('errNet'); return; }
         printSaved(r.data.image, r.data.name || 'POP');
@@ -1331,7 +1648,21 @@ async function openLibrary() {
         const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id), { method: 'DELETE' });
         if (r.data && r.data.ok) { msg.className = 'msg ok'; msg.textContent = t('deleted'); await loadSaves(); refreshLib(); }
       };
-      card.appendChild(pr); card.appendChild(back); card.appendChild(open); card.appendChild(del);
+      const bk = el('button', null, t('libBackup') || '⬇ 이미지 백업'); bk.id = 'mpLibBackup_' + s.id;
+      bk.onclick = async () => {
+        const r = await api('/api/martpop/saves/' + encodeURIComponent(s.id));
+        if (!r.data || !r.data.ok || !r.data.image) { msg.className = 'msg'; msg.textContent = t('errNet'); return; }
+        try {
+          const a = document.createElement('a');
+          a.href = r.data.image;
+          a.download = String(r.data.name || s.name || 'POP').replace(/[\\/:*?"<>|\s]+/g, '') + '_POP.jpg';
+          document.body.appendChild(a); a.click(); a.remove();
+          msg.className = 'msg ok'; msg.textContent = t('libBackupDone');
+        } catch (e) { msg.className = 'msg'; msg.textContent = t('errNet'); }
+      };
+      const btns = el('div', 'mpCardBtns');
+      btns.appendChild(pr); btns.appendChild(back); btns.appendChild(open); btns.appendChild(bk); btns.appendChild(del);
+      card.appendChild(btns);
       list.appendChild(card);
     });
   }
@@ -1390,16 +1721,18 @@ function translateScreen() {
   const enter = qs('#btnLogin');
   if (enter) enter.textContent = t('enter');
   const trial = qs('#btnTrial');
-  if (trial) trial.textContent = lang === 'en' ? 'Try one POP without signing up' : '登録なしでPOPを1枚お試し';
+  if (trial) trial.textContent = lang === 'en' ? '👀 Preview designs before sign-up (preview only)' : lang === 'ja' ? '👀 登録前にデザインを見る（プレビューのみ）' : '👀 가입 전 디자인 둘러보기 (미리보기 전용)';
   const reg = qs('#btnRegGuide');
-  if (reg) reg.textContent = lang === 'en' ? '📝 Request store approval' : '📝 店舗承認を申請';
+  if (reg) reg.textContent = lang === 'en' ? '📝 Request association store approval' : lang === 'ja' ? '📝 連合会マートの承認を申請' : '📝 연합회 마트 가입 승인 요청';
 }
 
 /* ── 시작 ───────────────────────────────────────────────── */
 async function boot() {
   injectCss();
   translateScreen();
+  bill = getBill();
   renderBanner();
+  renderBanners();
   renderChip();
   if (REF) { try { localStorage.setItem('mps.ref', REF); } catch {} }
 
@@ -1409,10 +1742,11 @@ async function boot() {
       const r = await api('/api/martpop/account/me');
       if (r.status === 200 && r.data && r.data.ok) {
         me = r.data;
-        renderChip(); renderBanner();
+        refreshBill(); renderBanner();
         window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: 'resume' } }));
       } else if (r.status === 401) {
         setToken('');
+        bill = getBill(); renderBanners(); renderChip();
       }
     } catch { /* 오프라인이어도 앱은 그대로 동작한다 */ }
   }
@@ -1433,9 +1767,11 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
 else boot();
 
 try {
-  window.__mpOpenAuth = (mode) => openAuth(mode || 'signup');
+  window.__mpOpenAuth = (mode, opts) => openAuth(mode || 'signup', opts || {});
   window.__mpAccount = {
     me: () => me, refresh: boot, openPricing: () => openPricing(), openPanel: () => openPanel(),
+    bill: () => bill, state: () => ({ ...bill, hasAccount: !!me }), refreshBill: () => refreshBill(),
+    openUpgrade: (a) => openUpgradeModal(a || ''),
     logout: () => { setToken(''); me = null; location.reload(); }
   };
 } catch (e) { /* 무시 */ }

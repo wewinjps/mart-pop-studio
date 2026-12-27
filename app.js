@@ -21,6 +21,7 @@ import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeaso
 import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
 import { initContacts, openContacts as openContactsScreen } from './contacts.js';
 import { initA4 } from './a4.js';
+import { STICKERS, STICKER_MAP, STICKER_TABS, STICKER_COLORS, drawStickerPreview, stickerHit, stickerBoxPx } from './stickers.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -82,11 +83,12 @@ function renderTopRight() {
   el.innerHTML = '';
   if (state.screen === 'studio' || state.screen === 'flyer') {
     const chip = document.createElement('span');
-    chip.className = 'chip' + (state.mode === 'trial' || state.mode === 'guest' ? ' trial' : '');
+    chip.className = 'chip' + (state.mode === 'trial' || state.mode === 'guest' || state.mode === 'preview' ? ' trial' : '');
     const lbl = state.mode === 'member' ? `${state.name} · 정회원`
       : state.mode === 'account' ? `${state.name} · 마트팝 회원`
       : state.mode === 'admin' ? '관리자 모드'
       : state.mode === 'friend' ? `${state.name} · 지인 모드`
+      : state.mode === 'preview' ? `${state.name} · 미리보기`
       : state.mode === 'guest' ? `${state.name} · 미등록` : `${state.name} · 체험`;
     chip.innerHTML = '<i class="dot"></i><span class="lbl"></span>';
     chip.querySelector('.lbl').textContent = lbl;
@@ -123,6 +125,7 @@ function ensurePopParts() {
   if (!state.pop.event) state.pop.event = { name: '', when: '', note: '', show: true };
   if (typeof state.pop.bgMode !== 'boolean') state.pop.bgMode = false;
   if (!state.pop.bgStyle) state.pop.bgStyle = 'margin';
+  if (!Array.isArray(state.pop.stickers)) state.pop.stickers = [];
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -135,6 +138,7 @@ function makeDefaultPop(name) {
     style: defaultStyle(),
     palette: null,
     bgMode: false, bgStyle: 'margin',
+    stickers: [],
     event: { name: '', when: '', note: '', show: true },
   };
 }
@@ -143,9 +147,30 @@ function makeDefaultPop(name) {
 function modeChipText(mode) {
   if (mode === 'account') return '마트팝 회원 · 3개월 무료';
   if (mode === 'friend') return '지인 모드 · 무제한';
+  if (mode === 'preview') return '미리보기 · 가입 후 이용';
   return mode === 'member' ? '연합회 정회원 · 평생 무료'
     : mode === 'admin' ? '관리자 세션'
-    : mode === 'guest' ? '미등록 · 임시 사용' : '비회원 체험';
+    : mode === 'guest' ? '미등록 · 미리보기' : '비회원 체험';
+}
+
+/* ───────── 상용화 게이트 (2026-12-27 v3) ─────────
+ * · 회원(account)  : 서버 상태(__mpsGate) 기준 — 무료 체험 D-90~D-1 은 허용, D-0 만료는 유료 전환 안내
+ * · 미리보기(preview) / 레거시 비회원(trial·guest) : 디자인 둘러보기만 허용, 저장·다운로드·인쇄·AI·고객관리는 가입 안내
+ * · 승인된 연합회 마트(member) · 관리자(admin) · 지인(friend) : 평생 무료 — 그대로 통과
+ */
+function commercialGate(action) {
+  const label = action || '이 기능';
+  if (state.mode === 'account') {
+    const g = window.__mpsGate;
+    if (g && typeof g.check === 'function') return !!g.check(label);
+    return true;
+  }
+  if (state.mode === 'preview' || state.mode === 'trial' || state.mode === 'guest') {
+    if (typeof window.__mpOpenAuth === 'function') window.__mpOpenAuth('signup', { reason: label });
+    else toast('3개월 무료 회원가입 후 이용할 수 있습니다.');
+    return false;
+  }
+  return true;
 }
 
 function goFlyer() {
@@ -204,6 +229,12 @@ async function enterStudio(mode, name, brn) {
     $('btnRegNotice').hidden = false;
     $('btnRegNotice').textContent = '📝 가입 승인 요청';
     $('btnTrialUpgrade').hidden = false;
+  } else if (mode === 'preview') {
+    $('trialNoticeText').textContent = '미리보기 모드입니다. 틀·디자인 둘러보기만 가능하고, 저장·다운로드·인쇄·AI 사진·고객관리는 3개월 무료 회원가입 후 이용하실 수 있습니다.';
+    $('trialNotice').classList.add('on');
+    if ($('btnRegNotice')) $('btnRegNotice').hidden = true;
+    $('btnTrialUpgrade').hidden = false;
+    $('btnTrialUpgrade').textContent = '🎁 3개월 무료 가입';
   } else if (mode === 'guest') {
     const st = findStoreByName(state.name);
     const pending = !!(st && st.status === 'pending');
@@ -321,6 +352,13 @@ function bindOnce() {
   document.querySelectorAll('#tplModeChips .chip-item').forEach((c) => {
     c.addEventListener('click', () => pickTplMode(c.dataset.tplmode));
   });
+  document.querySelectorAll('#tplCatChips .chip-item').forEach((c) => {
+    c.addEventListener('click', () => { setTplCat(c.dataset.tplcat); toast(`틀 분류 · ${TPL_CAT_LABELS[tplCat] || tplCat}`); });
+  });
+  $('btnJumpSticker')?.addEventListener('click', () => {
+    const p = $('stickerPanel');
+    if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
   $('captainItem')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); captainAuto(); } });
   $('fItem')?.addEventListener('input', syncStockLinks);
   $('btnAi').addEventListener('click', runAiCopy);
@@ -371,12 +409,77 @@ function bindOnce() {
 }
 
 /* ───────── 틀 ───────── */
+/* ───────── v3 · POP 틀 분류 탭 + 무지틀 배경색 스와치 ───────── */
+let tplCat = 'all';
+const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천' };
+function tplCatsOf(t) {
+  if (t && Array.isArray(t.cats) && t.cats.length) return t.cats;
+  if (t && t.cat) return [t.cat];
+  const kind = t && t.kind;
+  if (kind && /^blank/.test(kind)) return ['blank'];
+  if (['tred', 'tyellow', 'tink', 'tstrike', 'tbadge', 'bigprice', 'mart3'].includes(kind)) return ['weekly'];
+  return ['weekly'];
+}
+function tplInCat(t, cat) { return cat === 'all' || tplCatsOf(t).includes(cat); }
+function isBlankTemplate(t) { return !!t && tplCatsOf(t).includes('blank'); }
+const BLANK_SWATCHES = [
+  { bg: '#FFFFFF', accent: '#1A1A1A', ink: '#14161C', soft: '#F4F4F4', name: '화이트' },
+  { bg: '#F8F1E3', accent: '#6B4E2E', ink: '#2B2218', soft: '#EFE4D0', name: '크림' },
+  { bg: '#FFF6C4', accent: '#141414', ink: '#141414', soft: '#FFEFA0', name: '연노랑' },
+  { bg: '#E8F5EC', accent: '#15803D', ink: '#14301F', soft: '#D6EEDD', name: '민트' },
+  { bg: '#E3F0FF', accent: '#1D4ED8', ink: '#16264A', soft: '#D2E4FB', name: '하늘' },
+  { bg: '#FDE7E7', accent: '#C8102E', ink: '#3A1218', soft: '#F9D2D2', name: '핑크' },
+  { bg: '#FFE9CC', accent: '#B45309', ink: '#3A2500', soft: '#FFDCB0', name: '살구' },
+  { bg: '#1E2A25', accent: '#FFE066', ink: '#FFFFFF', soft: '#2A3833', name: '블랙보드' }
+];
+function syncBlankSwatches() {
+  const row = $('blankSwatchRow');
+  if (!row || !state.pop) return;
+  const t = templateById(state.pop.templateId);
+  const on = isBlankTemplate(t);
+  row.hidden = !on;
+  if (!on) return;
+  const box = $('blankSwatches');
+  if (!box) return;
+  if (box.dataset.built !== '1') {
+    box.dataset.built = '1';
+    BLANK_SWATCHES.forEach((sw, i) => {
+      const b = document.createElement('button');
+      b.type = 'button'; b.className = 'swatch'; b.dataset.idx = String(i);
+      b.style.background = sw.bg; b.title = '배경색 · ' + sw.name; b.setAttribute('aria-label', '무지틀 배경색 ' + sw.name);
+      b.addEventListener('click', () => applyBlankSwatch(i));
+      box.appendChild(b);
+    });
+  }
+  const cur = state.pop.palette && state.pop.palette.bg ? String(state.pop.palette.bg).toUpperCase() : String(t.bg || '').toUpperCase();
+  [...box.children].forEach((b) => {
+    const sw = BLANK_SWATCHES[Number(b.dataset.idx)];
+    b.classList.toggle('on', !!sw && sw.bg.toUpperCase() === cur);
+  });
+}
+function applyBlankSwatch(i) {
+  const sw = BLANK_SWATCHES[i];
+  if (!sw || !state.pop) return;
+  if (!isBlankTemplate(templateById(state.pop.templateId))) { toast('무지틀에서만 배경색을 바꿀 수 있습니다.'); return; }
+  state.pop.palette = { bg: sw.bg, accent: sw.accent, ink: sw.ink, soft: sw.soft };
+  syncBlankSwatches(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(`무지틀 배경색: ${sw.name}`);
+}
+function setTplCat(cat) {
+  tplCat = TPL_CAT_LABELS[cat] ? cat : 'all';
+  buildTemplateCards(); refreshThumbs();
+}
+
 function buildTemplateCards() {
+  if (!state.pop) return;
   const box = $('templateRow');
   box.innerHTML = '';
+  const all = allTemplates();
+  const list = all.filter((t) => tplInCat(t, tplCat));
   let sepDone = false;
-  allTemplates().forEach((t) => {
-    if (t.text && !sepDone) {
+  list.forEach((t) => {
+    if (t.text && !sepDone && tplCat === 'all') {
       sepDone = true;
       const sep = document.createElement('div');
       sep.className = 'tpl-sep';
@@ -387,6 +490,7 @@ function buildTemplateCards() {
     b.type = 'button';
     b.className = 'tpl-card' + (state.pop.templateId === t.id ? ' on' : '');
     b.dataset.tpl = t.id;
+    b.title = `${t.name} · ${t.note || ''}`;
     const cv = document.createElement('canvas');
     cv.width = 120; cv.height = Math.round(120 * (t.h / t.w));
     b.appendChild(cv);
@@ -398,13 +502,35 @@ function buildTemplateCards() {
     b.addEventListener('click', () => selectTemplate(t.id));
     box.appendChild(b);
   });
+  if (!list.length) {
+    const em = document.createElement('p'); em.className = 'hint'; em.textContent = '이 분류에 틀을 준비 중입니다.';
+    box.appendChild(em);
+  }
+  document.querySelectorAll('#tplCatChips .chip-item').forEach((b) => {
+    const on = b.dataset.tplcat === tplCat;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  });
+  const cnt = $('tplCatCount');
+  if (cnt) cnt.textContent = `${list.length}종 · 전체 ${all.length}종`;
+  syncBlankSwatches();
 }
 
 function selectTemplate(id) {
   state.pop.templateId = id;
+  const t = templateById(id);
+  if (t && !tplInCat(t, tplCat)) {
+    tplCat = 'all';
+    buildTemplateCards();
+    refreshThumbs();
+    drawStickerOverlay();
+    renderPreview();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    return;
+  }
   document.querySelectorAll('#templateRow .tpl-card').forEach((b) => {
     b.classList.toggle('on', b.dataset.tpl === id);
   });
+  syncBlankSwatches();
   renderPreview();
   window.dispatchEvent(new CustomEvent('mps:pop-changed'));
 }
@@ -640,7 +766,7 @@ async function runSearch() {
 
 /* ✨ AI 생생 이미지로 교체 — 기본 사진이 마음에 안 들 때 한 번에 */
 async function runVivid() {
-  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  if (!commercialGate('AI 생생 이미지')) return;
   const btn = $('btnVivid');
   if (btn && btn.disabled) return;
   const notice = $('vividNotice');
@@ -739,7 +865,7 @@ function pickTplMode(mode) {
 
 async function captainAuto() {
   if (!state.pop) return;
-  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  if (!commercialGate('캡틴 AI 자동 제작')) return;
   const btn = $('btnCaptainAuto');
   if (btn && btn.disabled) return;
   const note = $('captainNote');
@@ -816,6 +942,7 @@ function syncStockLinks() {
 
 /* ───────── 2번 · 올린 사진 캡틴 보강 ───────── */
 async function captainEnhance() {
+  if (!commercialGate('사진 캡틴 보강')) return;
   const btn = $('btnCaptainEnhance');
   if (btn && btn.disabled) return;
   const raw = (state.photo && (state.photo.raw || state.photo.img)) || null;
@@ -888,7 +1015,7 @@ function openGoogleImages() {
 
 /* ───────── AI 문구 ───────── */
 async function runAiCopy() {
-  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  if (!commercialGate('AI 문구')) return;
   const btn = $('btnAi');
   btn.disabled = true;
   $('aiNote').textContent = 'AI가 문구를 만드는 중입니다…';
@@ -1230,6 +1357,7 @@ function bindLayoutTools() {
   syncDragLock();
 
   $('btnContacts')?.addEventListener('click', () => {
+    if (!commercialGate('POS 연락처·고객관리')) return;
     openContactsScreen();
     showScreen('contacts');
   });
@@ -1271,6 +1399,8 @@ function popData() {
     bgStyle: state.pop.bgStyle || 'margin',
     bgImg: state.season && state.season.img ? state.season.img : null,
     style: state.pop.style, event: state.pop.event,
+    palette: state.pop.palette || null,
+    stickers: Array.isArray(state.pop.stickers) ? state.pop.stickers.map((x) => ({ ...x })) : [],
   };
 }
 
@@ -1279,7 +1409,7 @@ let renderRaf = 0, measureTimer = 0, measureSeq = 0;
 function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
-    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event]);
+    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers]);
 }
 
 function renderPreview() {
@@ -1287,6 +1417,7 @@ function renderPreview() {
   cancelAnimationFrame(renderRaf);
   renderRaf = requestAnimationFrame(() => {
     drawPop(canvas, popData(), state.photo.img);
+    drawStickerOverlay();
     scheduleMeasure();
   });
 }
@@ -1323,7 +1454,7 @@ async function measureNow() {
 /* ───────── 저장 ───────── */
 async function savePop() {
   if (!state.pop) return;
-  if (state.mode === 'trial' && trialState().used >= 1) { showUpgrade('blocked'); return; }
+  if (!commercialGate('POP 저장·다운로드')) return;
   let enc = state.encoded;
   if (!enc || enc.key !== popKey()) enc = await measureNow();
   if (!enc || !enc.blob) { toast('저장할 POP를 만들지 못했습니다. 잠시 후 다시 시도해 주세요.'); return; }
@@ -1346,21 +1477,16 @@ async function savePop() {
     item: state.pop.item, templateId: state.pop.templateId, bytes: enc.blob.size, mart: state.name,
     title: `${state.name} · ${state.pop.item} POP` } }));
 
-  if (state.mode === 'trial') {
-    trialConsume(state.name);
-    rememberMart({ name: state.name, brn: '', mode: 'trial' });
-    toast(`체험 POP 저장 완료 · ${kb(enc.blob.size)}`);
-    setTimeout(() => showUpgrade('used'), 1200);
-  } else {
-    toast(`저장 완료 · ${kb(enc.blob.size)} · ${fname}`);
-  }
+  toast(`저장 완료 · ${kb(enc.blob.size)} · ${fname}`);
 }
 
 function resetPop() {
   const keep = state.photo;
   state.pop = makeDefaultPop(state.name);
   state.photo = keep;
+  stkSel = null;
   window.dispatchEvent(new CustomEvent('mps:pop-reset'));
+  syncStickerUi();
   fillFields();
   buildItemChips();
   renderPreview();
@@ -1421,9 +1547,13 @@ function liveSession() {
     /* 임시 사용 중에 관리자가 승인했으면 자동으로 1년 자동 로그인으로 승격 */
     const st = (s.brn && findStore(s.name, s.brn)) || findStoreByName(s.name) || null;
     if (st && st.status === 'active') return { mode: 'member', name: st.name || s.name, brn: st.brn || s.brn || '', code: st.code || '' };
-    return { mode: 'guest', name: s.name, brn: s.brn || '' };
+    /* v3: 비회원 임시 세션은 더 이상 자동 입장하지 않는다 — 로그인 화면에서 간편가입으로 */
+    clearSession();
+    return null;
   }
-  return { mode: 'trial', name: s.name, brn: '' };
+  /* v3: 옛 비회원 1회 체험 세션도 자동 입장하지 않는다 */
+  clearSession();
+  return null;
 }
 
 /* 마트 이름 바꾸기 — 작업실 제목의 마트 이름을 누르면 실행 */
@@ -1667,37 +1797,43 @@ function memberIn(name, brn, reason, code) {
   toast(`${name} · 정회원 무료 이용`);
 }
 
+/* v3: 비회원 무료 체험 1회 진입은 폐지 — 신규 사용자는 반드시 3개월 무료 간편가입으로 */
 function startTrial() {
   loginClear();
-  const name = clean($('martName').value) || '우리마트';
-  if (trialState().used >= 1) {
-    state.name = name;
-    return showUpgrade('used');
+  if (typeof window.__mpOpenAuth === 'function') {
+    window.__mpOpenAuth('signup', { reason: '비회원 무료 체험은 종료되었습니다. 3개월 무료 회원가입 후 바로 이용하세요' });
+  } else {
+    toast('3개월 무료 회원가입 후 이용할 수 있습니다.');
   }
-  state.mode = 'trial';
+}
+
+/* 가입 전 디자인 둘러보기(미리보기 전용) — 저장·다운로드·인쇄·AI·고객관리는 회원가입 필수 */
+function startPreview() {
+  loginClear();
+  const name = clean($('martName').value) || '우리마트';
+  state.mode = 'preview';
   state.name = name;
   state.brn = '';
+  state.loginCode = '';
   state.pop = makeDefaultPop(name);
-  setSession({ mode: 'trial', name, at: Date.now() }, true);
-  rememberMart({ name, mode: 'trial' });
-  log('TRIAL', `비회원 체험 시작: ${name}`);
-  enterStudio('trial', name, '');
-  toast('비회원 체험 · 저장 1회 가능');
+  log('PREVIEW', `미리보기 시작: ${name}`);
+  enterStudio('preview', name, '');
+  toast('미리보기 모드 · 저장·다운로드·인쇄는 3개월 무료 회원가입 후');
 }
 
 /* ───────── 비회원 안내 ───────── */
+/* v3: 옛 '비회원 1회 체험' 화면 대신 —
+ *   미리보기(preview) → 3개월 무료 간편가입 모달 · 만료 계정(account) → 유료 플랜 전환 안내 모달 · 평생 무료(member)·관리자 → 통과 */
 function showUpgrade(kind) {
-  const h1 = $('screenUpgrade').querySelector('h1');
-  if (kind === 'used') {
-    h1.textContent = '무료 체험 1회를 모두 사용했습니다';
-    $('upgradeLead').textContent = '만든 POP는 이미 저장되었습니다. 더 만들려면 📝 가입 승인 요청을 보내 승인받으시거나 비회원 이용권을 신청해 주세요. 회원 마트는 계속 0원입니다.';
-  } else {
-    h1.textContent = '마트연합회 비회원입니다';
-    $('upgradeLead').textContent = '체험 횟수를 모두 사용했습니다. 가입 승인을 받으면 마트 이름만 넣고 지금 바로 무제한으로 이어서 만들 수 있습니다.';
+  if (state.mode === 'preview' || state.mode === 'trial' || state.mode === 'guest') {
+    if (typeof window.__mpOpenAuth === 'function') return window.__mpOpenAuth('signup', { reason: '저장·다운로드·인쇄·AI' });
+    return toast('3개월 무료 회원가입 후 이용할 수 있습니다.');
   }
-  if (!$('planList').dataset.built) buildPlans();
-  $('upName').value = state.name || '';
-  showScreen('upgrade');
+  if (state.mode === 'account') {
+    if (window.__mpsGate && typeof window.__mpsGate.openUpgrade === 'function') return window.__mpsGate.openUpgrade('');
+    return;
+  }
+  /* 승인된 연합회 마트 · 관리자 · 지인 — 평생 무료/제한 없음 */
 }
 
 function buildPlans() {
@@ -1963,7 +2099,7 @@ function togglePct() {
 let bulkTplReady = false;
 function openBulk() {
   if (!state.pop) return;
-  if (state.mode === 'trial') { showUpgrade('blocked'); return; }
+  if (!commercialGate('엑셀·CSV 일괄 제작')) return;
   $('bulkMart').textContent = state.name || '마트';
   const sel = $('bulkTpl');
   if (!bulkTplReady) {
@@ -2284,7 +2420,7 @@ async function boot() {
   window.addEventListener('mps:donate', renderDonateHub);
   window.addEventListener('mps:works', () => { if (!$('donateHub').hidden) renderDonateHub(); });
   renderDonateHub();
-  $('btnTrial').addEventListener('click', startTrial);
+  $('btnTrial').addEventListener('click', startPreview);
   $('btnRegGuide')?.addEventListener('click', () => {
     const p = $('loginReqPanel');
     if (!p) return;
@@ -2315,6 +2451,7 @@ async function boot() {
 
   bindOnce();
   bindLayoutTools();
+  initStickerUi();
   buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
   initContacts({ toast, log, getMart: () => state.name || '우리마트' });
@@ -2348,18 +2485,13 @@ async function boot() {
   initFlyer({
     getMart: () => state.name || '우리마트',
     getMode: () => state.mode,
-    canUse: () => !(state.mode === 'trial' && trialState().used >= 1),
-    onBlocked: () => showUpgrade('blocked'),
-    consumeTrial: () => {
-      if (state.mode !== 'trial') return;
-      trialConsume(state.name);
-      rememberMart({ name: state.name, brn: '', mode: 'trial' });
-      setTimeout(() => showUpgrade('used'), 1400);
-    },
+    canUse: () => commercialGate('전단지 저장·공유'),
+    onBlocked: () => {},
+    consumeTrial: () => {},
     toast,
     log,
     bumpWorks,
-    openContacts: () => { openContactsScreen(); showScreen('contacts'); },
+    openContacts: () => { if (!commercialGate('POS 연락처·고객관리')) return; openContactsScreen(); showScreen('contacts'); },
   });
 
   if (document.fonts && document.fonts.ready) {
@@ -2376,8 +2508,8 @@ async function boot() {
     getImage: () => state.photo.img,
     getKey: popKey,
     getMart: () => state.name || '우리마트',
-    gate: () => state.mode === 'trial' && trialState().used >= 1,
-    onBlocked: () => showUpgrade('blocked'),
+    gate: () => !commercialGate('A4 인쇄·저장'),
+    onBlocked: () => {},
     getBulkText: () => {
       const ta = $('bulkText');
       if (ta && ta.value.trim()) return ta.value;
@@ -2529,6 +2661,8 @@ async function applyPopObject(pop) {
   if (pop.style) state.pop.style = { ...defaultStyle(), ...pop.style };
   state.pop.event = { name: '', when: '', note: '', show: true, ...(pop.event || {}) };
   ensurePopParts();
+  stkSel = null;
+  syncStickerUi();
   buildTemplateCards(); markActiveItem(); fillFields(); syncFontAndRoles();
   await ensurePhoto(state.pop.item, true);
   renderPreview(); refreshThumbs();
@@ -2545,6 +2679,282 @@ function studioSnapshot() {
     mode: state.mode || '',
     screen: state.screen,
   };
+}
+
+
+/* ═══════════════════════════════════════════════════════════════════════
+ * 🎨 꾸미기 스티커 팔레트 (2026-12-27 v3) — 43종 자체 벡터
+ *   · 팔레트 탭 → 캔버스에 바로 올라감 · 캔버스에서 직접 끌어 옮기기(마우스·터치)
+ *   · 크기·회전 슬라이더 · 색(지원 도형) · 복제 · 가운데 · 맨 앞 · 삭제 · 전체 지우기
+ *   · 저장 JPEG · A4 인쇄에도 drawPop 이 스티커를 합성한다
+ * ═══════════════════════════════════════════════════════════════════════ */
+let stkTab = 'badge';
+let stkSel = null;
+
+function popStickers() { return (state.pop && Array.isArray(state.pop.stickers)) ? state.pop.stickers : []; }
+function selectedSticker() { return popStickers().find((x) => x.iid === stkSel) || null; }
+function newStickerIid() {
+  const max = popStickers().reduce((m, x) => Math.max(m, Number(String(x.iid || '').replace(/\D/g, '')) || 0), 0);
+  state.stkSeq = Math.max(Number(state.stkSeq) || 0, max) + 1;
+  return 's' + state.stkSeq;
+}
+
+function initStickerUi() {
+  buildStickerGrid(stkTab);
+  document.querySelectorAll('#stkTabs .chip-item').forEach((b) => {
+    b.addEventListener('click', () => { buildStickerGrid(b.dataset.stktab); });
+  });
+  const size = $('stkSize');
+  if (size) size.addEventListener('input', (e) => {
+    const st = selectedSticker(); if (!st) return;
+    st.size = Math.max(60, Math.min(600, Number(e.target.value) || 220));
+    if ($('stkSizeVal')) $('stkSizeVal').textContent = String(st.size);
+    renderPreview();
+  });
+  const rot = $('stkRot');
+  if (rot) rot.addEventListener('input', (e) => {
+    const st = selectedSticker(); if (!st) return;
+    st.rot = Number(e.target.value) || 0;
+    if ($('stkRotVal')) $('stkRotVal').textContent = `${st.rot}°`;
+    renderPreview();
+  });
+  $('stkCopy')?.addEventListener('click', () => {
+    const st = selectedSticker(); if (!st) return;
+    const cp = { ...st, iid: newStickerIid(), x: Math.max(0.04, Math.min(0.96, st.x + 0.05)), y: Math.max(0.04, Math.min(0.96, st.y + 0.05)) };
+    popStickers().push(cp); stkSel = cp.iid;
+    syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast('스티커를 복제했습니다.');
+  });
+  $('stkCenter')?.addEventListener('click', () => {
+    const st = selectedSticker(); if (!st) return;
+    st.x = 0.5; st.y = 0.5;
+    syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  });
+  $('stkFront')?.addEventListener('click', () => {
+    const st = selectedSticker(); if (!st) return;
+    const list = popStickers(); const i = list.indexOf(st);
+    if (i >= 0 && i < list.length - 1) { list.splice(i, 1); list.push(st); }
+    syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast('스티커를 맨 앞으로 올렸습니다.');
+  });
+  $('stkDelete')?.addEventListener('click', () => {
+    const st = selectedSticker(); if (!st) return;
+    const i = popStickers().indexOf(st); if (i >= 0) popStickers().splice(i, 1);
+    stkSel = null; syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast('스티커를 삭제했습니다.');
+  });
+  $('stkClear')?.addEventListener('click', () => {
+    if (!state.pop) return;
+    if (!popStickers().length) { toast('지울 스티커가 없습니다.'); return; }
+    state.pop.stickers = []; stkSel = null;
+    syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast('스티커를 모두 지웠습니다.');
+  });
+  bindStickerCanvas();
+  syncStickerUi();
+}
+
+function buildStickerGrid(tab = 'badge') {
+  stkTab = STICKER_TABS.some((x) => x.id === tab) ? tab : 'badge';
+  document.querySelectorAll('#stkTabs .chip-item').forEach((b) => {
+    const on = b.dataset.stktab === stkTab;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  });
+  const grid = $('stkGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const list = STICKERS.filter((x) => x.tab === stkTab);
+  list.forEach((def) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'stk-card'; b.dataset.stk = def.id;
+    b.title = `${def.name} — 눌러서 POP에 추가`;
+    b.setAttribute('aria-label', `${def.name} 스티커 추가`);
+    const cv = document.createElement('canvas');
+    cv.width = 96; cv.height = 96;
+    b.appendChild(cv);
+    const nm = document.createElement('b');
+    nm.textContent = def.name;
+    b.appendChild(nm);
+    b.addEventListener('click', () => addSticker(def.id));
+    grid.appendChild(b);
+    try { drawStickerPreview(cv, def.id, 64); } catch (e) { /* 무시 */ }
+  });
+  const cnt = $('stickerCountHint');
+  if (cnt) cnt.textContent = `${STICKERS.length}종 자체 벡터 · 3분류`;
+}
+
+function addSticker(id, opts = {}) {
+  if (!state.pop) return null;
+  const def = STICKER_MAP[id];
+  if (!def) return null;
+  ensurePopParts();
+  const n = popStickers().length;
+  const off = ((n % 7) - 3) * 0.045;
+  const st = {
+    iid: newStickerIid(),
+    id,
+    x: opts.x != null ? opts.x : Math.max(0.14, Math.min(0.86, 0.5 + off)),
+    y: opts.y != null ? opts.y : Math.max(0.10, Math.min(0.90, 0.24 + (n % 6) * 0.10)),
+    size: opts.size != null ? opts.size : (def.tab === 'deco' && def.box && def.box[0] > 1.2 ? 320 : 220),
+    rot: opts.rot != null ? opts.rot : (n % 2 ? 7 : -7),
+    color: opts.color != null ? opts.color : ''
+  };
+  popStickers().push(st);
+  stkSel = st.iid;
+  syncStickerUi();
+  renderPreview();
+  refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  if (!opts.silent) toast(`${def.name} 스티커를 올렸습니다. 캔버스에서 끌어 옮겨 보세요.`);
+  return st;
+}
+
+function syncStickerUi() {
+  const list = popStickers();
+  const sel = selectedSticker();
+  const ctl = $('stkControls');
+  if (ctl) ctl.hidden = !sel;
+  const pill = $('stkCountPill');
+  if (pill) pill.textContent = list.length ? `${list.length}개 배치됨` : '0개 배치됨';
+  if (canvas) canvas.classList.toggle('has-stk', list.length > 0);
+  if (sel) {
+    const def = STICKER_MAP[sel.id];
+    if ($('stkSelName')) $('stkSelName').textContent = def ? def.name : sel.id;
+    if ($('stkSelPos')) $('stkSelPos').textContent = `위치 ${Math.round(sel.x * 100)}% · ${Math.round(sel.y * 100)}%`;
+    if ($('stkSize')) $('stkSize').value = String(sel.size || 220);
+    if ($('stkSizeVal')) $('stkSizeVal').textContent = String(sel.size || 220);
+    if ($('stkRot')) $('stkRot').value = String(sel.rot || 0);
+    if ($('stkRotVal')) $('stkRotVal').textContent = `${sel.rot || 0}°`;
+    const colBox = $('stkColors');
+    if (colBox) {
+      const show = !!(def && def.colorable);
+      colBox.hidden = !show;
+      if (show) {
+        colBox.innerHTML = '';
+        const lab = document.createElement('span'); lab.className = 'hint'; lab.textContent = '색'; colBox.appendChild(lab);
+        const cur = String(sel.color || (def.color || '')).toUpperCase();
+        STICKER_COLORS.forEach((c) => {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'stk-color' + (c.toUpperCase() === cur ? ' on' : '');
+          b.style.background = c; b.title = '색 ' + c; b.setAttribute('aria-label', '스티커 색 ' + c);
+          b.addEventListener('click', () => {
+            sel.color = c.toUpperCase() === String(def.color || '').toUpperCase() ? '' : c;
+            syncStickerUi(); renderPreview(); refreshThumbs();
+            window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+          });
+          colBox.appendChild(b);
+        });
+      }
+    }
+  }
+  if (canvas) canvas.classList.toggle('stk-touch', !!sel);
+  drawStickerOverlay();
+}
+
+function drawStickerOverlay() {
+  const ov = $('stkOverlay');
+  if (!ov || !canvas) return;
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  if (ov.width !== W) ov.width = W;
+  if (ov.height !== H) ov.height = H;
+  const ctx = ov.getContext('2d');
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+  const sel = selectedSticker();
+  if (!sel) return;
+  const b = stickerBoxPx(sel, W, H);
+  ctx.save();
+  ctx.translate(b.cx, b.cy); ctx.rotate(b.rot);
+  ctx.strokeStyle = 'rgba(225,29,46,.95)';
+  ctx.lineWidth = Math.max(4, W * 0.004);
+  ctx.setLineDash([Math.max(12, W * 0.018), Math.max(8, W * 0.012)]);
+  ctx.strokeRect(-b.w / 2 - 10, -b.h / 2 - 10, b.w + 20, b.h + 20);
+  ctx.setLineDash([]);
+  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#E11D2E'; ctx.lineWidth = Math.max(3, W * 0.003);
+  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
+    ctx.beginPath();
+    ctx.arc(sx * (b.w / 2 + 10), sy * (b.h / 2 + 10), Math.max(8, W * 0.008), 0, Math.PI * 2);
+    ctx.fill(); ctx.stroke();
+  });
+  ctx.restore();
+}
+
+function canvasPoint(e) {
+  const r = canvas.getBoundingClientRect();
+  return {
+    x: ((e.clientX - r.left) / (r.width || 1)) * (canvas.width || 1),
+    y: ((e.clientY - r.top) / (r.height || 1)) * (canvas.height || 1),
+    rw: r.width || 1, rh: r.height || 1
+  };
+}
+function hitStickerAt(px, py) {
+  const list = popStickers();
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  for (let i = list.length - 1; i >= 0; i--) {
+    if (stickerHit(list[i], px, py, W, H, 12)) return list[i];
+  }
+  return null;
+}
+
+let stkDrag = null;
+function bindStickerCanvas() {
+  if (!canvas || canvas.dataset.stkBound === '1') return;
+  canvas.dataset.stkBound = '1';
+  /* 터치: 스티커 위에서 시작한 손가락은 페이지 스크롤 대신 스티커를 옮긴다 (드래그 이동을 켠 상태 제외) */
+  canvas.addEventListener('touchstart', (e) => {
+    if (state.screen !== 'studio' || !state.pop || !dragLock) return;
+    const t = e.touches && e.touches[0];
+    if (!t) return;
+    const p = canvasPoint(t);
+    if (hitStickerAt(p.x, p.y)) { try { e.preventDefault(); } catch (err) { /* 무시 */ } }
+  }, { passive: false });
+
+  canvas.addEventListener('pointerdown', (e) => {
+    if (state.screen !== 'studio' || !state.pop) return;
+    if (e.pointerType === 'mouse' && e.button !== 0) return;
+    const p = canvasPoint(e);
+    const hit = hitStickerAt(p.x, p.y);
+    if (!hit) {
+      if (stkSel && dragLock) { stkSel = null; syncStickerUi(); }
+      return;
+    }
+    e.stopImmediatePropagation();
+    e.preventDefault();
+    stkSel = hit.iid;
+    stkDrag = { iid: hit.iid, sx: e.clientX, sy: e.clientY, ox: hit.x, oy: hit.y, rw: p.rw, rh: p.rh, moved: false };
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    canvas.classList.add('dragging');
+    syncStickerUi();
+    renderPreview();
+  }, true);
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (!stkDrag) return;
+    const st = popStickers().find((x) => x.iid === stkDrag.iid);
+    if (!st) { stkDrag = null; return; }
+    const dx = (e.clientX - stkDrag.sx) / (stkDrag.rw || 1);
+    const dy = (e.clientY - stkDrag.sy) / (stkDrag.rh || 1);
+    if (Math.abs(dx) + Math.abs(dy) > 0.002) stkDrag.moved = true;
+    st.x = Math.max(0.02, Math.min(0.98, stkDrag.ox + dx));
+    st.y = Math.max(0.02, Math.min(0.98, stkDrag.oy + dy));
+    syncStickerUi();
+    renderPreview();
+    e.preventDefault();
+  });
+  const endStkDrag = () => {
+    if (!stkDrag) return;
+    const moved = stkDrag.moved;
+    stkDrag = null;
+    canvas.classList.remove('dragging');
+    if (moved) { window.dispatchEvent(new CustomEvent('mps:pop-changed')); refreshThumbs(); }
+  };
+  canvas.addEventListener('pointerup', endStkDrag);
+  canvas.addEventListener('pointercancel', endStkDrag);
 }
 
 window.__mpstudio = {
@@ -2571,6 +2981,17 @@ window.__mpstudio = {
   saveBytes: () => (state.encoded && state.encoded.blob ? state.encoded.blob.size : 0),
   canvas: () => $('popCanvas'),
   popData,
+  /* v3 — 스티커 · 틀 분류 · 상용화 게이트 (검수·자동화용) */
+  stickers: () => (state.pop && Array.isArray(state.pop.stickers) ? JSON.parse(JSON.stringify(state.pop.stickers)) : []),
+  addSticker: (id, opts) => addSticker(id, Object.assign({ silent: true }, opts || {})),
+  selectSticker: (iid) => { stkSel = iid || null; syncStickerUi(); renderPreview(); return true; },
+  clearStickers: () => { if (state.pop) { state.pop.stickers = []; stkSel = null; syncStickerUi(); renderPreview(); refreshThumbs(); } return true; },
+  setTemplate: (id) => { if (!state.pop) return false; selectTemplate(id); return true; },
+  setTplCat: (cat) => { setTplCat(cat); return tplCat; },
+  setBlankSwatch: (i) => { applyBlankSwatch(Number(i)); return true; },
+  gate: (action) => commercialGate(action),
+  startPreview,
+  modeChipText,
 };
 
 document.addEventListener('DOMContentLoaded', boot);

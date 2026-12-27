@@ -121,6 +121,7 @@ function modal(boxBuilder) {
 }
 
 async function openFax() {
+  if (!gateCheck('팩스용 PDF·이미지 변환')) return;
   const b = window.__mpstudio;
   const src = b && b.canvas ? b.canvas() : qs('#popCanvas');
   if (!src) { toast('POP 화면을 먼저 만들어 주세요.'); return; }
@@ -214,6 +215,14 @@ async function openFax() {
 function boot() {
   const btn = qs('#btnFax');
   if (btn) btn.addEventListener('click', openFax);
+}
+
+/* 상용화 게이트 — app.js 의 commercialGate(평생무료 회원·관리자 통과, 미리보기 → 가입 안내, 만료 → 유료 전환 안내)를 우선 사용 */
+function gateCheck(action) {
+  const b = window.__mpstudio;
+  if (b && typeof b.gate === 'function') return b.gate(action);
+  if (window.__mpsGate && typeof window.__mpsGate.check === 'function') return window.__mpsGate.check(action);
+  return true;
 }
 
 document.addEventListener('DOMContentLoaded', boot);

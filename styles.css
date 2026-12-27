@@ -1024,3 +1024,92 @@ h1, h2, h3, p, td, th, .card { word-break: keep-all; }
 .subs-reset-row{display:flex;gap:6px}
 .subs-reset-row input{flex:1;min-width:0;height:36px;border:1px solid var(--line);border-radius:9px;padding:0 10px;font-size:12px;font-family:ui-monospace,Menlo,Consolas,monospace;background:#fff}
 .subs-tbl td .subs-plan{display:inline;margin-left:2px}
+
+/* ══════════════════════════════════════════════════════════
+   v3 · 2026-12-27 — 상용화 전환 배너 · 무지틀 스와치 · 꾸미기 스티커 팔레트
+   ══════════════════════════════════════════════════════════ */
+
+/* ── 무료 체험 D-XX · 전환 예고 · 만료 배너 ── */
+.mp-bill-wrap{width:100%; position:relative; z-index:39}
+.mp-bill-in{max-width:1160px; margin:0 auto; padding:0 18px; display:flex; align-items:center; gap:10px; flex-wrap:wrap}
+.mp-bill-bar{background:#14161C; color:#fff; font-size:12.5px; font-weight:700; padding:7px 0; letter-spacing:-.01em}
+.mp-bill-bar .mp-bill-ic{color:#FFD400; font-size:14px}
+.mp-bill-bar b{color:#FFD400; font-weight:800}
+.mp-bill-bar .mp-bill-sp{flex:1}
+.mp-bill-bar .mp-bill-btn{background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.28)}
+.mp-bill-btn{border:0; border-radius:999px; padding:6px 12px; font-size:11.5px; font-weight:800; cursor:pointer; background:#fff; color:#14161C; white-space:nowrap}
+.mp-bill-btn.pri{background:#E11D2E; color:#fff}
+.mp-bill-btn.dark{background:#14161C; color:#fff}
+.mp-bill-warn{background:linear-gradient(90deg,#FFF6D6,#FFE9B8); border-bottom:1px solid #F0D48A; color:#5A3D00; padding:10px 0; font-size:12.5px; font-weight:700; line-height:1.45}
+.mp-bill-warn b{display:block; font-size:14px; font-weight:800; color:#3B2500; letter-spacing:-.01em}
+.mp-bill-warn .mp-bill-copy{flex:1; min-width:220px}
+.mp-bill-warn.expired{background:linear-gradient(90deg,#FDE8E8,#FBD5D7); border-bottom-color:#F0A9AE; color:#6E1018}
+.mp-bill-warn.expired b{color:#8F0F1B}
+.mp-bill-warn.expired .mp-bill-btn.pri{background:#B31322}
+.mp-bill-tag{display:inline-block; margin-left:8px; padding:2px 8px; border-radius:999px; background:rgba(20,22,28,.08); font-size:10.5px; font-weight:800; vertical-align:middle}
+@media(max-width:620px){ .mp-bill-in{padding:0 12px; gap:6px} .mp-bill-warn{padding:9px 0} .mp-bill-warn b{font-size:13px} }
+
+/* ── 가입 사유 안내 (모달 상단) ── */
+.mpReason{margin:0 0 10px; padding:10px 12px; border-radius:12px; background:#FFF4E5; border:1px solid #F0D9B5; color:#7A4A00; font-size:12px; font-weight:700; line-height:1.5}
+.mpReason b{color:#5A3200}
+
+/* ── 유료 전환 모달 내부 ── */
+.mpUpLead{margin:0 0 10px; font-size:13px; color:#3B4250; line-height:1.6}
+.mpUpPlans{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 6px}
+.mpUpPlan{border:1px solid #E7E3DC; border-radius:12px; padding:10px 12px; background:#FFFDF9}
+.mpUpPlan.rec{border:2px solid #14161C; background:#fff}
+.mpUpPlan em{display:block; font-style:normal; font-size:11px; font-weight:800; color:#79808F}
+.mpUpPlan b{display:block; font-size:17px; font-weight:800; letter-spacing:-.02em; margin-top:2px}
+.mpUpPlan small{display:block; font-size:10.5px; color:#79808F; margin-top:2px}
+.mpUpNote{margin:10px 0 0; padding:10px 12px; border-radius:12px; background:#F5F2EC; border:1px solid #E7E3DC; font-size:11.5px; color:#3B4250; line-height:1.55}
+.mpUpNote b{color:#14161C}
+.mpUpGo{display:block; width:100%; margin-top:10px; border:0; border-radius:10px; padding:12px; font-weight:800; font-size:14px; cursor:pointer; background:#E11D2E; color:#fff}
+.mpUpGo.alt{background:#14161C}
+.mpUpRow{display:flex; gap:8px; margin-top:10px}
+.mpUpRow button{flex:1; border-radius:10px; padding:11px 8px; font-weight:800; font-size:12.5px; cursor:pointer; border:1px solid #14161C; background:#fff; color:#14161C}
+.mpUpRow .pri{background:#E11D2E; border-color:#E11D2E; color:#fff}
+
+/* ── POP 틀 분류 탭 · 무지틀 배경색 ── */
+.tpl-cats{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px}
+.tpl-cats .chip-item{padding:6px 10px; font-size:11.5px; border-radius:999px}
+#tplCatCount{margin-left:6px}
+.blank-swatch{margin:10px 0 2px; padding:10px 12px; border:1px solid #D9E4F2; background:#F4F8FD; border-radius:14px}
+.blank-swatch b{display:block; font-size:12px; font-weight:800; color:#1D4E89; margin-bottom:6px}
+.blank-swatch .hint{display:block; font-size:10.5px; color:#5E7290; margin-top:6px; line-height:1.5}
+.swatch-row{display:flex; flex-wrap:wrap; gap:8px}
+.swatch{width:32px; height:32px; border-radius:9px; border:2px solid #fff; box-shadow:0 0 0 1.5px rgba(20,22,28,.18); cursor:pointer; padding:0; transition:transform .12s}
+.swatch:hover{transform:scale(1.08)}
+.swatch.on{box-shadow:0 0 0 3px #E11D2E; transform:scale(1.06)}
+
+/* ── 꾸미기 스티커 팔레트 ── */
+#stickerPanel .stk-tabs{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px}
+#stickerPanel .stk-tabs .chip-item{padding:6px 10px; font-size:11.5px; border-radius:999px}
+.stk-grid{display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:6px; max-height:304px; overflow-y:auto; padding:2px 2px 4px; border:1px solid var(--line); border-radius:12px; background:#FFFDFA}
+.stk-card{display:flex; flex-direction:column; align-items:center; gap:2px; padding:5px 3px 4px; border:1px solid transparent; border-radius:10px; background:transparent; cursor:pointer; text-align:center; transition:.12s}
+.stk-card:hover{border-color:#F0A3A9; background:#fff}
+.stk-card:active{transform:scale(.96)}
+.stk-card canvas{width:100%; max-width:66px; height:auto; aspect-ratio:1/1; display:block; pointer-events:none}
+.stk-card b{display:block; font-size:9.5px; font-weight:800; color:#3B4250; line-height:1.15; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%}
+.stk-controls{margin-top:10px; padding:10px 12px; border:1px solid #E7E3DC; border-radius:14px; background:#FFFFFF; box-shadow:0 6px 16px rgba(22,18,12,.05)}
+.stk-sel{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:6px}
+.stk-sel b{font-size:12.5px; font-weight:800; color:#14161C}
+.stk-sel .hint{font-size:10.5px; color:#79808F; font-weight:600}
+.stk-colors{display:flex; align-items:center; gap:6px; flex-wrap:wrap; margin:8px 0 2px}
+.stk-colors .hint{margin-right:2px}
+.stk-color{width:24px; height:24px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 0 1px rgba(20,22,28,.22); cursor:pointer; padding:0}
+.stk-color.on{box-shadow:0 0 0 2px #E11D2E}
+.stk-actions{margin-top:8px; gap:6px}
+#stkCountPill{font-weight:700}
+.stk-empty{grid-column:1 / -1; padding:14px; text-align:center; font-size:11.5px; color:#79808F}
+
+/* ── 캔버스 스티커 선택 테두리 오버레이 ── */
+.paper{position:relative}
+.paper #stkOverlay{position:absolute; left:10px; top:10px; width:calc(100% - 20px); height:auto; pointer-events:none; background:transparent; z-index:2; touch-action:none; border-radius:9px}
+.paper #popCanvas{position:relative; z-index:1}
+.paper #popCanvas.has-stk{cursor:pointer}
+.paper #popCanvas.stk-touch{touch-action:none}
+@media(max-width:620px){
+  .stk-grid{grid-template-columns:repeat(4, minmax(0,1fr)); max-height:268px}
+  .tpl-cats .chip-item{font-size:11px; padding:6px 8px}
+  .canvas-tools{gap:6px; flex-wrap:wrap}
+}

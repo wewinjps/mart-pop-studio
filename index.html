@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=1.6.1">
+<link rel="stylesheet" href="styles.css?v=1.7.0">
 </head>
 <body>
 
@@ -29,6 +29,9 @@
     <button id="btnAdminKey" class="admin-key-btn" type="button" title="관리자" aria-label="관리자">🔑</button>
   </div>
 </header>
+
+<!-- ══ 무료 체험 D-XX 배지 · D-14 전환 예고 · D-0 유료 전환 배너 (commercial/account.js가 그림) ══ -->
+<div id="mpBillingBanners" class="mp-bill-wrap" aria-live="polite"></div>
 
 <!-- ══ 1. 로그인 / 첫 등록 ══ -->
 <main class="screen on" id="screenLogin">
@@ -90,8 +93,9 @@
         </div>
 
         <div class="or">또는</div>
-        <button class="btn btn-ghost btn-block" id="btnTrial" type="button">비회원으로 무료 체험 1회</button>
-        <button class="btn btn-dark btn-block" id="btnRegGuide" type="button">📝 가입 승인 요청</button>
+        <button class="btn btn-ghost btn-block" id="btnTrial" type="button">👀 가입 전 디자인 둘러보기 (미리보기 전용)</button>
+        <p class="hint" style="margin:6px 2px 10px">둘러보기는 미리보기만 됩니다. <b>저장·다운로드·인쇄·AI 사진·고객관리</b>는 3개월 무료 회원가입 후 이용하세요.</p>
+        <button class="btn btn-dark btn-block" id="btnRegGuide" type="button">📝 연합회 마트 가입 승인 요청</button>
 
         <div class="req-panel" id="loginReqPanel" hidden>
           <div class="req-example" id="reqExample">
@@ -168,9 +172,10 @@
           <b>글자 위치</b>
           <button class="lock-btn on" type="button" data-draglock aria-pressed="false">🔒 위치 고정</button>
         </div>
-        <div class="paper"><canvas id="popCanvas" width="1200" height="1600" aria-label="POP 미리보기"></canvas></div>
+        <div class="paper" id="popPaper"><canvas id="popCanvas" width="1200" height="1600" aria-label="POP 미리보기"></canvas><canvas id="stkOverlay" width="1200" height="1600" aria-hidden="true"></canvas></div>
         <div class="canvas-tools bottom">
           <button class="lock-btn on" type="button" data-draglock aria-pressed="false">🔒 위치 고정</button>
+          <button class="btn btn-sm btn-ghost" id="btnJumpSticker" type="button" title="꾸미기 스티커 팔레트로 이동">🎨 스티커 팔레트</button>
           <span class="lock-hint" id="dragLockHint">위치 고정 중 — 캔버스를 스쳐도 글자가 움직이지 않습니다. 글자 크기·폰트는 그대로 바꿀 수 있습니다.</span>
         </div>
         <div class="preview-meta">
@@ -186,19 +191,68 @@
       </section>
 
       <section>
-        <div class="panel">
-          <h3><span class="n">1</span> POP 틀 고르기</h3>
+        <div class="panel" id="tplPanel">
+          <h3><span class="n">1</span> POP 틀 고르기 <small id="tplCatCount" class="hint" style="font-weight:600"></small></h3>
+          <div class="chips tpl-cats" id="tplCatChips" role="tablist" aria-label="POP 틀 분류">
+            <button class="chip-item on" type="button" data-tplcat="all" role="tab" aria-selected="true">전체</button>
+            <button class="chip-item" type="button" data-tplcat="blank" role="tab" aria-selected="false">🪧 무지틀</button>
+            <button class="chip-item" type="button" data-tplcat="weekly" role="tab" aria-selected="false">🏷️ 주간특가</button>
+            <button class="chip-item" type="button" data-tplcat="warehouse" role="tab" aria-selected="false">📦 창고형</button>
+            <button class="chip-item" type="button" data-tplcat="fresh" role="tab" aria-selected="false">🥬 신선·원산지</button>
+            <button class="chip-item" type="button" data-tplcat="flash" role="tab" aria-selected="false">⚡ 타임·한정</button>
+            <button class="chip-item" type="button" data-tplcat="bundle" role="tab" aria-selected="false">➕ 묶음·증정</button>
+            <button class="chip-item" type="button" data-tplcat="industry" role="tab" aria-selected="false">🏪 업종·시즌</button>
+            <button class="chip-item" type="button" data-tplcat="compare" role="tab" aria-selected="false">⭐ 비교·추천</button>
+          </div>
           <div class="chips" id="tplModeChips" style="margin-bottom:10px">
             <button class="chip-item on" type="button" data-tplmode="text">🔤 1번 · 글자 중심 (마트명·품목명·판매가)</button>
             <button class="chip-item" type="button" data-tplmode="photo">🖼️ 2번 · 이미지+제품</button>
           </div>
           <div class="tpl-row" id="templateRow"></div>
+          <div class="blank-swatch" id="blankSwatchRow" hidden>
+            <b>🪧 무지틀 배경색</b>
+            <div class="swatch-row" id="blankSwatches" role="group" aria-label="무지틀 배경색 선택"></div>
+            <span class="hint">무지틀은 장식 프레임·강제 배지 없이 글자·스티커를 자유롭게 배치합니다. 배경색을 바꾸면 글자색도 자동으로 맞춰집니다.</span>
+          </div>
           <div class="photo-row" style="margin-top:8px">
             <button class="btn btn-sm btn-dark" id="btnAiDesign" type="button">🎨 AI 디자인 추천</button>
             <span class="hint">품목 성격(청과·정육·수산·공산품·델리)에 맞춰 틀·배색·배지를 골라 줍니다.</span>
           </div>
           <div id="aiDesignBox"></div>
           <p class="save-note" id="tplNote">틀마다 분위기가 다릅니다. <b>글자 중심</b>은 마트 이름·제품 이름·판매가가 가장 크게 나오고, <b>이미지+제품</b>은 실사 사진 위에 같은 정보를 크게 얹습니다. 할인율 배지는 어느 틀에서도 품목명을 가리지 않습니다.</p>
+        </div>
+
+        <div class="panel" id="stickerPanel">
+          <h3><span class="n">🎨</span> 꾸미기 스티커 · 아이콘 <small id="stickerCountHint" class="hint" style="font-weight:600"></small></h3>
+          <p class="save-note" style="margin:0 0 8px">아이콘을 누르면 POP 위에 바로 올라갑니다. 캔버스에서 <b>끌어 옮기기</b>, 아래에서 <b>크기·회전·색·삭제</b>. 모든 스티커는 자체 벡터(저작권 0건)입니다.</p>
+          <div class="stk-tabs" id="stkTabs" role="tablist" aria-label="스티커 분류">
+            <button class="chip-item on" type="button" data-stktab="badge" role="tab" aria-selected="true">🔥 강조·할인 배지</button>
+            <button class="chip-item" type="button" data-stktab="fresh" role="tab" aria-selected="false">🥬 신선·원산지</button>
+            <button class="chip-item" type="button" data-stktab="deco" role="tab" aria-selected="false">✨ 꾸미기 도형</button>
+          </div>
+          <div class="stk-grid" id="stkGrid"></div>
+          <div class="stk-controls" id="stkControls" hidden>
+            <div class="stk-sel">
+              <b id="stkSelName">선택한 스티커</b>
+              <span class="hint" id="stkSelPos"></span>
+            </div>
+            <div class="grid2">
+              <div class="mini"><label for="stkSize">크기 <b id="stkSizeVal">220</b></label><input id="stkSize" type="range" min="80" max="520" step="10" value="220"></div>
+              <div class="mini"><label for="stkRot">회전 <b id="stkRotVal">0°</b></label><input id="stkRot" type="range" min="-180" max="180" step="5" value="0"></div>
+            </div>
+            <div class="stk-colors" id="stkColors" hidden><span class="hint">색</span></div>
+            <div class="photo-row stk-actions">
+              <button class="btn btn-sm btn-ghost" id="stkCopy" type="button">⧉ 복제</button>
+              <button class="btn btn-sm btn-ghost" id="stkCenter" type="button">가운데</button>
+              <button class="btn btn-sm btn-ghost" id="stkFront" type="button">⬆ 맨 앞으로</button>
+              <button class="btn btn-sm btn-dark" id="stkDelete" type="button">🗑 삭제</button>
+            </div>
+          </div>
+          <div class="photo-row" style="margin-top:6px">
+            <button class="btn btn-sm btn-ghost" id="stkClear" type="button">전체 스티커 지우기</button>
+            <span class="lock-hint" id="stkCountPill">0개 배치됨</span>
+          </div>
+          <p class="save-note" id="stkHint">캔버스의 스티커를 직접 끌어 옮길 수 있어요 (마우스·손가락). 저장 JPEG·A4 인쇄에도 그대로 합성됩니다.</p>
         </div>
 
         <div class="panel" id="samplePanel">
@@ -665,9 +719,9 @@
 <main class="screen" id="screenUpgrade">
   <div class="wrap">
     <div class="upgrade">
-      <span class="upgrade-badge">마트연합회 비회원 — 유료 플랜 안내</span>
-      <h1>무료 체험 1회를 모두 사용했습니다</h1>
-      <p class="lead" id="upgradeLead">만든 POP는 그대로 저장하실 수 있습니다. 더 만들려면 마트 이름 · 사업자등록번호만 넣고 회원으로 시작하세요. 회원 마트는 계속 0원입니다.</p>
+      <span class="upgrade-badge">마트팝 프로 회원 — 3개월 무료 · 유료 전환 안내</span>
+      <h1>회원가입 후 3개월(90일) 무료로 이용하세요</h1>
+      <p class="lead" id="upgradeLead">마트팝 프로 상용화 버전은 회원가입 후 이용합니다. 아이디·비밀번호만 만들면 90일 동안 모든 기능을 무료로 쓰고, 체험이 끝난 뒤에도 저장한 POP는 그대로 보관·백업됩니다. 유료 결제는 법인 설립·통신판매업 신고 후 정식 오픈합니다.</p>
 
       <div class="plans" id="planList"></div>
 
@@ -1281,8 +1335,8 @@
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v1.6.0</span>
-    <span>결제 없는 0원 운영 · 회원 마트 평생 무료</span>
+    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v1.7.0</span>
+    <span>신규 가입 3개월(90일) 무료 · 연합회 승인 마트 평생 무료 · 유료 결제는 법인 설립 후</span>
     <span data-captain-core style="display:inline-block;margin-top:6px"></span>
   </div>
 </footer>
@@ -1313,13 +1367,13 @@
   </div>
 </div>
 
-<script type="module" src="app.js?v=1.6.3"></script>
+<script type="module" src="app.js?v=1.7.0"></script>
 <script src="funnel-beacon.js?v=20261220a" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20261227a"></script>
-<script type="module" src="commercial/workspace.js?v=20261227a"></script>
+<script type="module" src="commercial/account.js?v=20261227c"></script>
+<script type="module" src="commercial/workspace.js?v=20261227c"></script>
 <script type="module" src="commercial/samples.js?v=20261217a"></script>
-<script type="module" src="commercial/ai-studio.js?v=20261227a"></script>
-<script type="module" src="commercial/fax.js?v=20261217a"></script>
+<script type="module" src="commercial/ai-studio.js?v=20261227c"></script>
+<script type="module" src="commercial/fax.js?v=20261227c"></script>
 <script type="module" src="commercial/entry.js?v=20261217a"></script>
 <script type="module" src="commercial/kakao-studio.js?v=20261218a"></script>
 <script src="js/admin-hdr.js?v=20261218a"></script>
