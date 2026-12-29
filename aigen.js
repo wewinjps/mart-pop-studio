@@ -3,18 +3,22 @@
  */
 import { ImageBlocked, cooldownLeft, generateAiImage } from './imageguard.js';
 import { aiImageUrl, vividImageUrl, subjectEn } from './images.js';
+import { pollinationsUrl } from './data.js';
 
 export { ImageBlocked, cooldownLeft };
 
-/* 한도에 걸리면 ImageBlocked(retryAfter=남은 초)를 던진다. 성공하면 {img, blobUrl, width, height} */
-export async function makeAiPhoto({ item, custom = '', vivid = false, text = '' } = {}) {
+/* 한도에 걸리면 ImageBlocked(retryAfter=남은 초)를 던진다. 성공하면 {img, blobUrl, width, height}
+ * v3.3 — prompt(영문 완성 프롬프트)를 넘기면 그대로 무료 Pollinations 로 보낸다(무지틀 맞춤 배경). */
+export async function makeAiPhoto({ item, custom = '', vivid = false, text = '', prompt = '', width = 1024, height = 1024 } = {}) {
   const left = cooldownLeft();
   if (left > 0) {
     throw new ImageBlocked('cooldown', '무료 AI 생성은 45초에 1장입니다.', { retryAfter: Math.ceil(left / 1000) });
   }
-  const url = vivid
-    ? vividImageUrl(text || custom || (item && item.ko) || '')
-    : aiImageUrl(item || { en: text || custom, ko: custom }, { custom: subjectEn(custom) });
+  const url = prompt
+    ? pollinationsUrl(prompt, { width, height, seed: Math.floor(Math.random() * 900000) + 1000 })
+    : vivid
+      ? vividImageUrl(text || custom || (item && item.ko) || '')
+      : aiImageUrl(item || { en: text || custom, ko: custom }, { custom: subjectEn(custom) });
   return generateAiImage(url);
 }
 

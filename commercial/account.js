@@ -586,6 +586,9 @@ const el = (tag, cls, text) => {
 };
 const getToken = () => { try { return localStorage.getItem(TOKEN_KEY) || ''; } catch { return ''; } };
 const setToken = (v) => { try { v ? localStorage.setItem(TOKEN_KEY, v) : localStorage.removeItem(TOKEN_KEY); } catch {} };
+/* v3.3 · 승인 마트(?vip=1) — 서버 /account/me 의 vip·plan="vip"·unlimited 로 판정 (표시용) */
+const isVipMe = () => !!(me && (me.vip === true || me.unlimited === true || String(me.plan || '').toLowerCase() === 'vip'));
+const vipMartName = () => (me && (me.vip_mart || me.mart_name || '')) || '';
 const qs = (sel) => document.querySelector(sel);
 const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
 
@@ -758,6 +761,8 @@ function renderBanners() {
   host.textContent = '';
   const st = bill;
   if (!me && !st.preview) return;
+  /* v3.3 · 승인 마트(vip)는 D-90·결제·체험 안내를 표시하지 않는다 */
+  if (st.vip || isVipMe()) return;
   const { pm, py, pmPer } = billingPrices();
 
   if (st.stage === 'trial') {
@@ -885,9 +890,14 @@ function renderChip() {
     f.textContent = '';
     f.appendChild(document.createTextNode('👤'));
     if (me) {
-      const bdTxt = st.stage === 'active' ? (st.paid ? '유료' : '무료') : (st.locked ? '!' : 'D-' + st.daysLeft);
-      f.appendChild(el('span', 'bd', bdTxt));
-      f.dataset.plan = st.stage === 'active' ? 'paid' : (st.locked ? 'trial_over' : 'trial');
+      if (isVipMe()) {
+        f.appendChild(el('span', 'bd', '승인\u00a0마트'));
+        f.dataset.plan = 'vip';
+      } else {
+        const bdTxt = st.stage === 'active' ? (st.paid ? '유료' : '무료') : (st.locked ? '!' : 'D-' + st.daysLeft);
+        f.appendChild(el('span', 'bd', bdTxt));
+        f.dataset.plan = st.stage === 'active' ? 'paid' : (st.locked ? 'trial_over' : 'trial');
+      }
     } else { f.dataset.plan = 'none'; }
     return;
   }
@@ -903,6 +913,10 @@ function renderChip() {
   if (!me) {
     b.dataset.plan = 'none';
     b.appendChild(document.createTextNode(t('chipJoin')));
+  } else if (isVipMe()) {
+    b.dataset.plan = 'vip';
+    const nm = vipMartName();
+    b.appendChild(document.createTextNode('승인 마트' + (nm ? ' · ' + nm : '')));
   } else if (st.stage === 'active') {
     b.dataset.plan = 'paid';
     const lbl = st.paid ? (lang === 'ko' ? '유료 플랜' : lang === 'ja' ? '有料プラン' : 'Paid plan')
@@ -920,7 +934,8 @@ function renderChip() {
 /* 상용화 게이트 API — app.js · flyer · a4 · fax · ai-studio 가 호출 */
 try {
   window.__mpsGate = {
-    state: () => ({ ...bill, hasAccount: !!me, username: me ? me.username : null, billingReady: billingReady(), config: BILLING_CONFIG }),
+    state: () => ({ ...bill, hasAccount: !!me, username: me ? me.username : null, billingReady: billingReady(), config: BILLING_CONFIG,
+      vip: isVipMe(), vipMart: vipMartName(), plan: me ? me.plan : '', unlimited: !!(me && me.unlimited) }),
     /* 허용이면 true. 계정이 없으면 3개월 무료 간편가입 모달, 만료면 유료 전환 모달을 띄우고 false. */
     check(action) {
       const label = action || '저장·다운로드·인쇄';
@@ -1370,6 +1385,26 @@ function openPanel() {
   box.appendChild(el('h2', null, t('panelTitle')));
   bill = getBill();
   const who = el('p', 'sub');
+  if (isVipMe()) {
+    const nm = vipMartName();
+    who.appendChild(document.createTextNode('승인 마트' + (nm ? ' · ' + nm : '') + ' · '));
+    who.appendChild(el('b', null, '무제한 이용'));
+    box.appendChild(who);
+    const libV = el('button', 'primary', t('panelLibrary'));
+    libV.style.cssText = 'width:100%;margin-top:8px;border:0;border-radius:10px;padding:12px;font-weight:800;background:#14161C;color:#fff;cursor:pointer';
+    libV.onclick = () => { close(); openLibrary(); };
+    box.appendChild(libV);
+    const rowV = el('div', 'act');
+    const outV = el('button', null, t('panelLogout'));
+    outV.onclick = async () => {
+      try { await api('/api/martpop/account/logout', { method: 'POST' }); } catch {}
+      setToken(''); me = null; saves = []; close(); refreshBill(); renderBanner();
+      window.dispatchEvent(new CustomEvent('mps:signout'));
+    };
+    rowV.appendChild(outV);
+    box.appendChild(rowV);
+    return;
+  }
   who.appendChild(document.createTextNode(me.username + ' · '));
   const planTxt = bill.stage === 'active' ? (bill.paid ? t('panelPlanPaid') : t('panelPlanFree'))
     : bill.locked ? t('chipOver') : t('panelLeft').replace('{n}', String(bill.daysLeft));

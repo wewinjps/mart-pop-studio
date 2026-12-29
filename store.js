@@ -63,9 +63,9 @@ export function maskPhone(v) {
   return '****';
 }
 
-/* 소속 연합회 비교용 키 — 띄어쓰기와 '연합회·연합·협의회' 같은 꼬리말을 떼고 비교한다 */
+/* 소속 비교용 키 — 띄어쓰기와 '연합·협의회·조합' 같은 꼬리말을 떼고 비교한다 */
 export function orgKey(v) {
-  return String(v || '').toLowerCase().replace(/\s+/g, '').replace(/(마트)?(연합회|연합|협의회|조합|회)$/g, '');
+  return String(v || '').toLowerCase().replace(/\s+/g, '').replace(/(마트)?(\uC5F0\uD569\uD68C|연합|협의회|조합|회)$/g, '');
 }
 
 export function orgMatches(a, b) {
@@ -116,7 +116,7 @@ export function setCode(code) {
   s.code = String(code).toUpperCase();
   s.codeChangedAt = new Date().toISOString();
   write(K.settings, s);
-  log('CODE', `연합회 가입 코드 변경 → ${s.code}`);
+  log('CODE', `가입 코드 변경 → ${s.code}`);
   emit('mps:settings');
 }
 
@@ -125,15 +125,15 @@ export function stores() {
   const list = read(K.stores, null);
   if (Array.isArray(list)) return list;
   const seed = [
-    { name: '예시마트', brn: '1234567891', org: '대경마트연합회', phone: '', status: 'active', plan: '연합회 정회원', created: '2026-12-01T00:00:00.000Z', demo: true },
-    { name: '데모마트', brn: '2468135797', org: '대경마트연합회', phone: '', status: 'active', plan: '연합회 정회원', created: '2026-12-01T00:00:00.000Z', demo: true },
+    { name: '예시마트', brn: '1234567891', org: '대경', phone: '', status: 'active', plan: '정회원', created: '2026-12-01T00:00:00.000Z', demo: true },
+    { name: '데모마트', brn: '2468135797', org: '대경', phone: '', status: 'active', plan: '정회원', created: '2026-12-01T00:00:00.000Z', demo: true },
   ];
   write(K.stores, seed);
   return seed;
 }
 export function saveStores(list) { write(K.stores, list); emit('mps:stores'); }
 
-/* 가입 승인 요청(pending) — ① 마트이름 ② 소속 연합회 ③ 전화번호 세 가지만 보관한다.
+/* 가입 승인 요청(pending) — ① 마트이름 ② 소속(선택) ③ 전화번호 세 가지만 보관한다.
  * 관리자가 [가입 매장] 탭에서 승인하면 active 가 되고, 그 마트는
  * 아이디=마트이름 · 비밀번호=등록 전화번호로 입장한다(이 기기 1년 자동 로그인).
  * (2번째 인자는 예전 호출(saveStore(name, '사업자번호'))도 받아 준다) */
@@ -162,7 +162,7 @@ export function requestStore(name, opts) {
   const s = {
     name: nm, brn: b, org: cut(o.org, 30),
     phone: ph, contact: fmtPhone(ph),
-    status: 'pending', plan: '연합회 정회원', reqCount: 1,
+    status: 'pending', plan: '정회원', reqCount: 1,
     requested: new Date().toISOString(), created: new Date().toISOString(),
   };
   list.push(s);
@@ -197,7 +197,7 @@ export function storeRecord(r) {
     contact: fmtPhone(ph),
     brn: digits(r && r.brn),
     status: r && r.status === 'suspended' ? 'suspended' : r && r.status === 'pending' ? 'pending' : 'active',
-    plan: (r && r.plan) || '연합회 정회원',
+    plan: (r && r.plan) || '정회원',
     demo: !!(r && r.demo),
     code: (r && r.code) || '',
     requested: (r && r.requested) || null,

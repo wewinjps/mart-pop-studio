@@ -55,13 +55,16 @@ function setStatus(text, kind = '') {
 async function enterMyWorkspace(info) {
   const b = bridge();
   if (!b) return false;
-  me = info && info.username ? info : (await api('/api/martpop/account/me')).data;
+  /* v3.3 — 승인 마트(vip) 여부까지 알아야 하므로 계정 정보가 부족하면 서버 /account/me 로 확인한다 */
+  me = (info && info.username && info.plan) ? info : (await api('/api/martpop/account/me')).data;
   if (!me || !me.username) { signedIn() && setStatus('계정을 확인하지 못했습니다.', 'err'); return false; }
   const r = await api('/api/martpop/workspace');
   if (r.status === 401) { clearToken(); setStatus('로그인이 풀렸습니다. 다시 로그인해 주세요.', 'err'); return false; }
   ws = (r.data && r.data.workspace) ? r.data.workspace : {};
   loadedFor = me.username;
-  await b.enterAccount({ username: me.username, workspace: ws });
+  await b.enterAccount({ username: me.username, workspace: ws, plan: me.plan || '',
+    vip: !!(me.vip === true || me.unlimited === true || String(me.plan || '').toLowerCase() === 'vip'),
+    vip_mart: me.vip_mart || me.mart_name || '' });
   lastJson = JSON.stringify(snapshotBody());
   renderWorkspaceUi();
   startAutosave();
@@ -268,7 +271,8 @@ function renderWorkspaceUi() {
     if (!me || !me.username) who.textContent = '로그인 전';
     else {
       const g = (window.__mpsGate && typeof window.__mpsGate.state === 'function') ? window.__mpsGate.state() : null;
-      if (g && g.stage === 'active') who.textContent = me.username + ' · ' + (g.paid ? '유료 플랜' : '무료 플랜');
+      if (g && g.vip) who.textContent = (g.vipMart || me.vip_mart || me.mart_name || me.username) + ' · 승인 마트';
+      else if (g && g.stage === 'active') who.textContent = me.username + ' · ' + (g.paid ? '유료 플랜' : '무료 플랜');
       else if (g && g.locked) who.textContent = me.username + ' · 무료 체험 종료';
       else who.textContent = me.username + ' · 체험 D-' + (me.trial_days_left != null ? me.trial_days_left : 90);
     }

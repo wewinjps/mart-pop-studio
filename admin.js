@@ -106,7 +106,7 @@ async function verifyPattern(seq) {
 /* ── 지문·생체인증 (WebAuthn 플랫폼 인증기) ──
  * 서버 없는 HTTPS 사이트라 등록·인증은 모두 이 기기 안에서 끝난다(공개키는 기기 보안칩이 보관).
  * credential ID만 localStorage에 남기고, 인증은 항상 '사용자 확인 필수(userVerification: required)'로 요청한다. */
-const RP_NAME = '마트연합회 POP 스튜디오';
+const RP_NAME = '마트팝 프로 POP 스튜디오';
 
 function getBio() {
   const c = read(K.bioCred, null);
@@ -129,7 +129,7 @@ async function bioRegister() {
     publicKey: {
       challenge: randBytes(32),
       rp: { name: RP_NAME, id: location.hostname },
-      user: { id: randBytes(16), name: 'mart-union-admin', displayName: '마트연합회 관리자' },
+      user: { id: randBytes(16), name: 'mart-union-admin', displayName: '마트팝 프로 관리자' },
       pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
       authenticatorSelection: {
         authenticatorAttachment: 'platform',
@@ -510,7 +510,8 @@ function renderAll() {
   renderComplaints();
   renderDonateAdmin();
   renderSubs();
-  if (adminServerToken()) loadSubs();
+  renderVipRequests();
+  if (adminServerToken()) { loadSubs(); loadVipRequests(); }
   markTree($('adminRoot'));
 }
 
@@ -733,8 +734,128 @@ async function subsPinGo() {
   if (msg) msg.textContent = '확인 중…';
   const ok = await serverAdminLogin(v);
   if (inp) inp.value = '';
-  if (ok) { if (msg) msg.textContent = ''; log('UNLOCK', '가입자·결제 서버 토큰(2시간) 발급'); loadSubs(); }
+  if (ok) { if (msg) msg.textContent = ''; log('UNLOCK', '가입자·결제 서버 토큰(2시간) 발급'); loadSubs(); loadVipRequests(); }
   else { if (msg) msg.textContent = 'PIN이 맞지 않습니다.'; }
+}
+
+
+/* ──────────────────────────────────────────────────────────────────────────
+ * v3.3 · 🏪 지인 승인 요청 (승인제 ?vip=1) — 서버 martpop_vip_requests
+ *   GET  /api/martpop/admin/vip-requests?status=pending|approved|rejected|suspended|all
+ *   POST /api/martpop/admin/vip-requests/<id>/decision  { action: approve|reject|suspend }
+ *   · 기존 subsAuthHeaders()(X-Admin-Token · 2시간) 재사용 · 무인증 403
+ *   · 연락처는 서버가 가림 표시만 돌려준다 · 모든 노드는 markNode() 로 변조 감시 표식
+ * ────────────────────────────────────────────────────────────────────────── */
+let VIP_STATUS = 'pending';
+let VIP_DATA = null;
+let vipLoading = false;
+
+function vipSetMsg(kind, text) {
+  const m = $('vipReqMsg');
+  if (!m) return;
+  m.className = 'msg' + (text ? ' on ' + kind : '');
+  m.textContent = text || '';
+}
+function vipStatusLabel(st) {
+  return { pending: '승인 대기', approved: '승인됨', rejected: '반려됨', suspended: '정지됨' }[st] || st || '';
+}
+function renderVipRequests() {
+  const tbody = $('vipReqRows');
+  if (!tbody) return;
+  const tok = adminServerToken();
+  if (!tok) {
+    tbody.textContent = '';
+    const tr = el('tr');
+    const td = el('td', 'empty', '관리자 PIN을 한 번 확인하면 지인 승인 요청이 표시됩니다.');
+    td.colSpan = 5; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    if ($('vipReqCount')) $('vipReqCount').textContent = '';
+    return;
+  }
+  if (!VIP_DATA) return;
+  tbody.textContent = '';
+  const list = VIP_DATA.items || [];
+  if ($('vipReqCount')) $('vipReqCount').textContent = `· ${list.length}건 · ${VIP_DATA.asOf || ''} 기준 · 저장소 ${VIP_DATA.backend || '–'}`;
+  if (!list.length) {
+    const tr = el('tr');
+    const td = el('td', 'empty', VIP_STATUS === 'pending' ? '대기 중인 지인 승인 요청이 없습니다.' : '해당 상태의 지인 승인 요청이 없습니다.');
+    td.colSpan = 5; tr.appendChild(td); markNode(tr); tbody.appendChild(tr);
+    return;
+  }
+  list.forEach((r) => {
+    const tr = el('tr');
+    tr.appendChild(el('td', '', r.mart_name || ''));
+    tr.appendChild(el('td', 'mono', r.phone_masked || '—'));
+    tr.appendChild(el('td', 'mono', String(r.requested_at || '').slice(0, 16).replace('T', ' ') || '—'));
+    const stTd = el('td');
+    stTd.appendChild(el('span', 'subs-badge vip-' + (r.status || 'pending'), vipStatusLabel(r.status)));
+    tr.appendChild(stTd);
+    const act = el('td');
+    const wrap = el('div', 'act');
+    const mk = (label, action, cls) => {
+      const b = el('button', cls || '', label);
+      b.type = 'button';
+      b.dataset.vipAction = action;
+      b.dataset.vipId = r.id || '';
+      b.disabled = (action === 'approve' && r.status === 'approved') || (action === 'reject' && r.status === 'rejected') || (action === 'suspend' && r.status === 'suspended');
+      b.addEventListener('click', () => vipDecide(r, action, b));
+      wrap.appendChild(b);
+    };
+    mk('승인', 'approve', '');
+    mk('반려', 'reject', 'warn');
+    mk('정지', 'suspend', 'warn');
+    act.appendChild(wrap); tr.appendChild(act);
+    markNode(tr);
+    tbody.appendChild(tr);
+  });
+}
+async function vipDecide(row, action, btn) {
+  if (!guardAlive()) return;
+  if (btn) btn.disabled = true;
+  const nextSt = action === 'approve' ? 'approved' : action === 'reject' ? 'rejected' : 'suspended';
+  try {
+    const r = await fetch(MP_API_BASE + '/api/martpop/admin/vip-requests/' + encodeURIComponent(row.id) + '/decision', {
+      method: 'POST',
+      headers: Object.assign({ 'Content-Type': 'application/json' }, subsAuthHeaders()),
+      cache: 'no-store',
+      body: JSON.stringify({ action }),
+    });
+    const j = await r.json().catch(() => ({}));
+    if (j && j.ok) {
+      toast((row.mart_name || '') + ' · ' + vipStatusLabel(nextSt) + ' 처리');
+      log('VIP', (row.mart_name || row.id) + ' 지인 승인 요청 → ' + action);
+      loadVipRequests();
+    } else {
+      vipSetMsg('err', '처리 실패: ' + ((j && j.error) || ('HTTP ' + r.status)));
+      if (btn) btn.disabled = false;
+    }
+  } catch (e) {
+    vipSetMsg('err', '서버에 연결하지 못했습니다.');
+    if (btn) btn.disabled = false;
+  }
+}
+async function loadVipRequests(status) {
+  if (status) VIP_STATUS = status;
+  if (!adminServerToken()) { VIP_DATA = null; renderVipRequests(); return; }
+  if (vipLoading) return;
+  vipLoading = true;
+  vipSetMsg('info', '지인 승인 요청을 불러오는 중…');
+  try {
+    const r = await fetch(MP_API_BASE + '/api/martpop/admin/vip-requests?status=' + encodeURIComponent(VIP_STATUS), { headers: subsAuthHeaders(), cache: 'no-store' });
+    if (r.status === 403 || r.status === 401) {
+      try { sessionStorage.removeItem(TOK_KEY); } catch (e) { /* 무시 */ }
+      VIP_DATA = null;
+      vipSetMsg('err', '관리자 서버 인증이 필요합니다. PIN을 다시 확인해 주세요.');
+      renderVipRequests();
+      return;
+    }
+    const j = await r.json().catch(() => ({}));
+    if (!j || j.ok !== true) throw new Error((j && j.error) || ('HTTP ' + r.status));
+    VIP_DATA = j;
+    vipSetMsg('ok', '지인 승인 요청 ' + (j.count != null ? j.count : (j.items || []).length) + '건 · ' + (j.asOf || '') + ' 기준');
+    renderVipRequests();
+  } catch (e) {
+    vipSetMsg('err', '지인 승인 요청을 불러오지 못했습니다: ' + (e && e.message ? e.message : e));
+  } finally { vipLoading = false; }
 }
 
 function renderStores() {
@@ -763,7 +884,7 @@ function renderStores() {
     nameTd.appendChild(nm);
     tr.appendChild(nameTd);
 
-    /* 소속 연합회 */
+    /* 소속(선택) */
     tr.appendChild(el('td', 'clip', s.org || '—'));
 
     /* 전화번호 = 비밀번호 */
@@ -863,7 +984,7 @@ function addStore() {
   const msg = $('storeMsg');
   const say = (kind, t) => { msg.className = 'msg on ' + kind; msg.textContent = t; };
   if (name.length < 2) return say('err', '마트이름을 2자 이상 입력해 주세요.');
-  if (!org) return say('err', '소속 연합회를 입력해 주세요. (예: 대경마트연합회)');
+  if (!org) return say('err', '소속을 입력해 주세요. (예: 대경)');
   if (ph.length < 9) return say('err', '전화번호를 숫자로 9자리 이상 입력해 주세요. 이 번호가 비밀번호가 됩니다.');
   const list = stores();
   const i = list.findIndex((s) => s.name.replace(/\s+/g, ' ') === name);
@@ -879,7 +1000,7 @@ function addStore() {
     renderStores(); markTree($('adminRoot'));
     return;
   }
-  list.push({ name, org, phone: ph, contact: fmtPhone(ph), status: 'active', plan: '연합회 정회원', requested: new Date().toISOString(), created: new Date().toISOString() });
+  list.push({ name, org, phone: ph, contact: fmtPhone(ph), status: 'active', plan: '정회원', requested: new Date().toISOString(), created: new Date().toISOString() });
   saveStores(list);
   log('STORE', `승인 마트 추가: ${name} · ${org} · ${fmtPhone(ph)}`);
   if ($('storeAddName')) $('storeAddName').value = '';
@@ -895,7 +1016,7 @@ function editStore(idx) {
   const list = stores();
   const s = list[idx];
   if (!s) return;
-  const org = window.prompt(`${s.name} 의 소속 연합회`, s.org || '');
+  const org = window.prompt(`${s.name} 의 소속`, s.org || '');
   if (org == null) return;
   const phv = window.prompt(`${s.name} 의 전화번호(비밀번호로 씀)`, storePhone(s) || '');
   if (phv == null) return;
@@ -1109,7 +1230,7 @@ function setTab(name) {
   if (name === 'security') renderLogs();
   if (name === 'templates') renderTemplates();
   if (name === 'complaints') renderComplaints();
-  if (name === 'subs') { renderSubs(); if (adminServerToken() && !SUB_DATA) loadSubs(); }
+  if (name === 'subs') { renderSubs(); renderVipRequests(); if (adminServerToken() && !SUB_DATA) loadSubs(); if (adminServerToken() && !VIP_DATA) loadVipRequests(); }
   markTree($('adminRoot'));
 }
 
@@ -1681,6 +1802,17 @@ export function initAdmin(o) {
   });
   $('btnLogExport').addEventListener('click', exportLogs);
   $('btnSubsRefresh')?.addEventListener('click', () => loadSubs());
+  $('btnVipReqRefresh')?.addEventListener('click', () => loadVipRequests());
+  $('vipReqFilter')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-vipstatus]') : null;
+    if (!b) return;
+    document.querySelectorAll('#vipReqFilter .chip-item').forEach((x) => {
+      const on = x === b;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-selected', String(on));
+    });
+    loadVipRequests(b.dataset.vipstatus);
+  });
   $('btnSubsSearch')?.addEventListener('click', () => loadSubs());
   $('subsQuery')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); loadSubs(); } });
   $('btnSubsPin')?.addEventListener('click', () => subsPinGo());

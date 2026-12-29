@@ -110,6 +110,12 @@ export function computeBillingState({ me = null, preview = '', cfg = BILLING_CON
     const status = String(me.status || me.billing_state || '').toLowerCase();
     const planCode = String(me.plan_code || '').toLowerCase();
 
+    /* v3.3 · 승인 마트(?vip=1) — 승인된 전용 계정은 체험·결제 안내를 보여 주지 않는다(무제한) */
+    const vip = me.vip === true || me.unlimited === true || plan === 'vip';
+    if (vip) {
+      return { stage: 'active', daysLeft: 0, trialDays, preview: false, guest: false, locked: false, canCreate: true, canExport: true, paid: false, free: true, vip: true };
+    }
+
     /* 유료 결제 완료 */
     const paid = ['monthly', 'annual', 'store', 'paid'].includes(plan) || status === 'paid' || planCode === 'paid';
     /* 서버가 status/plan 'free' 로 내려준 무료 이용 계정 = 제한 없음 (레거시 호환) */
@@ -163,6 +169,7 @@ export function computeBillingState({ me = null, preview = '', cfg = BILLING_CON
 /* 단계별 한 줄 요약 */
 export function billingSummary(state) {
   if (!state) return '';
+  if (state.vip) return '승인 마트 · 무제한';
   if (state.stage === 'trial') return `무료 체험 D-${state.daysLeft}`;
   if (state.stage === 'expiring') return `무료 체험 D-${state.daysLeft}`;
   if (state.stage === 'grace') return '무료 체험 종료 (유예 기간)';

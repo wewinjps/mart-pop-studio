@@ -412,6 +412,16 @@ function parseAmount(text) {
   return { grams, ml, count, unitWord: unitWord || '개', mult };
 }
 
+/* 단위가격 계산 결과가 1원 미만(0원 반올림)이거나 NaN 이면 숫자가 빈칸으로 찍히던 버그(v3.3 수정) —
+ * 조각을 생략하지 않고 '1원 미만'으로 정직하게 표시한다. ('100g당 원' 빈 숫자 절대 금지) */
+function unitPrice(v, label, unitWord) {
+  const n = Number(v);
+  if (!isFinite(n) || Math.round(n) < 1) {
+    return { label, value: 0, text: `${label} 1원 미만`, unit: unitWord, under: true };
+  }
+  const r = Math.round(n);
+  return { label, value: r, text: `${label} ${won(r)}원`, unit: unitWord };
+}
 function unitInfo(s) {
   const raw = s && s.sale;
   const hasSale = raw !== undefined && raw !== null && raw !== '' && isFinite(Number(raw));
@@ -419,19 +429,9 @@ function unitInfo(s) {
   if (!(sale > 0)) return null;
   const a = parseAmount((s && s.spec) || '');
   if (!a) return null;
-  if (a.grams >= 100) {
-    const v = Math.round((sale / a.grams) * 100);
-    return { label: '100g당', value: v, text: `100g당 ${v > 0 ? won(v) : 0}원`, unit: 'g' };
-  }
-  if (a.ml >= 100) {
-    const v = Math.round((sale / a.ml) * 100);
-    return { label: '100ml당', value: v, text: `100ml당 ${v > 0 ? won(v) : 0}원`, unit: 'ml' };
-  }
-  if (a.count >= 2) {
-    const v = Math.round(sale / a.count);
-    const lab = `1${a.unitWord}당`;
-    return { label: lab, value: v, text: `${lab} ${v > 0 ? won(v) : 0}원`, unit: a.unitWord };
-  }
+  if (a.grams >= 100) return unitPrice((sale / a.grams) * 100, '100g당', 'g');
+  if (a.ml >= 100) return unitPrice((sale / a.ml) * 100, '100ml당', 'ml');
+  if (a.count >= 2) return unitPrice(sale / a.count, `1${a.unitWord}당`, a.unitWord);
   return null;
 }
 
@@ -463,7 +463,7 @@ function drawUnitBox(ctx, x, y, w, h, u, bg, fg, accent, r = 16) {
   ctx.fillStyle = bg; roundRect(ctx, x, y, w, h, r); ctx.fill();
   ctx.fillStyle = accent; setFont(ctx, Math.max(18, Math.round(h * 0.24)), 800, 0.5);
   ctx.fillText(u.label, x + h * 0.24, y + h * 0.36);
-  const vtxt = (won(u.value) || '0') + '원';
+  const vtxt = u.under ? '1원 미만' : (won(u.value) || '0') + '원';
   const vs = fitSize(ctx, vtxt, w - h * 0.5, h * 0.44, 22, 900, -1);
   setFont(ctx, vs, 900, -1); ctx.fillStyle = fg;
   ctx.fillText(vtxt, x + h * 0.24, y + h * 0.78);
@@ -2551,6 +2551,32 @@ function L_weekend(ctx, W, H, s, img, t) {
  *   · 값이 없는 항목은 아무것도 그리지 않아 빈 자리가 깨지지 않는다
  * ══════════════════════════════════════════════════════════════════════ */
 
+/* ── 무지틀 맞춤 AI 배경 (v3.3) — 무지틀 5종에서만 사용. 글자·가격·할인율 배지보다 먼저 깔고
+ *    반투명 화이트/다크 그라데이션 오버레이로 가독성을 보장한다. opacity 0(사진 그대로)~1(배경처럼 흐리게) */
+let BLANK_BG = null;
+function paintBlankBg(ctx, W, H, t, o = {}) {
+  const bg = BLANK_BG;
+  if (!bg || !bg.img) return false;
+  const img = bg.img;
+  const iw = img.naturalWidth || img.width || 0, ih = img.naturalHeight || img.height || 0;
+  if (!(iw > 0) || !(ih > 0)) return false;
+  const sc = Math.max(W / iw, H / ih);
+  const sw = W / sc, sh = H / sc;
+  try { ctx.drawImage(img, (iw - sw) / 2, (ih - sh) / 2, sw, sh, 0, 0, W, H); } catch (e) { return false; }
+  const a = Math.min(1, Math.max(0, Number(bg.opacity)));
+  if (o.dark) {
+    ctx.fillStyle = `rgba(9,13,11,${(0.42 + 0.5 * a).toFixed(3)})`;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const g = ctx.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, `rgba(255,255,255,${(0.28 + 0.6 * a).toFixed(3)})`);
+    g.addColorStop(0.42, `rgba(255,255,255,${(0.4 + 0.56 * a).toFixed(3)})`);
+    g.addColorStop(1, `rgba(255,255,255,${(0.52 + 0.46 * a).toFixed(3)})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+  }
+  return true;
+}
+
 /* ── 무지틀 공통 — 장식 프레임·강제 배지 없이 글자만 깔끔하게 ── */
 function blankStack(ctx, W, H, s, t, o = {}) {
   const ink = t.ink || '#14161C';
@@ -2603,19 +2629,19 @@ function blankStack(ctx, W, H, s, t, o = {}) {
 }
 
 function L_blankwhite(ctx, W, H, s, img, t) {
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (!paintBlankBg(ctx, W, H, t, { dark: false })) { ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); }
   blankStack(ctx, W, H, s, t, { price: t.accent, sub: t.accent });
 }
 function L_blankcream(ctx, W, H, s, img, t) {
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (!paintBlankBg(ctx, W, H, t, { dark: false })) { ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); }
   blankStack(ctx, W, H, s, t, { price: t.accent, sub: t.accent });
 }
 function L_blankyellow(ctx, W, H, s, img, t) {
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (!paintBlankBg(ctx, W, H, t, { dark: false })) { ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); }
   blankStack(ctx, W, H, s, t, { price: t.accent, sub: t.accent });
 }
 function L_blankboard(ctx, W, H, s, img, t) {
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (!paintBlankBg(ctx, W, H, t, { dark: true })) { ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); }
   /* 분필 가루 질감 (아주 옅게) */
   for (let i = 0; i < 140; i++) {
     const x = (i * 191.3) % W, y = (i * 337.7) % H;
@@ -2627,7 +2653,7 @@ function L_blankboard(ctx, W, H, s, img, t) {
   });
 }
 function L_blankgrid(ctx, W, H, s, img, t) {
-  ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H);
+  if (!paintBlankBg(ctx, W, H, t, { dark: false })) { ctx.fillStyle = t.bg; ctx.fillRect(0, 0, W, H); }
   /* 모눈 격자 — 60px 잔선 · 300px 굵은 선 */
   ctx.save();
   for (let x = 0; x <= W; x += 60) {
@@ -2778,7 +2804,7 @@ function L_hm_warehouse(ctx, W, H, s, img, t) {
   if (u) {
     setFont(ctx, 26, 800, 2); ctx.fillStyle = accent; ctx.fillText('단위가격', px + 28, py + 52);
     setFont(ctx, 34, 800, 0); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(u.label, px + 28, py + 100);
-    const vtxt = (won(u.value) || '0') + '원';
+    const vtxt = u.under ? '1원 미만' : (won(u.value) || '0') + '원';
     const vs = fitSize(ctx, vtxt, pw - 56, 82, 40, 800, -2);
     setFont(ctx, vs, 800, -2); ctx.fillStyle = '#FFFFFF'; ctx.fillText(vtxt, px + 28, py + 190);
   } else {
@@ -3102,7 +3128,7 @@ function L_hm_compare(ctx, W, H, s, img, t) {
   }
 
   ctx.fillStyle = accent; roundRect(ctx, bx, 904, bw, 176, 20); ctx.fill();
-  setFont(ctx, 36, 800, 0); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText('우리 마트가', bx + 34, 1004);
+  setFont(ctx, 36, 800, 0); ctx.fillStyle = 'rgba(255,255,255,.92)'; ctx.fillText('우리 마트가', bx + 34, 1003);
   if (sale > 0) {
     const stxt = won(sale) + '원';
     const ss = fitSize(ctx, stxt, 600, 112, 52, 800, -4);
@@ -3912,12 +3938,17 @@ export function drawPop(canvas, s, img) {
   boxReset();
   // 6번 일러스트를 '배경바탕'으로 전환한 경우 — 그림을 화면 전체에 깔고 글자를 그 위에 얹는다.
   const bgImg = s.bgMode ? (s.bgImg || img) : null;
+  /* 무지틀 맞춤 AI 배경 — 무지틀 5종(blank*)에서만, 글자보다 먼저 깔린다 */
+  const blankKind = /^blank/.test(String(t.kind || ''));
+  BLANK_BG = (blankKind && s.blankBgImg && (s.blankBgImg.naturalWidth || s.blankBgImg.width))
+    ? { img: s.blankBgImg, opacity: s.blankBgOpacity == null ? 0.7 : Number(s.blankBgOpacity) } : null;
   if (bgImg && bgImg.naturalWidth) {
     L_bgBase(ctx, W, H, s, bgImg, t);
   } else {
     const fn = LAYOUTS[t.kind] || L_clean;
     fn(ctx, W, H, s, img, t);
   }
+  BLANK_BG = null;
   eventBanner(ctx, W, H, s, t);
   /* 꾸미기 스티커 — 캔버스 내보내기·인쇄에도 그대로 합성된다 */
   drawStickers(ctx, s.stickers, W, H);

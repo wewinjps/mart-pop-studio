@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=1.8.0">
+<link rel="stylesheet" href="styles.css?v=20261229b">
 </head>
 <body>
 
@@ -88,6 +88,34 @@
       <button class="track-tab on" type="button" data-track="pop" role="tab" aria-selected="true"><b>트랙 1</b><span>매장 POP 제작</span></button>
       <button class="track-tab" type="button" data-track="flyer" role="tab" aria-selected="false"><b>트랙 2</b><span>📱 카톡 전단지</span></button>
     </div>
+    <!-- ══ v3.3 · 🤖 AI 에이전트 (말로 시키면 바로 실행) — commercial/ai-agent.js ══ -->
+    <section class="panel ai-agent-panel" id="aiAgentPanel" aria-label="AI 에이전트">
+      <div class="ai-agent-head">
+        <h3><span class="n">🤖</span> AI 에이전트 <small class="hint">말로 시키면 바로 실행</small></h3>
+        <span class="ai-agent-who" id="aiAgentWho"></span>
+      </div>
+      <p class="save-note" id="aiAgentNote">예: “삼겹살 600g 18000→11900 정육 틀” · “배지 오늘면 초특가로” · “전체 10% 추가 할인” · “A4 4분할로 뽑아줘”</p>
+      <div class="ai-agent-gate" id="aiAgentGate" hidden>
+        <b>🔒 AI 에이전트는 로그인 후 사용할 수 있습니다</b>
+        <p class="hint">간편가입(3개월 무료)이나 승인 마트 로그인으로 작업실에 들어오면, 말로 시켜서 틀·가격·스티커·대량 목록까지 바로 바꿀 수 있습니다.</p>
+        <div class="photo-row">
+          <button class="btn btn-sm btn-primary" id="aiAgentLoginBtn" type="button">로그인 / 가입</button>
+        </div>
+      </div>
+      <div id="aiAgentBody">
+        <div class="ai-agent-row">
+          <input id="aiAgentInput" type="text" maxlength="300" placeholder="말로 시키세요. 예: 삼겹살 600g 18000→11900 정육 틀" autocomplete="off" enterkeyhint="send" aria-label="AI 에이전트 명령 입력">
+          <button class="btn btn-primary" id="aiAgentSend" type="button">실행</button>
+        </div>
+        <div class="chips ai-agent-quick" id="aiAgentQuick" role="group" aria-label="빠른 명령">
+          <button class="chip-item" type="button" data-q="삼겹살 600g 18000→11900 정육 틀">삼겹살 600g 18000→11900 정육 틀</button>
+          <button class="chip-item" type="button" data-q="배지 오늘면 초특가로">배지 오늘면 초특가로</button>
+          <button class="chip-item" type="button" data-q="전체 10% 추가 할인">전체 10% 추가 할인</button>
+          <button class="chip-item" type="button" data-q="A4 4분할로 뽑아줘">A4 4분할로 뽑아줘</button>
+        </div>
+        <div class="ai-agent-log" id="aiAgentLog" aria-live="polite"></div>
+      </div>
+    </section>
     <button class="excel-hero" id="btnBulkHero" type="button">
       <span class="excel-hero-ic" aria-hidden="true">📊</span>
       <span class="excel-hero-tx"><b>엑셀 대량 POP 뽑기</b><small>엑셀(상품명·규격·정상가·할인가) 올리면 할인율 자동 계산 — 몇 개든 한 번에 POP 출력</small></span>
@@ -156,6 +184,32 @@
           <div id="aiDesignBox"></div>
           <p class="save-note" id="tplNote">틀마다 분위기가 다릅니다. <b>글자 중심</b>은 마트 이름·제품 이름·판매가가 가장 크게 나오고, <b>이미지+제품</b>은 실사 사진 위에 같은 정보를 크게 얹습니다. 할인율 배지는 어느 틀에서도 품목명을 가리지 않습니다.</p>
         </div>
+
+        <!-- ══ v3.3 · 🎨 무지틀 맞춤 AI 이미지 생성 — 무지틀 5종 선택 시 표시 (commercial/blank-ai.js) ══ -->
+        <section class="panel blank-ai-panel" id="blankAiPanel" hidden aria-label="무지틀 맞춤 AI 이미지 생성">
+          <h3><span class="n">🎨</span> 무지틀 맞춤 AI 이미지 생성 <small class="hint">무지틀 배경을 무료 AI로 만듭니다</small></h3>
+          <p class="save-note" style="margin:0 0 8px">무지틀에 어울리는 장면을 한글로 적어 보세요. 예: <b>따뜻한 나무 도마 위 신선한 사과</b> · <b>봄 벚꽃 파스텔 배경</b>. 글자·가격·할인율 위에 반투명 오버레이가 올라가 항상 선명하게 읽힙니다.</p>
+          <div class="mini" style="margin-bottom:8px"><label for="blankAiPrompt">장면 설명 (한글)</label><input id="blankAiPrompt" type="text" maxlength="120" placeholder="예: 따뜻한 나무 도마 위 신선한 사과" autocomplete="off"></div>
+          <div class="chips" id="blankAiStyles" role="tablist" aria-label="스타일 4종">
+            <button class="chip-item on" type="button" data-bstyle="photo" role="tab" aria-selected="true">📷 실사</button>
+            <button class="chip-item" type="button" data-bstyle="illustration" role="tab" aria-selected="false">🖌️ 일러스트</button>
+            <button class="chip-item" type="button" data-bstyle="background" role="tab" aria-selected="false">🌄 배경만</button>
+            <button class="chip-item" type="button" data-bstyle="minimal" role="tab" aria-selected="false">⬜ 미니멀</button>
+          </div>
+          <div class="grid2" id="blankAiOpacityRow" style="margin:10px 0 6px">
+            <div class="mini"><label for="blankAiOpacity">배경 밝기 · 가독성 <b id="blankAiOpacityVal">70%</b></label><input id="blankAiOpacity" type="range" min="0" max="100" step="5" value="70"></div>
+            <div class="mini"><span class="hint">0% = 사진 그대로 · 100% = 흰 바탕에 가깝게(가격·할인율 글씨가 가장 선명). 기본 70%.</span></div>
+          </div>
+          <div class="photo-row" style="margin-bottom:6px">
+            <button class="btn btn-primary" id="blankAiGenBtn" type="button">🎨 무지틀 AI 배경 만들기</button>
+            <button class="btn btn-ghost" id="blankAiReplaceBtn" type="button" disabled>🔄 배경 교체</button>
+            <button class="btn btn-ghost" id="blankAiClearBtn" type="button" disabled>🧽 배경 지우기</button>
+            <span class="hint">무료 AI · 45초에 1장</span>
+          </div>
+          <div class="msg" id="blankAiNotice" role="status"></div>
+          <div id="blankAiRate"></div>
+          <div class="blank-ai-thumb" id="blankAiThumbWrap" hidden><img id="blankAiThumb" alt="무지틀 AI 배경 미리보기"></div>
+        </section>
 
         <div class="panel" id="stickerPanel">
           <h3><span class="n">🎨</span> 꾸미기 스티커 · 아이콘 <small id="stickerCountHint" class="hint" style="font-weight:600"></small></h3>
@@ -1018,7 +1072,7 @@
 <div class="admin" id="adminPanel" aria-hidden="true">
   <div class="admin-top">
     <span class="tag">ADMIN</span>
-    <b>마트연합회 관리자</b>
+    <b>마트팝 프로 관리자</b>
     <div class="right">
       <span class="hello">자동 잠금까지 <span class="timer" id="adminTimer">15:00</span></span>
       <button class="btn btn-ghost" id="btnAdminLock" type="button">잠그기</button>
@@ -1077,15 +1131,38 @@
           </div>
           <p class="hint">※ 비밀번호·해시·솔트·복구 코드·재설정 토큰은 서버가 절대 돌려주지 않습니다(이메일은 마스킹만). 목록은 <code>martpop_accounts</code> 에서 <b>관리자 서명 토큰(X-Admin-Token)</b>으로만 읽습니다 · 무인증 403 · 실제 결제 버튼 0건. 요금 기준: 월 9,900원 · 연 108,900원 · 매장 추가 9,900원.</p>
         </div>
+        <!-- ══ v3.3 · 🏪 지인 승인 요청 (승인제 ?vip=1) — admin.js loadVipRequests() ══ -->
+        <div class="abox" id="vipAdminBox">
+          <h3>🏪 지인 승인 요청 <span id="vipReqCount" class="subs-count"></span></h3>
+          <p class="sub">승인제 입장 주소(<code>?vip=1</code>)에서 <b>마트명·연락처 2칸</b>으로 보낸 승인 요청입니다. <b>승인</b>을 누르면 그 마트 전용 계정이 생기고, 마트명·공통 아이디·비밀번호로 로그인할 수 있습니다(상용화 계정과 완전히 격리된 무제한 세션). <b>반려·정지</b>는 즉시 로그인을 막습니다.</p>
+          <div class="act" style="margin-bottom:8px;flex-wrap:wrap;gap:8px;align-items:center">
+            <div class="chips vip-filter" id="vipReqFilter" role="tablist" aria-label="지인 승인 요청 필터">
+              <button class="chip-item on" type="button" data-vipstatus="pending" role="tab" aria-selected="true">대기</button>
+              <button class="chip-item" type="button" data-vipstatus="approved" role="tab" aria-selected="false">승인</button>
+              <button class="chip-item" type="button" data-vipstatus="rejected" role="tab" aria-selected="false">반려</button>
+              <button class="chip-item" type="button" data-vipstatus="suspended" role="tab" aria-selected="false">정지</button>
+              <button class="chip-item" type="button" data-vipstatus="all" role="tab" aria-selected="false">전체</button>
+            </div>
+            <button class="btn btn-sm btn-dark" id="btnVipReqRefresh" type="button">🔄 새로고침</button>
+          </div>
+          <div class="msg" id="vipReqMsg" role="status"></div>
+          <div class="tbl-scroll">
+            <table class="tbl vip-req-tbl">
+              <thead><tr><th>마트명</th><th>연락처</th><th>신청시각</th><th>상태</th><th>처리</th></tr></thead>
+              <tbody id="vipReqRows"><tr><td colspan="5" class="empty">관리자 PIN을 확인하면 승인 요청 목록이 표시됩니다.</td></tr></tbody>
+            </table>
+          </div>
+          <p class="hint">※ 이 목록은 <code>martpop_vip_requests</code> 에서 <b>관리자 서명 토큰(X-Admin-Token)</b>으로만 읽습니다 · 무인증 403 · 연락처는 가림 표시만 보여 줍니다.</p>
+        </div>
       </div>
 
       <div class="tabpane" data-pane="stores">
         <div class="abox">
           <h3>가입 매장 · 승인</h3>
-          <p class="sub">사용자가 <b>📝 가입 승인 요청</b>으로 보낸 <b>마트이름 · 소속 연합회 · 전화번호</b>가 아래 목록에 그대로 표시됩니다. <b>승인</b>을 누르면 그 마트는 <b>아이디=마트 이름, 비밀번호=전화번호</b>로 입장(이 기기 1년 자동 로그인)합니다.</p>
+          <p class="sub">사용자가 <b>📝 가입 승인 요청</b>으로 보낸 <b>마트이름 · 소속(선택) · 전화번호</b>가 아래 목록에 그대로 표시됩니다. <b>승인</b>을 누르면 그 마트는 <b>아이디=마트 이름, 비밀번호=전화번호</b>로 입장(이 기기 1년 자동 로그인)합니다.</p>
           <div class="add-row">
             <input id="storeAddName" type="text" placeholder="마트이름 (예: 행복마트)" maxlength="20">
-            <input id="storeAddOrg" type="text" placeholder="소속 연합회 (예: 대경마트연합회)" maxlength="30">
+            <input id="storeAddOrg" type="text" placeholder="소속 (예: 대경)" maxlength="30">
             <input id="storeAddPhone" type="tel" inputmode="tel" placeholder="전화번호 (예: 010-1234-5678)" maxlength="20">
             <button class="btn btn-dark" id="btnAddStore" type="button">바로 승인 추가</button>
           </div>
@@ -1096,7 +1173,7 @@
           <p class="sub" id="storeCount">—</p>
           <div class="tbl-scroll">
             <table class="tbl">
-              <thead><tr><th>마트이름</th><th>소속 연합회</th><th>전화번호 (비밀번호)</th><th>상태</th><th>요청일</th><th></th></tr></thead>
+              <thead><tr><th>마트이름</th><th>소속</th><th>전화번호 (비밀번호)</th><th>상태</th><th>요청일</th><th></th></tr></thead>
               <tbody id="storeRows"></tbody>
             </table>
           </div>
@@ -1324,10 +1401,10 @@
 </div>
 
 <script type="module" src="commercial/intro.js?v=20261227a"></script>
-<script type="module" src="app.js?v=1.9.0"></script>
+<script type="module" src="app.js?v=1.9.1"></script>
 <script src="funnel-beacon.js?v=20261220a" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20261227d"></script>
-<script type="module" src="commercial/workspace.js?v=20261227d"></script>
+<script type="module" src="commercial/account.js?v=20261229b"></script>
+<script type="module" src="commercial/workspace.js?v=20261229b"></script>
 <script type="module" src="commercial/samples.js?v=20261217a"></script>
 <script type="module" src="commercial/ai-studio.js?v=20261227c"></script>
 <script type="module" src="commercial/fax.js?v=20261227c"></script>

@@ -20,8 +20,11 @@ import { initAdmin } from './admin.js';
 import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeasonBanner as applyFlyerSeason } from './flyerui.js';
 import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
 import { initContacts, openContacts as openContactsScreen } from './contacts.js';
-import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, SPLITS as A4_SPLITS } from './a4.js';
+import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, setA4Split, getA4Split, SPLITS as A4_SPLITS } from './a4.js';
 import { STICKERS, STICKER_MAP, STICKER_TABS, STICKER_COLORS, drawStickerPreview, stickerHit, stickerBoxPx } from './stickers.js';
+import { isVipEntry } from './commercial/vip.js';
+import { initBlankAi } from './commercial/blank-ai.js';
+import { initAiAgent } from './commercial/ai-agent.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -29,9 +32,10 @@ const pad = (n) => String(n).padStart(2, '0');
 const md = (d) => `${pad(d.getMonth() + 1)}.${pad(d.getDate())}`;
 const ymd = (d) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 
-/* 구버전 승인 마트 로그인(마트 이름 + 전화번호)은 숨은 훅 `?legacy_union=1` 에서만 연다.
-   앞페이지(상용화 랜딩·로그인 카드)에는 이 폼이 DOM 에도 들어가지 않는다. */
-const LEGACY_UNION = (() => { try { return new URLSearchParams(location.search).get('legacy_union') === '1'; } catch (e) { return false; } })();
+/* v3.3 — 승인 마트 전용 화면(?vip=1 · ?legacy_union=1)에서만 승인 마트 입장 UI 를 주입한다.
+   앞페이지(상용화 랜딩·로그인 카드)에는 승인 마트·구버전 어느 쪽 문구도 들어가지 않는다. */
+const VIP_ENTRY = isVipEntry();
+if (VIP_ENTRY) { try { document.body.classList.add('vip-mode'); } catch (e) { /* 무시 */ } }
 
 
 const state = {
@@ -42,6 +46,8 @@ const state = {
   lastScreen: 'studio',
   pop: null,
   photo: { img: null, raw: null, url: '', kind: 'bundled', label: '', enhanced: false },
+  vip: false,        /* v3.3 — 승인 마트(?vip=1) 세션 여부 */
+  blankBg: null,     /* v3.3 — 무지틀 맞춤 AI 배경 { img, url, opacity, prompt, style } */
   season: null, // 6번 대표이미지(일러스트) — 배경바탕 모드에서 쓴다
   encoded: null,
   loginCode: '',
@@ -89,7 +95,7 @@ function renderTopRight() {
     const chip = document.createElement('span');
     chip.className = 'chip' + (state.mode === 'trial' || state.mode === 'guest' || state.mode === 'preview' ? ' trial' : '');
     const lbl = state.mode === 'member' ? `${state.name} · 정회원`
-      : state.mode === 'account' ? `${state.name} · 마트팝 회원`
+      : state.mode === 'account' ? (state.vip ? `승인 마트 · ${state.name}` : `${state.name} · 마트팝 회원`)
       : state.mode === 'admin' ? '관리자 모드'
       : state.mode === 'friend' ? `${state.name} · 지인 모드`
       : state.mode === 'preview' ? `${state.name} · 미리보기`
@@ -145,7 +151,7 @@ function makeDefaultPop(name) {
 
 /* ───────── 트랙 이동 ───────── */
 function modeChipText(mode) {
-  if (mode === 'account') return '마트팝 회원 · 3개월 무료';
+  if (mode === 'account') return state.vip ? `승인 마트 · ${state.name}` : '마트팝 회원 · 3개월 무료';
   if (mode === 'friend') return '지인 모드 · 무제한';
   if (mode === 'preview') return '미리보기 · 가입 후 이용';
   return mode === 'member' ? '회원 · 무료 이용'
@@ -247,10 +253,9 @@ async function enterStudio(mode, name, brn) {
     $('btnTrialUpgrade').hidden = true;
   } else {
     $('trialNotice').classList.remove('on');
-    $('btnTrialUpgrade').hidden = false;
+    $('btnTrialUpgrade').hidden = (mode === 'account' && state.vip) ? true : false;
     if ($('btnRegNotice')) $('btnRegNotice').hidden = true;
   }
-  syncRegPanel();
 
   showScreen('studio');
   buildItemChips();
@@ -1411,6 +1416,9 @@ function popData() {
     style: state.pop.style, event: state.pop.event,
     palette: state.pop.palette || null,
     stickers: Array.isArray(state.pop.stickers) ? state.pop.stickers.map((x) => ({ ...x })) : [],
+    /* v3.3 — 무지틀 맞춤 AI 배경(런타임 전용, 서버 작업실 JSON 에는 안 들어감) */
+    blankBgImg: (state.blankBg && state.blankBg.img) || null,
+    blankBgOpacity: state.blankBg ? state.blankBg.opacity : 0.7,
   };
 }
 
@@ -1419,7 +1427,8 @@ let renderRaf = 0, measureTimer = 0, measureSeq = 0;
 function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
-    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers]);
+    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers,
+    state.blankBg ? [state.blankBg.url, state.blankBg.opacity, state.blankBg.img ? state.blankBg.img.src : ''] : null]);
 }
 
 function renderPreview() {
@@ -1566,274 +1575,7 @@ function liveSession() {
   return null;
 }
 
-/* 마트 이름 바꾸기 — 작업실 제목의 마트 이름을 누르면 실행 */
-function renameMart() {
-  if (!state.name) return;
-  const v = window.prompt('매장(마트) 이름을 적어 주세요. POP·전단지에 이 이름이 들어갑니다.', state.name);
-  if (v == null) return;
-  const nm = clean(v).slice(0, 20);
-  if (nm.length < 2) return toast('마트 이름은 2자 이상이어야 합니다.');
-  state.name = nm;
-  if (state.mode === 'member' || state.mode === 'trial' || state.mode === 'guest' || state.mode === 'friend') {
-    setSession({ mode: state.mode, name: nm, brn: state.brn || '', at: Date.now(), code: state.loginCode || '' }, state.mode === 'guest');
-    rememberMart({ name: nm, brn: state.brn || '', mode: state.mode });
-  }
-  $('martLabel').textContent = nm;
-  renderTopRight();
-  log('SYS', `마트 이름 변경 → ${nm}`);
-  toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
-}
-
-/* ───────── 로그인 (아이디 = 마트 이름 · 비밀번호 = 전화번호) ───────── */
-function submitLogin(e) {
-  if (e) e.preventDefault();
-  loginClear();
-  const name = clean($('martName').value);
-  const pw = $('martPw') ? $('martPw').value : '';
-  if (!name) {
-    if ($('martPw')) $('martPw').value = '';
-    return loginErr('마트 이름을 넣어 주세요.');
-  }
-  if (name.length < 2) {
-    if ($('martPw')) $('martPw').value = '';
-    return loginErr('마트 이름은 2자 이상이어야 합니다.');
-  }
-
-  const st = findStoreByName(name);
-
-  /* 승인된 마트 — 아이디 + 비밀번호(전화번호) 확인 후 이 기기 1년 자동 로그인 */
-  if (st && st.status === 'active') {
-    if (!phoneOk(st, pw)) {
-      log('LOGIN', `${st.name} 비밀번호 불일치`);
-      if ($('martPw')) { $('martPw').value = ''; $('martPw').focus(); }
-      return loginErr('비밀번호(가입 때 적은 전화번호)가 맞지 않습니다. 🔎 아래 「비밀번호 찾기(무료)」로 뒷자리를 확인해 보세요.');
-    }
-    if ($('martPw')) $('martPw').value = '';
-    return memberIn(st.name, st.brn || '', '아이디·비밀번호 입장', st.code || '');
-  }
-  /* 승인 대기 — 요청은 접수된 상태, 승인 전에는 임시 사용 */
-  if (st && st.status === 'pending') {
-    if ($('martPw')) $('martPw').value = '';
-    log('LOGIN', `${st.name} 승인 대기 중 입장(임시)`);
-    return guestIn(st.name, st.brn || '', '승인 대기', true);
-  }
-  /* 승인 정지 */
-  if (st && st.status !== 'active') {
-    if ($('martPw')) $('martPw').value = '';
-    log('LOGIN', `정지 마트 로그인 시도: ${st.name}`);
-    return loginErr('승인이 정지된 마트입니다. 운영자에게 문의해 주세요.');
-  }
-  /* 아직 신청하지 않은 이름 — 승인 요청 폼을 그 자리에서 펼친다 */
-  if ($('martPw')) $('martPw').value = '';
-  openReqPanel(name);
-  log('LOGIN', `미승인 마트 입장 시도: ${name}`);
-  return loginErr(`'${name}' 은(는) 아직 승인된 마트가 아닙니다. 아래 📝 가입 승인 요청을 보내 주세요.`);
-}
-
-/* 가입 승인 요청 폼 펼치기 — 예시 안내가 바로 보인다 */
-function openReqPanel(name) {
-  const p = $('loginReqPanel');
-  if (!p) return;
-  p.hidden = false;
-  if (name && $('reqName')) $('reqName').value = name;
-  setTimeout(() => { if ($('reqOrg')) $('reqOrg').focus(); }, 80);
-  if (p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-}
-
-/* 승인 요청 3칸 읽기 — ① 마트이름 ② 소속 단체 ③ 전화번호 */
-function readReqFields(prefix) {
-  const g = (k) => ($(prefix + k) ? clean($(prefix + k).value) : '');
-  return { name: g('Name'), org: g('Org'), phone: g('Phone') };
-}
-
-function reqIssue(f) {
-  if (f.name.length < 2) return { field: 'Name', msg: '마트이름을 2자 이상 적어 주세요.' };
-  if (!f.org) return { field: 'Org', msg: '소속 단체를 적어 주세요. (예: 한빛마트협회)' };
-  if (phoneDigits(f.phone).length < 9) return { field: 'Phone', msg: '전화번호를 숫자로 9자리 이상 적어 주세요. 이 번호가 비밀번호가 됩니다.' };
-  return null;
-}
-
-function fillReqExample() {
-  if ($('reqName')) $('reqName').value = clean($('martName')?.value) || 'OO마트';
-  if ($('reqOrg')) $('reqOrg').value = '한빛마트협회';
-  if ($('reqPhone')) $('reqPhone').value = '010-0000-0000';
-  setMsg($('reqMsg'), 'ok', '예시를 채웠습니다. 마트이름·소속 단체·전화번호만 실제 내용으로 고쳐 주세요.');
-}
-
-/* 승인 요청 제출 → pending 저장 (마트이름·소속 단체·전화번호) */
-function submitRequest() {
-  const f = readReqFields('req');
-  const m = $('reqMsg');
-  const say = (kind, t) => { m.className = 'msg on ' + kind; m.textContent = t; };
-  const bad = reqIssue(f);
-  if (bad) { say('err', bad.msg); if ($('req' + bad.field)) $('req' + bad.field).focus(); return; }
-  const ph = phoneDigits(f.phone);
-  const st = requestStore(f.name, { org: f.org, phone: ph });
-  if (st.status === 'suspended') { say('err', '이 마트는 승인이 정지된 상태입니다. 운영자에게 문의해 주세요.'); return; }
-  log('STORE', `가입 승인 요청: ${f.name} · ${f.org} · ${maskPhone(ph)}`);
-  say('ok', '승인 요청이 접수되었습니다. 관리자 승인 뒤에는 아이디=마트이름, 비밀번호=이 전화번호로 로그인됩니다.');
-  toast('가입 승인 요청 접수 · 관리자 승인 대기');
-  if ($('martName')) $('martName').value = f.name;
-  if ($('martPw')) $('martPw').value = ph;
-  renderSavedMarts();
-}
-
-/* 요청 내용을 메일 앱으로도 보내기 (다른 기기의 관리자에게 전달) */
-function requestMailText(f, kind) {
-  const ph = phoneDigits(f.phone);
-  return [
-    '[마트팝 프로] ' + (kind || '가입 승인 요청'),
-    `· 마트이름: ${f.name || '-'}`,
-    `· 소속 단체: ${f.org || '-'}`,
-    `· 전화번호: ${ph ? fmtPhone(ph) : '-'}`,
-    '',
-    '(홈페이지 가입 승인 요청 화면에서 보냄)',
-  ].join('\n');
-}
-
-function mailRequest() {
-  const f = readReqFields('req');
-  const m = $('reqMsg');
-  const bad = reqIssue(f);
-  if (bad) { m.className = 'msg on err'; m.textContent = bad.msg; if ($('req' + bad.field)) $('req' + bad.field).focus(); return; }
-  const subj = `[POP 스튜디오] ${f.name} 가입 승인 요청`;
-  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(requestMailText(f))}`;
-  toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
-}
-
-/* 승인 대기·임시 입장 — 기기에 1년 저장하지 않는다 */
-function guestIn(name, brn, reason, requested) {
-  state.mode = 'guest';
-  state.name = name;
-  state.brn = brn || '';
-  state.loginCode = '';
-  state.pop = makeDefaultPop(name);
-  setSession({ mode: 'guest', name, brn: brn || '', at: Date.now(), code: '' }, true);
-  rememberMart({ name, brn: brn || '', mode: 'guest' });
-  log('LOGIN', `${name} 임시 입장 · ${reason}`);
-  loginClear();
-  setMsg($('loginMsg'), 'ok', requested
-    ? '승인 요청이 접수되어 있습니다. 관리자 승인 후 바로 이용하실 수 있습니다. 승인 전에는 임시로 사용하실 수 있습니다.'
-    : '임시로 입장했습니다. 가입 승인을 받으면 마트 이름만으로 1년 자동 로그인됩니다.');
-  enterStudio('guest', name, brn || '');
-  toast(requested ? '승인 대기 중 · 임시 사용' : '임시 입장 · 가입 승인 요청을 보내 주세요');
-}
-
-/* 등록 패널·상태 문구 동기화 (guest·trial 에서만 보인다) */
-function syncRegPanel() {
-  const p = $('regPanel');
-  if (!p) return;
-  const show = state.mode === 'guest' || state.mode === 'trial';
-  p.hidden = !show;
-  if (!show) return;
-  const st = findStoreByName(state.name) || null;
-  if ($('regName') && document.activeElement !== $('regName') && !$('regName').value) $('regName').value = state.name || '';
-  if (st && $('regOrg') && document.activeElement !== $('regOrg') && !$('regOrg').value) $('regOrg').value = st.org || '';
-  if (st && $('regPhone') && document.activeElement !== $('regPhone') && !$('regPhone').value) $('regPhone').value = fmtPhone(storePhone(st));
-  const status = $('regStatus');
-  if (status) {
-    status.textContent = st && st.status === 'active' ? '✅ 승인 완료 — 1년 자동 로그인 사용 중입니다.'
-      : st && st.status === 'pending' ? '⏳ 승인 대기 — 관리자 화면 [가입 매장]에서 승인하면 1년 자동 로그인이 켜집니다.'
-      : st ? '⚠️ 이 마트는 승인이 정지된 상태입니다. 운영자에게 문의해 주세요.'
-      : '아직 요청 전입니다. ① 마트이름 ② 소속 단체 ③ 전화번호를 적고 [승인 요청 보내기]를 누르세요.';
-  }
-  const b = $('btnRegSubmit');
-  if (b) {
-    b.textContent = st && st.status === 'pending' ? '승인 요청 다시 보내기' : '승인 요청 보내기';
-    b.disabled = !!(st && st.status === 'active');
-  }
-}
-
-/* 가입 승인 요청 → pending 저장 (마트이름·소속 단체·전화번호) */
-function submitRegistration() {
-  const f = readReqFields('reg');
-  const name = f.name || state.name;
-  const bad = reqIssue({ ...f, name });
-  if (bad) { toast(bad.msg); if ($('reg' + bad.field)) $('reg' + bad.field).focus(); return; }
-  const ph = phoneDigits(f.phone);
-  const st = requestStore(name, { org: f.org, phone: ph });
-  state.name = st.name || name;
-  if (st.status === 'suspended') {
-    syncRegPanel();
-    toast('이 마트는 승인이 정지된 상태입니다. 운영자에게 문의해 주세요.');
-    return;
-  }
-  if (state.mode === 'guest' || state.mode === 'trial') {
-    state.mode = 'guest';
-    setSession({ mode: 'guest', name: state.name, brn: state.brn || '', at: Date.now(), code: '' }, true);
-    rememberMart({ name: state.name, brn: state.brn || '', mode: 'guest' });
-  }
-  $('martLabel').textContent = state.name;
-  renderTopRight();
-  if (st.status === 'active') { upgradeToMember(); return; }
-  syncRegPanel();
-  $('trialNoticeText').textContent = '승인 요청이 접수되었습니다. 관리자 승인 뒤에는 아이디=마트이름, 비밀번호=이 전화번호로 바로 로그인됩니다.';
-  $('trialNotice').classList.add('on');
-  $('btnRegNotice').hidden = false;
-  $('btnRegNotice').textContent = '📝 승인 진행 상황';
-  log('STORE', `${state.name} 가입 승인 요청 · ${f.org} · ${maskPhone(ph)}`);
-  toast('승인 요청 접수 · 관리자 승인 후 바로 이용');
-}
-
-/* 관리자 승인 확인 → 1년 자동 로그인(정회원)으로 승격 */
-function upgradeToMember() {
-  if (state.mode !== 'guest' && state.mode !== 'trial') return false;
-  const st = (state.brn && findStore(state.name, state.brn)) || findStoreByName(state.name) || null;
-  if (!st || st.status !== 'active') return false;
-  state.mode = 'member';
-  state.name = st.name || state.name;
-  state.brn = st.brn || state.brn;
-  state.loginCode = st.code || state.loginCode || settings().code;
-  setSession({ mode: 'member', name: state.name, brn: state.brn, at: Date.now(), code: state.loginCode });
-  rememberMart({ name: state.name, brn: state.brn, mode: 'member' });
-  log('LOGIN', `${state.name} 승인 완료 · 1년 자동 로그인`);
-  toast(`${state.name} 승인 완료 — 1년 자동 로그인이 켜졌습니다.`);
-  enterStudio('member', state.name, state.brn);
-  return true;
-}
-
-function memberIn(name, brn, reason, code) {
-  state.mode = 'member';
-  state.name = name;
-  state.brn = brn;
-  state.loginCode = code || '';
-  state.pop = makeDefaultPop(name);
-  setSession({ mode: 'member', name, brn, at: Date.now(), code: state.loginCode });
-  rememberMart({ name, brn, mode: 'member' });
-  log('LOGIN', `${name} 회원 입장 · ${reason}`);
-  loginClear();
-  setMsg($('loginMsg'), 'ok', `${name} 님, 승인 회원으로 입장했습니다. POP 스튜디오를 사용하세요.`);
-  enterStudio('member', name, brn);
-  toast(`${name} · 정회원 무료 이용`);
-}
-
-/* v3: 비회원 무료 체험 1회 진입은 폐지 — 신규 사용자는 반드시 3개월 무료 간편가입으로 */
-function startTrial() {
-  loginClear();
-  if (typeof window.__mpOpenAuth === 'function') {
-    window.__mpOpenAuth('signup', { reason: '비회원 무료 체험은 종료되었습니다. 3개월 무료 회원가입 후 바로 이용하세요' });
-  } else {
-    toast('3개월 무료 회원가입 후 이용할 수 있습니다.');
-  }
-}
-
-/* 가입 전 디자인 둘러보기(미리보기 전용) — 저장·다운로드·인쇄·AI·고객관리는 회원가입 필수 */
-function startPreview() {
-  loginClear();
-  const name = clean($('martName')?.value) || '우리마트';
-  state.mode = 'preview';
-  state.name = name;
-  state.brn = '';
-  state.loginCode = '';
-  state.pop = makeDefaultPop(name);
-  log('PREVIEW', `미리보기 시작: ${name}`);
-  enterStudio('preview', name, '');
-  toast('미리보기 모드 · 저장·다운로드·인쇄는 3개월 무료 회원가입 후');
-}
-
-/* ───────── 비회원 안내 ───────── */
-/* v3: 옛 '비회원 1회 체험' 화면 대신 —
- *   미리보기(preview) → 3개월 무료 간편가입 모달 · 만료 계정(account) → 유료 플랜 전환 안내 모달 · 구버전 승인 마트(member)·관리자 → 통과 */
+/* v3.3 — v3 게이트: 미리보기(preview)/체험(trial)/guest → 3개월 무료 간편가입 모달, 만료 계정 → 유료 전환 안내 모달 */
 function showUpgrade(kind) {
   if (state.mode === 'preview' || state.mode === 'trial' || state.mode === 'guest') {
     if (typeof window.__mpOpenAuth === 'function') return window.__mpOpenAuth('signup', { reason: '저장·다운로드·인쇄·AI' });
@@ -1843,23 +1585,7 @@ function showUpgrade(kind) {
     if (window.__mpsGate && typeof window.__mpsGate.openUpgrade === 'function') return window.__mpsGate.openUpgrade('');
     return;
   }
-  /* 구버전 승인 마트(레거시) · 관리자 · 지인 — 제한 없음 */
-}
-
-function buildPlans() {
-  const box = $('planList');
-  box.dataset.built = '1';
-  box.innerHTML = '';
-  PLANS.forEach((p) => {
-    const d = document.createElement('div');
-    d.className = 'plan' + (p.id === 'member' ? ' rec' : '');
-    d.innerHTML = `${p.tag ? `<span class="tag">${p.tag}</span>` : ''}
-      <h3>${p.name}</h3>
-      <div class="price">${p.price}</div>
-      <div class="period">${p.period}</div>
-      <ul>${p.lines.map((l) => `<li>${l}</li>`).join('')}</ul>`;
-    box.appendChild(d);
-  });
+  /* 관리자 · 지인 — 제한 없음 */
 }
 
 function requestText() {
@@ -1868,7 +1594,7 @@ function requestText() {
   const tel = clean($('upTel').value) || '(미입력)';
   const plan = clean($('upPlan').value) || '마트팝 프로 이용 문의';
   const memo = clean($('upMemo').value) || '-';
-  return `[마트팝 프로 문의]\n· 마트 이름: ${name}\n· 사업자등록번호: ${biz}\n· 연락처: ${tel}\n· 희망 플랜: ${plan}\n· 메모: ${memo}\n\n(홈페이지 비회원 안내 화면에서 보냄)`;
+  return `[마트팝 프로 문의]\n· 마트 이름: ${name}\n· 사업자등록번호: ${biz}\n· 연락처: ${tel}\n· 희망 플랜: ${plan}\n· 메모: ${memo}\n\n(홈페이지 문의 화면에서 보냄)`;
 }
 
 function sendRequest() {
@@ -1903,6 +1629,7 @@ async function copyRequest() {
 function renderSavedMarts() {
   const list = marts();
   const box = $('savedBox');
+  if (!box) return;
   if (!list.length) { box.hidden = true; return; }
   box.hidden = false;
   const wrap = $('savedList');
@@ -1914,162 +1641,46 @@ function renderSavedMarts() {
     b.textContent = m.mode === 'member' ? `${m.name} · 회원`
       : m.mode === 'guest' ? `${m.name} · 미등록` : `${m.name} · 체험`;
     b.addEventListener('click', () => {
-      $('martName').value = m.name;
-      $('btnLogin').focus();
+      const mn = $('martName'); if (mn) mn.value = m.name;
+      const bl = $('btnLogin'); if (bl) bl.focus();
     });
     wrap.appendChild(b);
   });
 }
 
-/* ───────── 무료 비밀번호 찾기 (마트이름 + 소속 단체) ───────── */
-function openPwFind(open) {
-  const p = $('pwFindPanel');
-  if (!p) return;
-  p.hidden = !open;
-  if (!open) return;
-  if ($('findName') && !$('findName').value) $('findName').value = clean($('martName').value);
-  if ($('findOrg') && !$('findOrg').value) {
-    const st = findStoreByName(clean($('findName').value));
-    if (st && st.org) $('findOrg').value = st.org;
+/* 가입 전 디자인 둘러보기(미리보기 전용) — 저장·다운로드·인쇄·AI·고객관리는 회원가입 필수 */
+function startPreview() {
+  loginClear();
+  const name = clean($('martName')?.value) || '우리마트';
+  state.mode = 'preview';
+  state.name = name;
+  state.brn = '';
+  state.loginCode = '';
+  state.pop = makeDefaultPop(name);
+  log('PREVIEW', `미리보기 시작: ${name}`);
+  enterStudio('preview', name, '');
+  toast('미리보기 모드 · 저장·다운로드·인쇄는 3개월 무료 회원가입 후');
+}
+
+/* 마트 이름 바꾸기 — 작업실 제목의 마트 이름을 누르면 실행 */
+function renameMart() {
+  if (!state.name) return;
+  const v = window.prompt('매장(마트) 이름을 적어 주세요. POP·전단지에 이 이름이 들어갑니다.', state.name);
+  if (v == null) return;
+  const nm = clean(v).slice(0, 20);
+  if (nm.length < 2) return toast('마트 이름은 2자 이상이어야 합니다.');
+  state.name = nm;
+  if (state.mode === 'member' || state.mode === 'trial' || state.mode === 'guest' || state.mode === 'friend') {
+    setSession({ mode: state.mode, name: nm, brn: state.brn || '', at: Date.now(), code: state.loginCode || '' }, state.mode === 'guest');
+    rememberMart({ name: nm, brn: state.brn || '', mode: state.mode });
   }
-  updateFindQuota();
-  setTimeout(() => { if ($('findName')) $('findName').focus(); }, 60);
+  $('martLabel').textContent = nm;
+  renderTopRight();
+  log('SYS', `마트 이름 변경 → ${nm}`);
+  toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
 }
 
-function updateFindQuota() {
-  const q = $('findQuota');
-  if (!q) return;
-  const s = pwfindState();
-  q.textContent = s.left > 0 ? `남은 조회 ${s.left}회` : '조회 한도 초과 — 10분 뒤 다시';
-}
-
-function findSay(kind, text) {
-  const m = $('findMsg');
-  if (m) { m.className = 'msg' + (text ? ' on ' + kind : ''); m.textContent = text || ''; }
-}
-
-function clearFindResult() {
-  const box = $('findResult');
-  if (!box) return;
-  box.hidden = true;
-  box.classList.remove('find-warn');
-  box.innerHTML = '';
-}
-
-/* 결과 카드 — 전체 번호는 절대 그리지 않는다(가림 표시만) */
-function renderFindResult(kind, st) {
-  const box = $('findResult');
-  if (!box) return;
-  box.innerHTML = '';
-  box.classList.toggle('find-warn', kind !== 'ok');
-  const add = (tag, cls, text) => {
-    const e = document.createElement(tag);
-    if (cls) e.className = cls;
-    if (text != null) e.textContent = text;
-    box.appendChild(e);
-    return e;
-  };
-  if (kind === 'ok' && st) {
-    const ph = storePhone(st);
-    const p = add('p');
-    p.append('비밀번호는 가입할 때 등록하신 ');
-    const b = document.createElement('b');
-    b.textContent = '전화번호';
-    p.append(b, '입니다.');
-    add('div', 'phone', maskPhone(ph));
-    add('p', '', '보안을 위해 전체 번호는 가려 두었습니다. 뒤 4자리를 보고 기억나시면 그대로 입력해 주세요. 하이픈은 있어도 없어도 됩니다.');
-    const btn = add('button', 'btn btn-primary btn-sm find-use', '이 마트로 로그인 화면 채우기');
-    btn.type = 'button';
-    btn.addEventListener('click', () => {
-      if ($('martName')) $('martName').value = st.name;
-      openPwFind(false);
-      if ($('martPw')) { $('martPw').value = ''; $('martPw').focus(); }
-      setMsg($('loginMsg'), 'ok', `${st.name} · 비밀번호(전화번호)를 입력해 주세요.`);
-    });
-  } else {
-    add('p', '', '이 마트는 아직 등록된 전화번호가 없습니다. 아래 무료 확인 요청을 보내 주시면 관리자가 등록해 드립니다.');
-  }
-  box.hidden = false;
-}
-
-function findPw() {
-  clearFindResult();
-  const name = clean($('findName') ? $('findName').value : '');
-  const org = clean($('findOrg') ? $('findOrg').value : '');
-  if (name.length < 2) { findSay('err', '마트 이름을 2자 이상 적어 주세요.'); if ($('findName')) $('findName').focus(); return; }
-  if (!org) { findSay('err', '소속 단체를 적어 주세요. (예: 한빛마트협회)'); if ($('findOrg')) $('findOrg').focus(); return; }
-  const q = pwfindState();
-  updateFindQuota();
-  if (q.left <= 0) {
-    findSay('err', '무료 조회를 8회 모두 썼습니다. 10분 뒤에 다시 하시거나 아래 [📧 확인 요청 메일]을 이용해 주세요.');
-    return;
-  }
-  const st = findStoreByName(name);
-  if (!st || st.status === 'suspended') {
-    pwfindFail();
-    updateFindQuota();
-    log('LOGIN', `비밀번호 찾기 실패(미등록·정지): ${name}`);
-    findSay('err', `'${name}' 은(는) 등록된 마트가 아닙니다. 마트 이름을 확인하시거나 아래 무료 확인 요청을 이용해 주세요.`);
-    return;
-  }
-  if (!orgMatches(st.org, org)) {
-    pwfindFail();
-    updateFindQuota();
-    log('LOGIN', `비밀번호 찾기 실패(소속 불일치): ${name}`);
-    findSay('err', '소속 단체가 등록된 내용과 다릅니다. 정확한 단체 이름을 넣어 주세요.');
-    return;
-  }
-  pwfindReset();
-  updateFindQuota();
-  const ph = storePhone(st);
-  if (!ph) {
-    log('LOGIN', `${st.name} 비밀번호 찾기 — 등록 번호 없음`);
-    findSay('warn', '마트는 확인되었지만 등록된 전화번호가 없습니다.');
-    renderFindResult('nophone', st);
-    return;
-  }
-  log('LOGIN', `${st.name} 비밀번호 찾기(무료) — ${maskPhone(ph)} 표시`);
-  findSay('ok', `${st.name} 확인되었습니다. 아래 뒷자리를 보고 비밀번호를 입력해 주세요. (무료)`);
-  renderFindResult('ok', st);
-}
-
-function findRequestText() {
-  const name = clean($('findName') ? $('findName').value : '') || clean($('martName').value);
-  const org = clean($('findOrg') ? $('findOrg').value : '');
-  return [
-    '[마트팝 프로] 비밀번호(전화번호) 확인 요청',
-    `· 마트이름: ${name || '(미입력)'}`,
-    `· 소속 단체: ${org || '(미입력)'}`,
-    '· 요청: 가입할 때 등록한 전화번호(비밀번호)를 알려 주세요.',
-    '',
-    '(로그인 화면 「비밀번호 찾기(무료)」에서 보냄)',
-  ].join('\n');
-}
-
-function findMail() {
-  const name = clean($('findName') ? $('findName').value : '') || '마트';
-  const subj = `[POP 스튜디오] ${name} 비밀번호(전화번호) 확인 요청`;
-  window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(findRequestText())}`;
-  toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
-}
-
-async function findCopy() {
-  const text = findRequestText();
-  try {
-    await navigator.clipboard.writeText(text);
-    findSay('ok', '확인 요청 내용을 복사했습니다. 캡틴(관리자)에게 붙여넣어 주세요.');
-  } catch (e) {
-    const ta = document.createElement('textarea');
-    ta.value = text;
-    ta.style.position = 'fixed';
-    ta.style.opacity = '0';
-    document.body.appendChild(ta);
-    ta.select();
-    try { document.execCommand('copy'); findSay('ok', '확인 요청 내용을 복사했습니다.'); }
-    catch (err) { findSay('err', '복사가 막혔습니다. 아래 요청 내용을 직접 적어 주세요: ' + text.replace(/\n/g, ' / ')); }
-    ta.remove();
-  }
-}
+/* v3.3 — 구 승인 마트 로그인·비밀번호 찾기·가입 승인 요청 UI 는 삭제됐다. 승인 마트 입장은 commercial/vip.js (?vip=1) 하나로 통일. */
 
 /* ───────── 💝 선행·짤푼 기부금 모음함 (기본 잠금) ───────── */
 function renderDonateHub() {
@@ -2730,67 +2341,18 @@ const admin = initAdmin({
 
 /* ───────── 부트 ───────── */
 async function boot() {
-  /* 구버전 승인 마트 로그인은 ?legacy_union=1 일 때만 주입 — 기본 앞페이지 DOM 에는 폼 자체가 없다 */
-  if (LEGACY_UNION) {
-    try { const legacy = await import('./commercial/legacy-union.js'); legacy.injectLegacyUnion(); } catch (e) { /* 무시 */ }
+  /* v3.3 — 승인 마트 전용 화면(?vip=1 · ?legacy_union=1)만 commercial/vip.js 를 주입한다. 기본 앞페이지 DOM 에는 아무것도 넣지 않는다 */
+  if (VIP_ENTRY) {
+    try { const vip = await import('./commercial/vip.js'); vip.injectVipEntry(); } catch (e) { /* 무시 */ }
   }
   $('upBiz').addEventListener('input', (e) => {
     e.target.value = fmtBrn(digits(e.target.value));
   });
-  if (LEGACY_UNION) {
-    $('loginForm')?.addEventListener('submit', submitLogin);
-    $('martPw')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitLogin(e); });
-    $('btnFindPw')?.addEventListener('click', () => {
-      const p = $('pwFindPanel');
-      if (!p) return;
-      openPwFind(p.hidden);
-      if (!p.hidden) p.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-    });
-    $('btnFindPwGo')?.addEventListener('click', findPw);
-    $('btnFindMail')?.addEventListener('click', findMail);
-    $('btnFindCopy')?.addEventListener('click', findCopy);
-    $('btnFindClose')?.addEventListener('click', () => { openPwFind(false); clearFindResult(); findSay('', ''); });
-    ['findName', 'findOrg'].forEach((id) => $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); findPw(); } }));
-    ['reqPhone', 'regPhone'].forEach((id) => $(id)?.addEventListener('blur', (e) => {
-      const d = phoneDigits(e.target.value);
-      if (d.length >= 9) e.target.value = fmtPhone(d);
-    }));
-    $('btnRegMail')?.addEventListener('click', () => {
-      const f = readReqFields('reg');
-      if (reqIssue({ ...f, name: f.name || state.name })) return toast('① 마트이름 ② 소속 단체 ③ 전화번호를 먼저 적어 주세요.');
-      const subj = `[POP 스튜디오] ${f.name || state.name} 가입 승인 요청`;
-      window.location.href = `mailto:${BRAND.contact}?subject=${encodeURIComponent(subj)}&body=${encodeURIComponent(requestMailText(f))}`;
-      toast('메일 앱을 열었습니다. 내용 확인 후 보내 주세요.');
-    });
-  }
   $('btnDhubLocked')?.addEventListener('click', donateLockedTap);
   window.addEventListener('mps:donate', renderDonateHub);
   window.addEventListener('mps:works', () => { if (!$('donateHub').hidden) renderDonateHub(); });
   renderDonateHub();
   $('btnTrial').addEventListener('click', startPreview);
-  if (LEGACY_UNION) {
-    $('btnRegGuide')?.addEventListener('click', () => {
-      const p = $('loginReqPanel');
-      if (!p) return;
-      if (p.hidden) openReqPanel(clean($('martName').value));
-      else { p.hidden = true; $('btnRegGuide').textContent = '📝 가입 승인 요청'; return; }
-      $('btnRegGuide').textContent = '✕ 승인 요청 닫기';
-    });
-    $('btnReqFill')?.addEventListener('click', fillReqExample);
-    $('btnReqSubmit')?.addEventListener('click', submitRequest);
-    $('btnReqMail')?.addEventListener('click', mailRequest);
-    $('btnRegSubmit')?.addEventListener('click', submitRegistration);
-    $('btnRegNotice')?.addEventListener('click', () => {
-      const p = $('regPanel');
-      if (!p) return;
-      p.hidden = false;
-      p.scrollIntoView({ behavior: 'smooth', block: 'center' });
-      setTimeout(() => { $('regName').focus(); }, 300);
-    });
-    /* 관리자 승인 감지 — 같은 기기에서 관리자가 승인하면 바로 승인 회원(1년 자동 로그인)으로 승격 */
-    window.addEventListener('mps:stores', () => { if (state.screen === 'studio') syncRegPanel(); upgradeToMember(); });
-    document.addEventListener('visibilitychange', () => { if (!document.hidden) upgradeToMember(); });
-  }
   $('btnBackLogin').addEventListener('click', () => showScreen('login'));
   $('btnBackStudio').addEventListener('click', () => {
     if (state.pop) { showScreen('studio'); renderPreview(); } else showScreen('login');
@@ -2814,7 +2376,7 @@ async function boot() {
   let hasAccount = false;
   try { hasAccount = !!localStorage.getItem('mps.token'); } catch (e) { hasAccount = false; }
   /* 기본 앞페이지는 상용화 계정(mps.token)만 자동 입장 — 구버전 승인 마트 기기 기억은 ?legacy_union=1 에서만 */
-  const sess = (hasAccount || !LEGACY_UNION) ? null : liveSession();
+  const sess = null;   /* v3.3 — 앞페이지 자동 입장은 서버 계정(mps.token) 하나만 */
   if (!sess && state.mode !== 'account') {
     showScreen('login');
     if (window.__mpsLoginNotice) { setMsg($('loginMsg'), 'err', window.__mpsLoginNotice); window.__mpsLoginNotice = ''; }
@@ -2831,6 +2393,10 @@ async function boot() {
   window.dispatchEvent(new CustomEvent('mps:templates'));
 
   admin.handleQuery();
+
+  /* v3.3 — 무지틀 맞춤 AI 배경 패널 · 🤖 AI 에이전트 패널 */
+  try { initBlankAi(); } catch (e) { /* 무시 */ }
+  try { initAiAgent(); } catch (e) { /* 무시 */ }
 
   initFlyer({
     getMart: () => state.name || '우리마트',
@@ -2941,8 +2507,12 @@ async function enterFriend(name) {
 
 async function enterAccount(account) {
   const ws = (account && account.workspace && typeof account.workspace === 'object') ? account.workspace : {};
+  const vip = !!(account && account.vip);
+  state.vip = vip;
   state.mode = 'account';
-  state.name = String(ws.mart || '우리마트').slice(0, 20) || '우리마트';
+  /* v3.3 — 승인 마트(?vip=1)는 헤더에 '승인 마트 · {마트명}' 을 보여 주고, 마트명은 서버가 돌려준 승인 마트명을 쓴다 */
+  const vipMart = vip ? String((account && (account.vip_mart || account.mart_name)) || '').trim().slice(0, 40) : '';
+  state.name = vipMart || String(ws.mart || '우리마트').slice(0, 20) || '우리마트';
   state.brn = '';
   state.pop = makeDefaultPop(state.name);
   if (ws.pop && typeof ws.pop === 'object') {
@@ -2957,8 +2527,8 @@ async function enterAccount(account) {
     try { const img = await loadImage(ws.photo.url); await applySource(img, ws.photo.url, ws.photo.label || '내 사진', 'url'); } catch (e) { /* 사진 없이 진행 */ }
   }
   buildItemChips(); fillFields(); syncFontAndRoles(); renderPreview(); refreshThumbs();
-  window.dispatchEvent(new CustomEvent('mps:account-entered', { detail: { username: account && account.username, name: state.name } }));
-  if (!ws.mart) toast('왼쪽 위 마트 이름을 눌러 매장명을 넣어 주세요. 그 이름이 POP에 크게 들어갑니다.');
+  window.dispatchEvent(new CustomEvent('mps:account-entered', { detail: { username: account && account.username, name: state.name, vip: vip } }));
+  if (!ws.mart && !vip) toast('왼쪽 위 마트 이름을 눌러 매장명을 넣어 주세요. 그 이름이 POP에 크게 들어갑니다.');
   return true;
 }
 
@@ -3307,6 +2877,260 @@ function bindStickerCanvas() {
   canvas.addEventListener('pointercancel', endStkDrag);
 }
 
+/* ═══════════════════════════════════════════════════════════════════════
+ * v3.3 · 🤖 AI 에이전트 실행기 + 🎨 무지틀 맞춤 AI 배경
+ *   commercial/ai-agent.js · commercial/blank-ai.js 가 window.__mpstudio 를 통해 호출한다.
+ * ═══════════════════════════════════════════════════════════════════════ */
+const ORIGIN_PART_RE = /(국내산|국산|수입산|제주산?|완도|통영|여수|목포|포항|울산|부산|경북|경남|전남|전북|경기|강원|충남|충북|미국산?|호주산?|뉴질랜드산?|노르웨이산?|칠레산?|중국산?|일본산?|태국산?|베트남산?|필리핀산?|인도네시아산?|스페인산?|이탈리아산?|프랑스산?|독일산?|멕시코산?|페루산?|아르헨티나산?|브라질산?|하동|진주|사천|남해|고성|거제)/;
+function specWithOrigin(spec, origin) {
+  const o = String(origin || '').trim().slice(0, 20);
+  if (!o) return String(spec || '').slice(0, 26);
+  const parts = String(spec || '').split(/\s*[·|,/ㆍ]\s*|\s{2,}/).map((x) => x.trim()).filter(Boolean);
+  const idx = parts.findIndex((x) => ORIGIN_PART_RE.test(x));
+  if (idx >= 0) parts[idx] = o; else parts.unshift(o);
+  return parts.join(' · ').slice(0, 26);
+}
+
+/* set_pop / update_fields — 상품명·규격·정상가·할인가·배지·문구·원산지 반영 + 캔버스 즉시 재렌더 */
+async function agentPatchPop(patch) {
+  if (!state.pop || !patch || typeof patch !== 'object') return false;
+  ensurePopParts();
+  const p = patch;
+  let changed = false;
+  if (p.item != null && String(p.item).trim()) {
+    const nm = String(p.item).trim().slice(0, 18);
+    if (nm !== state.pop.item) { state.pop.item = nm; changed = true; }
+  }
+  if (p.spec != null) { state.pop.spec = String(p.spec).slice(0, 26); changed = true; }
+  if (p.origin) { state.pop.spec = specWithOrigin(state.pop.spec, p.origin); changed = true; }
+  if (p.orig != null && isFinite(Number(p.orig))) { state.pop.orig = Math.max(0, Math.round(Number(p.orig))); changed = true; }
+  if (p.sale != null && isFinite(Number(p.sale))) { state.pop.sale = Math.max(0, Math.round(Number(p.sale))); changed = true; }
+  if (p.badge != null && String(p.badge).trim()) { state.pop.badge = String(p.badge).trim().slice(0, 24); changed = true; }
+  if (p.note != null && String(p.note).trim()) { state.pop.note = String(p.note).trim().slice(0, 30); changed = true; }
+  if (!changed) return false;
+  rememberItem({ name: state.pop.item, spec: state.pop.spec, orig: state.pop.orig, sale: state.pop.sale });
+  if (state.photo.kind === 'bundled' && state.photo.label !== state.pop.item) {
+    try { await ensurePhoto(state.pop.item, true); } catch (e) { /* 사진 없이 진행 */ }
+  }
+  buildItemChips(); markActiveItem(); fillFields(); syncFontAndRoles();
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+/* adjust_price — percent_off(1~99) / delta(±원) → 할인율 자동 재계산 */
+function agentAdjustPrice(mode, value) {
+  if (!state.pop) return false;
+  const v = Number(value);
+  const cur = Number(state.pop.sale) || Number(state.pop.orig) || 0;
+  if (!(cur > 0) || !isFinite(v)) return false;
+  let next = cur;
+  if (mode === 'percent_off') {
+    if (!(v >= 1 && v <= 99)) return false;
+    next = Math.round(cur * (1 - v / 100));
+  } else if (mode === 'delta') {
+    if (!v) return false;
+    next = Math.round(cur + v);
+  } else return false;
+  next = Math.max(0, Math.min(99999999, next));
+  if (!(Number(state.pop.orig) > next)) state.pop.orig = cur;   /* 할인율 자동 재계산 기준(정상가) 확보 */
+  state.pop.sale = next;
+  rememberItem({ name: state.pop.item, spec: state.pop.spec, orig: state.pop.orig, sale: state.pop.sale });
+  fillFields(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+/* remove_sticker — 같은 id 스티커 중 마지막(맨 위) 하나 제거 */
+function agentRemoveSticker(id) {
+  if (!state.pop) return false;
+  ensurePopParts();
+  const list = popStickers();
+  let idx = -1;
+  for (let i = list.length - 1; i >= 0; i--) { if (list[i].id === id) { idx = i; break; } }
+  if (idx < 0) return false;
+  const [removed] = list.splice(idx, 1);
+  if (stkSel === removed.iid) stkSel = null;
+  syncStickerUi(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+/* 대량 목록 — AI 에이전트 add_bulk_items / apply_bulk_discount */
+function makeBulkRowFromAgent(it) {
+  const item = String((it && (it.item || it.name)) || '').trim().slice(0, 60);
+  const specRaw = String((it && it.spec) || '').trim().slice(0, 60);
+  const origin = String((it && it.origin) || '').trim().slice(0, 20);
+  const spec = origin ? specWithOrigin(specRaw, origin) : specRaw;
+  const orig = it && it.orig != null && String(it.orig) !== '' ? bulk.parsePrice(it.orig) : null;
+  const sale = it && it.sale != null && String(it.sale) !== '' ? bulk.parsePrice(it.sale) : null;
+  const row = {
+    rowNo: 0, item, spec, orig, sale,
+    origRaw: orig == null ? '' : String(orig), saleRaw: sale == null ? '' : String(sale),
+    badge: '', tpl: '', errors: [], warns: [], rate: 0, status: 'ok',
+  };
+  bulk.validateRow(row);
+  return row;
+}
+async function agentAddBulkItems(items) {
+  const list = Array.isArray(items) ? items : [];
+  if (!list.length) return 0;
+  let added = 0;
+  list.forEach((it) => {
+    if ((state.bulk.rows || []).length >= bulk.MAX_ROWS) return;
+    const row = makeBulkRowFromAgent(it);
+    if (!row.item) return;
+    state.bulk.rows.push(row);
+    added += 1;
+  });
+  if (!added) return 0;
+  state.bulk.rows.forEach((r, i) => { r.rowNo = i + 1; });
+  renderBulkTable();
+  const hadPreview = (state.bulk.items || []).length > 0 || !!state.bulk.runOpts;
+  openBulk();                                        /* 대량 패널이 바로 보이게 */
+  if ($('bulkNote')) $('bulkNote').textContent = `AI 에이전트가 ${added}개 상품을 목록에 추가했습니다. [POP 만들기]로 이어서 만들 수 있습니다.`;
+  if (hadPreview && !state.bulk.running) { try { await bulkRun(); } catch (e) { /* 무시 */ } }
+  return added;
+}
+async function agentApplyBulkDiscount(percent) {
+  const p = Math.max(1, Math.min(99, Math.round(Number(percent) || 0)));
+  if (!p) return 0;
+  const rows = state.bulk.rows || [];
+  let n = 0;
+  rows.forEach((r) => {
+    if (r.errors && r.errors.length) return;
+    const cur = Number(r.sale) || Number(r.orig) || 0;
+    if (!(cur > 0)) return;
+    const next = Math.max(0, Math.round(cur * (1 - p / 100)));
+    if (!(Number(r.orig) > next)) r.orig = cur;       /* 할인율 재계산 기준(정상가) 확보 */
+    r.sale = next;
+    r.origRaw = r.orig == null ? '' : String(r.orig);
+    r.saleRaw = String(next);
+    bulk.validateRow(r);
+    n += 1;
+  });
+  if (!n) return 0;
+  renderBulkTable();
+  openBulk();
+  if (((state.bulk.items || []).length > 0 || !!state.bulk.runOpts) && !state.bulk.running) { try { await bulkRun(); } catch (e) { /* 무시 */ } }
+  return n;
+}
+
+/* set_layout — A4 분할 수(1|2|4|8) */
+function agentSetLayout(split) {
+  const n = Number(split);
+  if (![1, 2, 4, 8].includes(n)) return false;
+  const ok = setA4Split(n);
+  const sp = $('bulkA4Split');
+  if (sp) sp.value = String(n);
+  if (ok) toast(`A4 ${n}분할로 바꿨습니다.`);
+  return ok;
+}
+
+/* trigger_export — png(현재 POP 저장) · a4(인쇄) · zip(대량 ZIP 또는 A4 ZIP) */
+async function agentTriggerExport(kind) {
+  if (!state.pop) return false;
+  const k = String(kind || '').toLowerCase();
+  if (k === 'png') { await savePop(); return true; }
+  if (k === 'a4') {
+    if ((state.bulk.rows || []).length) { await bulkA4(true); return true; }
+    const b = $('btnA4Print');
+    if (b) { showScreen('studio'); b.click(); return true; }
+    return false;
+  }
+  if (k === 'zip') {
+    if (!(state.bulk.items || []).length && (state.bulk.rows || []).length) { try { await bulkRun(); } catch (e) { /* 무시 */ } }
+    if ((state.bulk.items || []).length) { await bulkZip(); return true; }
+    const b = $('btnA4Save');
+    if (b) { showScreen('studio'); b.click(); return true; }
+    return false;
+  }
+  return false;
+}
+function agentOpenExcel() {
+  openBulk();
+  return !!state.pop;
+}
+function agentResetPop() {
+  if (!state.pop) return false;
+  resetPop();
+  return true;
+}
+
+/* 스냅샷 · 되돌리기 — 실행 전 상태를 통째로 보관한다 */
+const agentUndoStack = [];
+function agentSnapshot() {
+  return {
+    pop: state.pop ? JSON.parse(JSON.stringify(state.pop)) : null,
+    photo: { url: state.photo.url || '', label: state.photo.label || '', kind: state.photo.kind || '' },
+    bulkRows: JSON.parse(JSON.stringify(state.bulk.rows || [])),
+    bulkSplit: ($('bulkA4Split') && $('bulkA4Split').value) || '',
+    a4Split: getA4Split(),
+    screen: state.screen,
+  };
+}
+function agentPushUndo(snap) {
+  if (!snap) return;
+  agentUndoStack.push(snap);
+  if (agentUndoStack.length > 20) agentUndoStack.shift();
+}
+async function agentUndo() {
+  const snap = agentUndoStack.pop();
+  if (!snap) return false;
+  return agentRestore(snap);
+}
+async function agentRestore(snap) {
+  if (!snap || !snap.pop) return false;
+  state.pop = JSON.parse(JSON.stringify(snap.pop));
+  ensurePopParts(); stkSel = null; syncStickerUi();
+  if (Array.isArray(snap.bulkRows)) {
+    const hadItems = (state.bulk.items || []).length > 0 || !!state.bulk.runOpts;
+    state.bulk.rows = JSON.parse(JSON.stringify(snap.bulkRows));
+    state.bulk.rows.forEach((r, i) => { r.rowNo = i + 1; bulk.validateRow(r); });
+    renderBulkTable();
+    if (snap.bulkSplit && $('bulkA4Split')) $('bulkA4Split').value = String(snap.bulkSplit);
+    if (hadItems && state.bulk.rows.length && !state.bulk.running) { try { await bulkRun(); } catch (e) { /* 무시 */ } }
+  }
+  if (snap.a4Split) setA4Split(snap.a4Split);
+  const ph = snap.photo || {};
+  if (ph.url && ph.url !== state.photo.url) {
+    try { const img = await loadImage(ph.url); state.photo = { img, raw: img, url: ph.url, label: ph.label || '', kind: ph.kind || 'bundled', enhanced: false }; } catch (e) { /* 무시 */ }
+  } else if (ph.kind === 'bundled' && state.photo.label !== state.pop.item) {
+    try { await ensurePhoto(state.pop.item, true); } catch (e) { /* 무시 */ }
+  }
+  buildItemChips(); markActiveItem(); buildTemplateCards(); fillFields(); syncFontAndRoles();
+  renderPreview(); refreshThumbs();
+  if (snap.screen && SCREENS[snap.screen]) showScreen(snap.screen);
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+
+/* 🎨 무지틀 맞춤 AI 배경 */
+function setBlankBg(img, url, meta) {
+  if (!img) return false;
+  if (state.blankBg && state.blankBg.url && state.blankBg.url !== url) { try { URL.revokeObjectURL(state.blankBg.url); } catch (e) { /* 무시 */ } }
+  const prevOpacity = state.blankBg && typeof state.blankBg.opacity === 'number' ? state.blankBg.opacity : 0.7;
+  state.blankBg = { img, url: url || '', opacity: prevOpacity, prompt: (meta && meta.prompt) || '', style: (meta && meta.style) || 'photo' };
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+function clearBlankBg() {
+  if (state.blankBg && state.blankBg.url) { try { URL.revokeObjectURL(state.blankBg.url); } catch (e) { /* 무시 */ } }
+  state.blankBg = null;
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  return true;
+}
+function setBlankBgOpacity(a) {
+  const v = Math.min(1, Math.max(0, Number(a)));
+  if (!isFinite(v) || !state.blankBg) return false;
+  state.blankBg.opacity = v;
+  renderPreview(); refreshThumbs();
+  return true;
+}
+function hasBlankBg() { return !!(state.blankBg && state.blankBg.img); }
+
 window.__mpstudio = {
   version: '1.6.0',
   isStudio: () => state.screen === 'studio' && !!state.pop,
@@ -3342,6 +3166,30 @@ window.__mpstudio = {
   gate: (action) => commercialGate(action),
   startPreview,
   modeChipText,
+  /* v3.3 · 🤖 AI 에이전트 실행기 — commercial/ai-agent.js 가 호출 */
+  agentSnapshot,
+  agentRestore,
+  agentPushUndo,
+  agentUndo,
+  isVip: () => !!state.vip,
+  agent: {
+    patchPop: agentPatchPop,
+    adjustPrice: agentAdjustPrice,
+    removeSticker: agentRemoveSticker,
+    addBulkItems: agentAddBulkItems,
+    applyBulkDiscount: agentApplyBulkDiscount,
+    bulkCount: () => (state.bulk && state.bulk.rows ? state.bulk.rows.length : 0),
+    setLayout: agentSetLayout,
+    triggerExport: agentTriggerExport,
+    openExcel: agentOpenExcel,
+    resetPop: agentResetPop,
+    undo: agentUndo,
+  },
+  /* v3.3 · 🎨 무지틀 맞춤 AI 배경 — commercial/blank-ai.js 가 호출 */
+  setBlankBg,
+  clearBlankBg,
+  setBlankBgOpacity,
+  hasBlankBg,
 };
 
 document.addEventListener('DOMContentLoaded', boot);

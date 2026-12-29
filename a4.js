@@ -428,6 +428,22 @@ function buildSplitButtons() {
   });
 }
 
+/* AI 에이전트 set_layout — A4 분할 수(1|2|4|8)를 바꾼다 (v3.3) */
+export function setA4Split(n) {
+  const num = Number(n);
+  if (!SPLITS.some((s) => s.n === num)) return false;
+  S.split = num;
+  document.querySelectorAll('#a4SplitRow .cell-pick').forEach((x) => {
+    x.classList.toggle('on', Number(x.dataset.a4split) === num);
+  });
+  releasePages();
+  renderPreview();
+  setProgress('');
+  if (S.fill === 'current') buildPages(true);
+  return true;
+}
+export function getA4Split() { return S.split; }
+
 export function initA4(opts) {
   S.opts = opts;
   buildSplitButtons();
