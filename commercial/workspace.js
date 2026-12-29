@@ -11,7 +11,8 @@
  *   · 다른 계정 토큰으로는 서버가 404/401 을 준다 — 화면은 그 응답을 그대로 따른다.
  *   · 입력이 멈추면 1.5초 뒤 저장, 저장 중에는 문구로 알린다.
  * ============================================================ */
-const API = 'https://donjul-api.onrender.com';
+/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
+const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
 const TOKEN_KEY = 'mps.token';
 const SAVE_DELAY = 1500;
 const TICK = 1800;

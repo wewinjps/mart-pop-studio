@@ -48,7 +48,8 @@ function buildPrompt({ mart, item, spec, sale, orig, mood }) {
 /* 2026-12-17 보안 보완 — 게이트 토큰을 공개 소스에 두지 않는다.
  * 앱은 계정 로그인 토큰으로 donjul-api 의 martpop AI 를 부르고(키는 서버에만),
  * 실패·비로그인은 내장 문구 엔진이 이어받는다. */
-const MP_AI = 'https://donjul-api.onrender.com/api/martpop/ai/copy';
+/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
+const MP_AI = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app/api/martpop/ai/copy';
 const mpToken = () => { try { return localStorage.getItem('mps.token') || ''; } catch { return ''; } };
 
 function parseCopy(text) {

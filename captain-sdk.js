@@ -46,7 +46,8 @@
   var S = {
     version: "2.2",
     build: "2026-12-30-phase2-sdk-lazy",
-    base: "https://donjul-api.onrender.com",
+    /* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
+    base: "https://donjul-scanner-api-production-2cbc4933.up.railway.app",
     app: "captain-command",
     lazy: false,          /* true = 페이지 로드 0콜 · 첫 액션 때 활성화 */
     activated: false,

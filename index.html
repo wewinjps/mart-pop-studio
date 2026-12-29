@@ -8,7 +8,8 @@
 <meta name="theme-color" content="#E11D2E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://donjul-api.onrender.com https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- 2026-12-30 임시 백엔드(Railway Trial·0원) 전환 — 2027-01-01 Render 복귀 시 connect-src 원복: https://donjul-api.onrender.com -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://donjul-scanner-api-production-2cbc4933.up.railway.app https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon-32.png?v=20261214" type="image/png">
 <link rel="icon" href="icons/favicon-32.png?v=20261212c" sizes="32x32">
@@ -1412,18 +1413,18 @@
 
 <script type="module" src="commercial/intro.js?v=20261227a"></script>
 <script type="module" src="app.js?v=1.9.2"></script>
-<script src="funnel-beacon.js?v=20261220a" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20261229b"></script>
-<script type="module" src="commercial/workspace.js?v=20261229b"></script>
+<script src="funnel-beacon.js?v=20261230b" data-service="martpop" data-landing="1"></script>
+<script type="module" src="commercial/account.js?v=20261230b"></script>
+<script type="module" src="commercial/workspace.js?v=20261230b"></script>
 <script type="module" src="commercial/samples.js?v=20261217a"></script>
-<script type="module" src="commercial/ai-studio.js?v=20261227c"></script>
+<script type="module" src="commercial/ai-studio.js?v=20261230b"></script>
 <script type="module" src="commercial/fax.js?v=20261227c"></script>
 <script type="module" src="commercial/entry.js?v=20261217a"></script>
 <script type="module" src="commercial/kakao-studio.js?v=20261218a"></script>
 <script src="js/admin-hdr.js?v=20261218a"></script>
-<script src="captain-sdk.js?v=20261230a" data-app="mart-pop-studio" defer></script>
+<script src="captain-sdk.js?v=20261230b" data-app="mart-pop-studio" defer></script>
 <script src="icon-install.js?v=20261212c" defer></script>
-<script src="pwa-update.js?v=20261216b" defer></script>
-<script src="js/admin-entry.js?v=20261218a"></script>
+<script src="pwa-update.js?v=20261230b" defer></script>
+<script src="js/admin-entry.js?v=20261230b"></script>
 </body>
 </html>

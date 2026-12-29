@@ -22,7 +22,8 @@
 (function (global) {
   "use strict";
   var C = global.CPT_CONFIG || {};
-  function base() { return (C.live && C.live.base) || "https://donjul-api.onrender.com"; }
+  /* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
+  function base() { return (C.live && C.live.base) || "https://donjul-scanner-api-production-2cbc4933.up.railway.app"; }
   function token() { try { return (global.CPT_AUTH && global.CPT_AUTH.token) ? global.CPT_AUTH.token() : ""; } catch (e) { return ""; } }
 
   var KEYS = { token: "cpt.admin.token", sess: "cpt.adm.tok.v1" };
