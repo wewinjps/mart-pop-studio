@@ -19,12 +19,53 @@ export const SPLITS = [
 ];
 const splitByN = (n) => SPLITS.find((s) => s.n === Number(n)) || SPLITS[2];
 
+/* v3.4 — A4 자유 숫자 분할: 1~48칸(가로 1~6 × 세로 1~8). N칸을 주면 A4 세로 비율(210:297)에 가장 가까운
+   균형 격자 를 자동 계산한다 — 예: 3→1×3 · 9→3×3 · 10→2×5 · 12→3×4 · 16→4×4 · 20→4×5 · 24→4×6 · 36→6×6 */
+export const SPLIT_COL_MAX = 6;
+export const SPLIT_ROW_MAX = 8;
+export const SPLIT_MAX = SPLIT_COL_MAX * SPLIT_ROW_MAX;
+
+export function bestGrid(n) {
+  const num = Math.max(1, Math.min(SPLIT_MAX, Math.round(Number(n) || 1)));
+  let best = null;
+  for (let cols = 1; cols <= SPLIT_COL_MAX; cols++) {
+    for (let rows = 1; rows <= SPLIT_ROW_MAX; rows++) {
+      if (cols * rows < num) continue;
+      const extra = cols * rows - num;
+      const ratio = (rows / cols) / (297 / 210);       /* A4 세로 비율에 가까울수록 균형 */
+      const score = extra * 3 + Math.abs(Math.log(ratio)) * 2;
+      if (!best || score < best.score - 1e-9) best = { cols, rows, score };
+    }
+  }
+  return { cols: best.cols, rows: best.rows };
+}
+
+function gridSplit(cols, rows) {
+  const n = cols * rows;
+  return { n, cols, rows, name: `A4 ${n}분할`, desc: `${cols}×${rows} · ${n}칸` };
+}
+
+/* A4 도식 카드용 실측 치수(mm): a4.js 가 실제로 그리는 페이지(1240×1754px = 150dpi A4 210×297mm),
+   바깥 여백 MARGIN(40px) · 칸 사이 GUTTER(18px) 를 그대로 반영한 「칸 한 개」 크기 */
+export function splitMm(split) {
+  let s;
+  if (split && typeof split === 'object') s = split;
+  else if (typeof split === 'number' && split === S.cols * S.rows) s = gridSplit(S.cols, S.rows);
+  else s = splitByCount(split == null ? 4 : split);
+  const iw = PAGE_W - MARGIN * 2;
+  const ih = PAGE_H - MARGIN * 2;
+  const cw = (iw - GUTTER * (s.cols - 1)) / s.cols;
+  const ch = (ih - GUTTER * (s.rows - 1)) / s.rows;
+  return { w: Math.round(cw * 210 / PAGE_W), h: Math.round(ch * 297 / PAGE_H) };
+}
+
 const $ = (id) => document.getElementById(id);
 const safeName = (s) => String(s || '').replace(/[\\/:*?"<>|\s]+/g, '');
 const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
 
 const S = {
   split: 4,
+  cols: 2, rows: 2,      /* v3.4 — 실제 격자(자유 분할). split = cols × rows */
   fill: 'current',
   cut: true,
   pages: [],        // { blob, bytes, thumb }
@@ -32,6 +73,9 @@ const S = {
   busy: false,
   opts: null,
 };
+
+export function currentSplit() { return gridSplit(S.cols, S.rows); }
+export function splitByCount(n) { const g = bestGrid(n); return gridSplit(g.cols, g.rows); }
 
 const imgCache = new Map();
 function loadPhoto(src) {
@@ -94,7 +138,7 @@ function drawCutMarks(ctx, split, used) {
 }
 
 /* ── 한 장 그리기 ── */
-function renderPage(chunk, cells, cut = S.cut) {
+function renderPage(chunk, cells, cut = S.cut, split = null) {
   const canvas = document.createElement('canvas');
   canvas.width = PAGE_W;
   canvas.height = PAGE_H;
@@ -126,7 +170,7 @@ function renderPage(chunk, cells, cut = S.cut) {
     ctx.drawImage(off, dx, dy, dw, dh);
   });
 
-  if (cut && cells.length > 1) drawCutMarks(ctx, splitByN(cells.length), chunk.length);
+  if (cut && cells.length > 1) drawCutMarks(ctx, split || splitByCount(cells.length), chunk.length);
   return canvas;
 }
 
@@ -156,7 +200,7 @@ function renderPreview() {
     card.className = 'a4-page-card';
     card.appendChild(p.thumb);
     const b = document.createElement('b');
-    b.textContent = `${i + 1}쪽 · ${S.split}칸 · ${kb(p.bytes)}`;
+    b.textContent = `${i + 1}쪽 · ${S.cols * S.rows}칸(${S.cols}×${S.rows}) · ${kb(p.bytes)}`;
     card.appendChild(b);
     box.appendChild(card);
   });
@@ -175,18 +219,21 @@ function baseEntry() {
 function rowEntry(row, tpl, base) {
   return {
     template: tpl,
-    badge: row.badge || `${S.opts.getMart()} 특가세일!`,
+    badge: row.badge || base.badge || `${S.opts.getMart()} 특가세일!`,
     item: row.item,
     spec: row.spec,
     orig: row.orig,
     sale: row.sale,
     period: base.period,
-    note: '',
+    note: base.note || '',
     mart: S.opts.getMart(),
     trial: false,
     showPct: base.showPct,
     style: base.style,
     event: base.event,
+    stickers: base.stickers || [],
+    bgMode: !!base.bgMode, bgStyle: base.bgStyle || 'margin',
+    blankBgImg: base.blankBgImg || null, blankBgOpacity: base.blankBgOpacity,
     img: null,
   };
 }
@@ -197,7 +244,7 @@ async function buildPages(silent = false) {
   if (!o) return false;
   if (o.gate && o.gate()) { if (!silent) o.onBlocked && o.onBlocked(); return false; }
 
-  const split = splitByN(S.split);
+  const split = currentSplit();
   const cells = cellRects(split);
   const base = baseEntry();
   const tpl = base.template;
@@ -234,7 +281,7 @@ async function buildPages(silent = false) {
     for (let p = 0; p < total; p++) {
       const chunk = entries.slice(p * cells.length, (p + 1) * cells.length);
       setProgress(`A4 ${total}장 중 ${p + 1}장 만드는 중…`);
-      const canvas = renderPage(chunk, cells);
+      const canvas = renderPage(chunk, cells, S.cut, split);
       const enc = await encodeUnder1MB(canvas);
       S.pages.push({ blob: enc.blob, bytes: enc.blob ? enc.blob.size : 0, thumb: thumbOf(canvas) });
       canvas.width = 0; canvas.height = 0;
@@ -332,7 +379,7 @@ async function savePages() {
   if (o.gate && o.gate()) { o.onBlocked && o.onBlocked(); return; }
   const mart = safeName(o.getMart()) || '마트';
   const stamp = ymd(new Date());
-  const split = splitByN(S.split);
+  const split = currentSplit();
 
   if (S.pages.length === 1) {
     const name = `${mart}_A4${split.n}분할_${stamp}.jpg`;
@@ -354,7 +401,10 @@ async function savePages() {
  * ctx: { templateId, mart, period, showPct, style, event, fallbackImg, cut }
  * rows: bulk.js 행 객체 배열(오류 행은 건너뜀) */
 export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelled) {
-  const split = splitByN(splitN);
+  /* splitN: {cols, rows} 객체(현재 격자) 또는 숫자(→ 가장 균형 잡힌 격자 자동 계산) */
+  const split = (splitN && typeof splitN === 'object' && splitN.cols && splitN.rows)
+    ? gridSplit(Math.round(splitN.cols), Math.round(splitN.rows))
+    : splitByCount(splitN == null ? 4 : splitN);
   const cells = cellRects(split);
   const valid = (rows || []).filter((r) => !(r.errors && r.errors.length));
   if (!valid.length) return { pages: [], total: 0, count: 0, cancelled: false };
@@ -362,13 +412,20 @@ export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelle
   for (let i = 0; i < valid.length; i++) {
     if (isCancelled && isCancelled()) return { pages: [], total: 0, count: valid.length, cancelled: true };
     const r = valid[i];
-    const tpl = resolveTemplate(r.tpl, ctx.templateId);
+    let tpl = resolveTemplate(r.tpl, ctx.templateId);
+    if (ctx.palette && tpl && tpl.id === ctx.templateId) {
+      const pal = ctx.palette;
+      tpl = { ...tpl, bg: pal.bg || tpl.bg, accent: pal.accent || tpl.accent, ink: pal.ink || tpl.ink, soft: pal.soft || tpl.soft };
+    }
     const e = {
       template: tpl,
-      badge: r.badge || `${ctx.mart || '우리마트'} 특가세일!`,
+      badge: r.badge || ctx.badge || `${ctx.mart || '우리마트'} 특가세일!`,
       item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
-      period: ctx.period || '', note: '', mart: ctx.mart || '우리마트', trial: false,
+      period: ctx.period || '', note: ctx.note || '', mart: ctx.mart || '우리마트', trial: false,
       showPct: ctx.showPct !== false, style: ctx.style, event: ctx.event,
+      /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)도 A4 인쇄에 그대로 */
+      stickers: ctx.stickers || [], bgMode: !!ctx.bgMode, bgStyle: ctx.bgStyle || 'margin',
+      blankBgImg: ctx.blankBgImg || null, blankBgOpacity: ctx.blankBgOpacity == null ? 0.7 : ctx.blankBgOpacity,
       img: null,
     };
     if (!isTextKind(tpl.kind)) {
@@ -388,7 +445,7 @@ export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelle
   for (let p = 0; p < total; p++) {
     if (isCancelled && isCancelled()) return { pages, total, count: entries.length, cancelled: true };
     if (onProgress) onProgress('page', p + 1, total, '');
-    const canvas = renderPage(entries.slice(p * cells.length, (p + 1) * cells.length), cells, cut);
+    const canvas = renderPage(entries.slice(p * cells.length, (p + 1) * cells.length), cells, cut, split);
     const enc = await encodeUnder1MB(canvas);
     pages.push({ blob: enc.blob, bytes: enc.blob ? enc.blob.size : 0, thumb: thumbOf(canvas) });
     canvas.width = 0; canvas.height = 0;
@@ -399,49 +456,221 @@ export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelle
 
 export { printBlobPages, zipPagesDownload };
 
-/* ── UI ── */
-function buildSplitButtons() {
-  const box = $('a4SplitRow');
-  if (!box) return;
-  box.innerHTML = '';
-  SPLITS.forEach((s) => {
+/* ── UI · v3.4 A4 분할 도식 카드 + 직접 숫자 분할(1~48칸 · 가로 1~6 × 세로 1~8) ── */
+let splitTimer = 0;
+
+function fillSheet(el, cols, rows) {
+  el.style.setProperty('--c', String(cols));
+  el.style.setProperty('--r', String(rows));
+  while (el.firstChild) el.removeChild(el.firstChild);
+  const n = cols * rows;
+  for (let i = 0; i < n; i++) el.appendChild(document.createElement('i'));
+}
+
+function splitCard(s) {
+  const mm = splitMm(s);
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'a4-card' + (S.cols === s.cols && S.rows === s.rows ? ' on' : '');
+  b.dataset.a4split = String(s.n);
+  b.dataset.a4cols = String(s.cols);
+  b.dataset.a4rows = String(s.rows);
+  b.setAttribute('aria-pressed', String(S.cols === s.cols && S.rows === s.rows));
+  b.setAttribute('aria-label', `A4 ${s.n}분할 · ${s.cols}×${s.rows} · ${s.n}칸 · 칸 ${mm.w}×${mm.h}mm`);
+  b.title = `${s.name} · ${s.desc} · 칸 ${mm.w}×${mm.h}mm`;
+  const sheet = document.createElement('span');
+  sheet.className = 'a4-sheet';
+  sheet.setAttribute('aria-hidden', 'true');
+  fillSheet(sheet, s.cols, s.rows);
+  b.appendChild(sheet);
+  const t = document.createElement('b');
+  t.textContent = `${s.n}분할`;
+  const d = document.createElement('span');
+  d.className = 'a4-desc';
+  d.textContent = `${s.cols}×${s.rows} · ${s.n}칸`;
+  const m = document.createElement('em');
+  m.textContent = `칸 ${mm.w}×${mm.h}mm`;
+  b.appendChild(t); b.appendChild(d); b.appendChild(m);
+  return b;
+}
+
+function customBox() {
+  const box = document.createElement('div');
+  box.className = 'a4-custom';
+  const row = (label) => {
+    const r = document.createElement('div');
+    r.className = 'a4c-row';
+    const l = document.createElement('span');
+    l.className = 'a4c-lbl';
+    l.textContent = label;
+    r.appendChild(l);
+    return r;
+  };
+  const btn = (attr, text, aria) => {
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'cell-pick' + (S.split === s.n ? ' on' : '');
-    b.dataset.a4split = String(s.n);
-    const t = document.createElement('b');
-    t.textContent = s.name;
-    const i = document.createElement('i');
-    i.textContent = s.desc;
-    b.appendChild(t); b.appendChild(i);
-    b.addEventListener('click', () => {
-      S.split = s.n;
-      document.querySelectorAll('#a4SplitRow .cell-pick').forEach((x) => {
-        x.classList.toggle('on', Number(x.dataset.a4split) === s.n);
-      });
-      releasePages();
-      renderPreview();
-      setProgress('');
-      if (S.fill === 'current') buildPages(true);
+    b.className = 'a4c-btn';
+    b.setAttribute(attr, '1');
+    b.setAttribute('aria-label', aria);
+    b.textContent = text;
+    return b;
+  };
+  const out = (attr, cls) => {
+    const o = document.createElement('output');
+    o.className = cls || 'a4c-num';
+    o.setAttribute(attr, '1');
+    o.textContent = '';
+    return o;
+  };
+
+  /* ① 분할 수 − [N] + (1~48칸 · 균형 격자 자동) */
+  const r1 = row('분할 수');
+  r1.appendChild(btn('data-a4dec', '−', '분할 수 줄이기'));
+  r1.appendChild(out('data-a4n', 'a4c-num'));
+  r1.appendChild(btn('data-a4inc', '+', '분할 수 늘리기'));
+  const u1 = document.createElement('span');
+  u1.className = 'a4c-unit';
+  u1.textContent = '칸 자동 (1~48)';
+  r1.appendChild(u1);
+  box.appendChild(r1);
+
+  /* ② 가로 칸 × 세로 줄 직접 조절 */
+  const r2 = row('가로 × 세로');
+  r2.appendChild(btn('data-a4coldec', '−', '가로 칸 줄이기'));
+  r2.appendChild(out('data-a4colout', 'a4c-num sm'));
+  r2.appendChild(btn('data-a4colinc', '+', '가로 칸 늘리기'));
+  const x = document.createElement('span');
+  x.className = 'a4c-x';
+  x.textContent = '×';
+  r2.appendChild(x);
+  r2.appendChild(btn('data-a4rowdec', '−', '세로 줄 줄이기'));
+  r2.appendChild(out('data-a4rowout', 'a4c-num sm'));
+  r2.appendChild(btn('data-a4rowinc', '+', '세로 줄 늘리기'));
+  const u2 = document.createElement('span');
+  u2.className = 'a4c-unit';
+  u2.textContent = '칸 (가로 1~6 · 세로 1~8)';
+  r2.appendChild(u2);
+  box.appendChild(r2);
+
+  /* ③ 실시간 미니 A4 도식 + 실제 칸 크기(mm) */
+  const pv = document.createElement('div');
+  pv.className = 'a4c-preview';
+  const mini = document.createElement('span');
+  mini.className = 'a4-sheet a4-sheet-lg';
+  mini.setAttribute('data-a4mini', '1');
+  mini.setAttribute('aria-hidden', 'true');
+  pv.appendChild(mini);
+  const meta = document.createElement('div');
+  meta.className = 'a4c-meta';
+  const ti = document.createElement('b');
+  ti.setAttribute('data-a4title', '1');
+  const sz = document.createElement('span');
+  sz.className = 'a4c-size';
+  sz.setAttribute('data-a4size', '1');
+  const hint = document.createElement('span');
+  hint.className = 'a4c-hint';
+  hint.textContent = '세로 A4 210×297mm · 여백·간격까지 실제 인쇄와 같은 비율';
+  meta.appendChild(ti); meta.appendChild(sz); meta.appendChild(hint);
+  pv.appendChild(meta);
+  box.appendChild(pv);
+  return box;
+}
+
+function clientBoxes() { return [...document.querySelectorAll('.a4-split')]; }
+
+function syncSplitUi() {
+  const n = S.cols * S.rows;
+  const mm = splitMm({ cols: S.cols, rows: S.rows, n });
+  clientBoxes().forEach((box) => {
+    box.querySelectorAll('button[data-a4split]').forEach((x) => {
+      const on = Number(x.dataset.a4cols) === S.cols && Number(x.dataset.a4rows) === S.rows;
+      x.classList.toggle('on', on);
+      x.setAttribute('aria-pressed', String(on));
     });
-    box.appendChild(b);
+    box.querySelectorAll('[data-a4n]').forEach((x) => { x.textContent = String(n); });
+    box.querySelectorAll('[data-a4colout]').forEach((x) => { x.textContent = String(S.cols); });
+    box.querySelectorAll('[data-a4rowout]').forEach((x) => { x.textContent = String(S.rows); });
+    box.querySelectorAll('[data-a4title]').forEach((x) => { x.textContent = `${n}분할 · ${S.cols}×${S.rows}`; });
+    box.querySelectorAll('[data-a4size]').forEach((x) => { x.textContent = `칸 ${mm.w}×${mm.h}mm`; });
+    box.querySelectorAll('[data-a4mini]').forEach((x) => fillSheet(x, S.cols, S.rows));
+    box.querySelectorAll('[data-a4dec]').forEach((x) => { x.disabled = n <= 1; });
+    box.querySelectorAll('[data-a4inc]').forEach((x) => { x.disabled = n >= SPLIT_MAX; });
+    box.querySelectorAll('[data-a4coldec]').forEach((x) => { x.disabled = S.cols <= 1; });
+    box.querySelectorAll('[data-a4colinc]').forEach((x) => { x.disabled = S.cols >= SPLIT_COL_MAX; });
+    box.querySelectorAll('[data-a4rowdec]').forEach((x) => { x.disabled = S.rows <= 1; });
+    box.querySelectorAll('[data-a4rowinc]').forEach((x) => { x.disabled = S.rows >= SPLIT_ROW_MAX; });
   });
 }
 
-/* AI 에이전트 set_layout — A4 분할 수(1|2|4|8)를 바꾼다 (v3.3) */
-export function setA4Split(n) {
-  const num = Number(n);
-  if (!SPLITS.some((s) => s.n === num)) return false;
-  S.split = num;
-  document.querySelectorAll('#a4SplitRow .cell-pick').forEach((x) => {
-    x.classList.toggle('on', Number(x.dataset.a4split) === num);
-  });
+function afterSplitChange() {
+  const hadPages = S.pages.length > 0;
+  S.split = S.cols * S.rows;
+  syncSplitUi();
   releasePages();
   renderPreview();
   setProgress('');
-  if (S.fill === 'current') buildPages(true);
+  clearTimeout(splitTimer);
+  if (hadPages && S.fill === 'current') splitTimer = setTimeout(() => { if (!S.busy) buildPages(true); }, 220);
+}
+
+function setSplitGrid(cols, rows) {
+  S.cols = Math.max(1, Math.min(SPLIT_COL_MAX, Math.round(Number(cols) || 1)));
+  S.rows = Math.max(1, Math.min(SPLIT_ROW_MAX, Math.round(Number(rows) || 1)));
+  afterSplitChange();
+}
+
+function onSplitBoxClick(e) {
+  const t = e.target && e.target.closest ? e.target.closest('button') : null;
+  if (!t) return;
+  if (t.dataset && t.dataset.a4split) {
+    const s = SPLITS.find((x) => x.n === Number(t.dataset.a4split));
+    if (s) setSplitGrid(s.cols, s.rows);
+    return;
+  }
+  if (t.hasAttribute('data-a4dec')) { const g = bestGrid(S.cols * S.rows - 1); setSplitGrid(g.cols, g.rows); return; }
+  if (t.hasAttribute('data-a4inc')) { const g = bestGrid(S.cols * S.rows + 1); setSplitGrid(g.cols, g.rows); return; }
+  if (t.hasAttribute('data-a4coldec')) { setSplitGrid(S.cols - 1, S.rows); return; }
+  if (t.hasAttribute('data-a4colinc')) { setSplitGrid(S.cols + 1, S.rows); return; }
+  if (t.hasAttribute('data-a4rowdec')) { setSplitGrid(S.cols, S.rows - 1); return; }
+  if (t.hasAttribute('data-a4rowinc')) { setSplitGrid(S.cols, S.rows + 1); return; }
+}
+
+function buildSplitButtons() {
+  /* 패널 8(#a4SplitRow)과 엑셀 전체 출력 바(#bulkSplitRow) 두 곳에 같은 피커를 그리고 함께 동기화 */
+  ['a4SplitRow', 'bulkSplitRow'].forEach((id) => {
+    const box = $(id);
+    if (!box) return;
+    box.innerHTML = '';
+    const cards = document.createElement('div');
+    cards.className = 'a4-cards';
+    SPLITS.forEach((s) => cards.appendChild(splitCard(s)));
+    box.appendChild(cards);
+    box.appendChild(customBox());
+    if (box.dataset.a4bound !== '1') {
+      box.dataset.a4bound = '1';
+      box.addEventListener('click', onSplitBoxClick);
+    }
+  });
+  syncSplitUi();
+}
+
+/* AI 에이전트 set_layout — A4 분할 수(1~48 정수 · 1|2|4|6|8|9|12|16…)를 바꾼다 → 균형 격자 자동 (v3.4) */
+export function setA4Split(n) {
+  const num = Math.round(Number(n));
+  if (!isFinite(num) || num < 1 || num > SPLIT_MAX) return false;
+  const g = bestGrid(num);
+  setSplitGrid(g.cols, g.rows);
   return true;
 }
+
+/* 직접 격자 지정 (가로 cols 1~6 × 세로 rows 1~8) */
+export function setA4Grid(cols, rows) {
+  const c = Math.round(Number(cols)), r = Math.round(Number(rows));
+  if (!isFinite(c) || !isFinite(r) || c < 1 || c > SPLIT_COL_MAX || r < 1 || r > SPLIT_ROW_MAX) return false;
+  setSplitGrid(c, r);
+  return true;
+}
+export function getA4SplitSpec() { return currentSplit(); }
 export function getA4Split() { return S.split; }
 
 export function initA4(opts) {

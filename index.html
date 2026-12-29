@@ -15,7 +15,7 @@
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20261229b">
+<link rel="stylesheet" href="styles.css?v=20261229c">
 </head>
 <body>
 
@@ -79,7 +79,7 @@
   <div class="wrap">
     <div class="studio-head">
       <h1><button class="mart" id="martLabel" type="button" title="눌러서 마트 이름 바꾸기">마트</button> POP 스튜디오</h1>
-      <button class="btn btn-sm btn-primary" id="btnBulk" type="button">📊 엑셀 대량 POP 뽑기</button>
+      <button class="btn btn-sm btn-primary" id="btnBulk" type="button">📊 엑셀 일괄 넣기</button>
       <button class="btn btn-sm btn-ghost" id="btnContacts" type="button">📱 POS 연락처 추출</button>
       <button class="btn btn-sm btn-ghost" id="btnHelp" type="button">💬 고객센터</button>
       <div class="meta" id="studioMeta"></div>
@@ -116,11 +116,81 @@
         <div class="ai-agent-log" id="aiAgentLog" aria-live="polite"></div>
       </div>
     </section>
-    <button class="excel-hero" id="btnBulkHero" type="button">
-      <span class="excel-hero-ic" aria-hidden="true">📊</span>
-      <span class="excel-hero-tx"><b>엑셀 대량 POP 뽑기</b><small>엑셀(상품명·규격·정상가·할인가) 올리면 할인율 자동 계산 — 몇 개든 한 번에 POP 출력</small></span>
-      <span class="excel-hero-go" aria-hidden="true">열기 →</span>
-    </button>
+    <!-- ══ v3.4 · 📊 엑셀 일괄 넣기 — 별도 화면 없이 이 작업실 안에서 엑셀만 올리면 지금 고른 틀·설정 그대로 전체 POP ══ -->
+    <section class="panel excel-bar" id="excelBar" aria-label="엑셀 일괄 넣기">
+      <div class="excel-bar-head">
+        <span class="excel-bar-ic" aria-hidden="true">📊</span>
+        <div class="excel-bar-tx">
+          <b>📊 엑셀 일괄 넣기</b>
+          <small>엑셀(.xlsx/.xls/.csv)을 올리면 <b>지금 고른 틀 · A4 분할 · 글자·스티커 · 무지틀 배경 그대로</b> 전체 POP를 만듭니다. 파일은 브라우저 안에서만 처리(서버 전송 0).</small>
+        </div>
+      </div>
+      <div class="excel-bar-actions">
+        <button class="btn btn-dark btn-sm" id="bulkPickBtn" type="button">📄 엑셀 파일 올리기</button>
+        <input id="bulkFile" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
+        <button class="btn btn-ghost btn-sm" id="btnSampleXlsx" type="button">⬇ 엑셀 양식</button>
+        <button class="btn btn-ghost btn-sm" id="btnSampleCsv" type="button">⬇ CSV 양식</button>
+        <button class="btn btn-ghost btn-sm" id="btnBulkTextToggle" type="button" aria-expanded="false" aria-controls="bulkTextWrap">⌨ 텍스트로 붙여넣기</button>
+      </div>
+      <div class="excel-text-wrap" id="bulkTextWrap" hidden>
+        <p class="save-note" style="margin:0 0 6px">한 줄에 <b>상품명, 정상가, 판매가</b> — 엑셀에서 복사한 셀을 그대로 붙여넣어도 됩니다.</p>
+        <textarea id="bulkText" class="bulk-area" rows="3" placeholder="사과, 12900, 8900&#10;한우 등심, 39900, 29900"></textarea>
+        <div class="photo-row">
+          <button class="btn btn-sm btn-dark" id="btnBulkTextApply" type="button">텍스트 반영하기</button>
+          <span class="hint">첫 줄이 제목이면 자동으로 건너뜁니다</span>
+        </div>
+      </div>
+      <p class="save-note" id="bulkNote">행 수 제한 없음 · 파일은 브라우저 안에서만 처리됩니다(서버 전송 0) · 이 곳으로 파일을 끌어다 놓아도 됩니다</p>
+    </section>
+
+    <!-- ══ v3.4 · 실시간 큐 네비게이터 — 엑셀을 올리면 미리보기 바로 위에 등장 ══ -->
+    <div class="bulk-queue" id="bulkQueue" hidden aria-live="polite">
+      <div class="bq-line">
+        <span class="bq-count" id="bulkQueueCount">총 0개 로드됨</span>
+        <span class="bq-pos" id="bulkQueuePos">0 / 0</span>
+      </div>
+      <div class="bq-main">
+        <button class="bq-arrow" id="bulkPrev" type="button" aria-label="이전 상품">◀</button>
+        <div class="bq-info">
+          <b id="bulkQueueItem">—</b>
+          <span id="bulkQueueRate"></span>
+        </div>
+        <button class="bq-arrow" id="bulkNext" type="button" aria-label="다음 상품">▶</button>
+      </div>
+      <div class="bq-actions">
+        <button class="btn btn-sm btn-ghost" id="bulkSheetToggle" type="button" aria-expanded="false" aria-controls="bulkSheetPanel">📋 목록·수정</button>
+        <button class="btn btn-sm btn-ghost" id="bulkClose" type="button">✕ 닫기</button>
+      </div>
+    </div>
+
+    <!-- ══ v3.4 · 엑셀 전체 출력 — 메인 작업실 바로 위에 항상 노출 ══ -->
+    <div class="panel bulk-outbar" id="bulkOutbar" hidden aria-label="엑셀 전체 출력">
+      <div class="bo-head">
+        <b>⚡ 엑셀 전체 출력</b>
+        <span class="hint">지금 고른 틀 · 글자 · 스티커 · A4 분할이 전체에 그대로 적용됩니다</span>
+      </div>
+      <div class="bo-a4">
+        <span class="bo-a4-lbl">🖨️ A4 분할</span>
+        <div class="a4-split a4-split-mini" id="bulkSplitRow" role="group" aria-label="A4 분할 선택(전체 출력)"></div>
+      </div>
+      <div class="save-bar">
+        <button class="btn btn-primary btn-block" id="btnBulkRun" type="button" disabled>⚡ 전체 POP 만들기</button>
+      </div>
+      <div class="bulk-prog" id="bulkProgWrap" hidden>
+        <div class="bulk-prog-track"><i id="bulkProgFill"></i></div>
+        <div class="bulk-prog-row">
+          <span id="bulkProgress" role="status"></span>
+          <button class="btn btn-sm btn-ghost" id="btnBulkCancel" type="button" hidden>■ 중지</button>
+        </div>
+      </div>
+      <div class="bulk-out-row">
+        <button class="btn btn-dark btn-sm" id="btnZip" type="button" disabled>📦 전체 이미지 ZIP</button>
+        <button class="btn btn-dark btn-sm" id="btnBulkA4Print" type="button" disabled>🖨️ A4 연속 인쇄</button>
+        <button class="btn btn-ghost btn-sm" id="btnBulkA4Save" type="button" disabled>⬇ A4 페이지 ZIP</button>
+      </div>
+      <p class="save-note" id="bulkStaleNote"></p>
+      <p class="save-note" id="bulkA4Note"></p>
+    </div>
     <div class="notice" id="trialNotice">
       <span class="grow" id="trialNoticeText"></span>
       <button class="btn btn-sm btn-dark" id="btnRegNotice" type="button" hidden>📝 등록하고 자동 로그인</button>
@@ -154,6 +224,32 @@
       </section>
 
       <section>
+        <!-- ══ v3.4 · 엑셀 불러온 목록 · 만든 POP · A4 미리보기 (엑셀을 올렸을 때만 표시) ══ -->
+        <div class="panel bulk-sheet-panel" id="bulkSheetPanel" hidden>
+          <h3>📋 불러온 목록 <span id="bulkCount" class="count"></span>
+            <button class="btn btn-sm btn-ghost" id="bulkSheetClose" type="button" style="margin-left:auto">접기 ▴</button>
+          </h3>
+          <p class="save-note" id="bulkSummary"></p>
+          <div class="bulk-table" id="bulkTableWrap"><p class="empty">아직 파일이 없습니다.</p></div>
+          <p class="save-note" style="margin-top:6px">행을 누르면 미리보기에 그 상품이 바로 뜹니다. <b>상품명 · 규격 · 정상가 · 할인가 · 배지문구 · 틀번호</b>를 고치면 즉시 다시 계산됩니다. <b>틀번호</b>를 비우면 지금 작업실에서 고른 틀이 적용됩니다.</p>
+          <div class="bulk-ai-row">
+            <b>🤖 캡틴 AI 문구 보정</b>
+            <span class="hint">불러온 목록의 상품마다 POP 배지 문구를 채웁니다.</span>
+            <div class="photo-row" style="margin-top:6px">
+              <button class="btn btn-sm btn-dark" id="btnBulkAiLocal" type="button">⚡ 전체 빠른 보정</button>
+              <button class="btn btn-sm btn-dark" id="btnBulkAiNet" type="button">🤖 AI로 보정</button>
+            </div>
+            <p class="save-note" id="bulkAiProg"></p>
+          </div>
+        </div>
+        <div class="panel" id="bulkGalleryPanel" hidden>
+          <h3>만든 POP <span id="bulkGalleryCount" class="count"></span></h3>
+          <div class="bulk-gallery" id="bulkGallery"></div>
+        </div>
+        <div class="panel" id="bulkA4Panel" hidden>
+          <h3>A4 페이지 미리보기 <span id="bulkA4Count" class="count"></span></h3>
+          <div class="a4-preview" id="bulkA4Preview"></div>
+        </div>
         <div class="panel" id="tplPanel">
           <h3><span class="n">1</span> POP 틀 고르기 <small id="tplCatCount" class="hint" style="font-weight:600"></small></h3>
           <div class="chips tpl-cats" id="tplCatChips" role="tablist" aria-label="POP 틀 분류">
@@ -758,92 +854,6 @@
   </div>
 </main>
 
-<!-- ══ 4. 📊 엑셀 대량 POP 뽑기 ══ -->
-<main class="screen" id="screenBulk">
-  <div class="wrap">
-    <div class="studio-head">
-      <h1>📊 엑셀 대량 POP 뽑기</h1>
-      <div class="meta">
-        <span class="chip"><i class="dot"></i><span id="bulkMart">마트</span></span>
-        <button class="btn btn-sm btn-ghost" id="btnBulkBack" type="button">← 스튜디오로</button>
-      </div>
-    </div>
-    <div class="bulk-grid">
-      <section>
-        <div class="panel">
-          <h3><span class="n">1</span> 엑셀 양식 내려받기</h3>
-          <p class="save-note">1행은 제목, 2행부터 상품을 적습니다. 열은 <b>상품명 · 규격 · 정상가 · 할인가</b> 순서입니다. <b>정상가에서 할인가를 자동 계산</b>해 POP 이미지 안에 할인율을 크게 그려 줍니다.</p>
-          <div class="photo-row">
-            <button class="btn btn-sm btn-dark" id="btnSampleXlsx" type="button">⬇ 엑셀 양식(.xlsx)</button>
-            <button class="btn btn-sm btn-ghost" id="btnSampleCsv" type="button">⬇ CSV 양식</button>
-          </div>
-          <p class="save-note" style="margin-top:8px">선택 열 추가 가능 — 5열 <b>배지문구</b>(비우면 「마트명 특가세일!」) · 6열 <b>틀번호</b>(1~52, 비우면 기본 틀)</p>
-        </div>
-        <div class="panel">
-          <h3><span class="n">2</span> 엑셀 파일 올리기</h3>
-          <label class="dropzone" id="bulkDrop" for="bulkFile">
-            <b>📄 엑셀(.xlsx/.xls) · CSV 파일</b>
-            <span>눌러서 고르거나 여기로 끌어다 놓으세요 — <b>몇 개를 올리든 쭉 뽑습니다</b></span>
-          </label>
-          <input id="bulkFile" type="file" accept=".csv,.xlsx,.xls,text/csv" hidden>
-          <p class="save-note" id="bulkNote">행 수 제한 없음 · 파일은 브라우저 안에서만 처리됩니다(서버 전송 0)</p>
-          <p class="save-note" style="margin-top:12px"><b>또는 텍스트로 바로 붙여넣기</b> — 한 줄에 <b>상품명, 정상가, 판매가</b></p>
-          <textarea id="bulkText" class="bulk-area" rows="4" placeholder="사과, 12900, 8900&#10;한우 등심, 39900, 29900"></textarea>
-          <button class="btn btn-sm btn-dark btn-block" id="btnBulkTextApply" type="button" style="margin-top:8px">텍스트 반영하기</button>
-        </div>
-        <div class="panel">
-          <h3><span class="n">3</span> 기본 틀 · 출력</h3>
-          <select id="bulkTpl" class="in wide" aria-label="기본 POP 틀"></select>
-          <p class="save-note">틀번호 칸이 비어 있는 행은 이 틀을 사용합니다. 할인율 배지는 자동으로 그려집니다.</p>
-          <label class="save-note" for="bulkA4Split" style="display:block;margin-top:10px"><b>🖨️ A4 분할 인쇄</b></label>
-          <select id="bulkA4Split" class="in wide" aria-label="A4 분할"></select>
-          <div class="save-bar" style="margin-top:10px">
-            <button class="btn btn-primary btn-block" id="btnBulkRun" type="button" disabled>⚡ 한 번에 POP 만들기</button>
-          </div>
-          <div class="bulk-prog" id="bulkProgWrap" hidden>
-            <div class="bulk-prog-track"><i id="bulkProgFill"></i></div>
-            <div class="bulk-prog-row">
-              <span id="bulkProgress" role="status"></span>
-              <button class="btn btn-sm btn-ghost" id="btnBulkCancel" type="button" hidden>■ 중지</button>
-            </div>
-          </div>
-          <div class="bulk-out-row">
-            <button class="btn btn-dark btn-sm" id="btnZip" type="button" disabled>📦 전체 이미지 ZIP</button>
-            <button class="btn btn-dark btn-sm" id="btnBulkA4Print" type="button" disabled>🖨️ A4 연속 인쇄</button>
-            <button class="btn btn-ghost btn-sm" id="btnBulkA4Save" type="button" disabled>⬇ A4 페이지 ZIP</button>
-          </div>
-          <p class="save-note" id="bulkA4Note"></p>
-        </div>
-        <div class="panel">
-          <h3><span class="n">4</span> 🤖 캡틴 AI 문구 보정</h3>
-          <p class="save-note" style="margin-bottom:8px">불러온 목록의 상품마다 <b>POP 배지 문구</b>를 만들어 넣습니다. AI 시도는 8개까지, 나머지는 내장 문구 엔진이 채웁니다.</p>
-          <div class="photo-row" style="margin-top:0">
-            <button class="btn btn-sm btn-dark" id="btnBulkAiLocal" type="button">⚡ 전체 빠른 보정</button>
-            <button class="btn btn-sm btn-dark" id="btnBulkAiNet" type="button">🤖 AI로 보정</button>
-          </div>
-          <p class="save-note" id="bulkAiProg"></p>
-        </div>
-      </section>
-      <section>
-        <div class="panel">
-          <h3>불러온 목록 <span id="bulkCount" class="count"></span></h3>
-          <p class="save-note" id="bulkSummary"></p>
-          <div class="bulk-table" id="bulkTableWrap"><p class="empty">아직 파일이 없습니다.</p></div>
-          <p class="save-note" style="margin-top:6px">표의 <b>상품명 · 규격 · 정상가 · 할인가</b> 칸을 고치면 할인율과 POP 이미지가 <b>바로 다시 계산</b>됩니다.</p>
-        </div>
-        <div class="panel" id="bulkGalleryPanel" hidden>
-          <h3>만든 POP <span id="bulkGalleryCount" class="count"></span></h3>
-          <div class="bulk-gallery" id="bulkGallery"></div>
-        </div>
-        <div class="panel" id="bulkA4Panel" hidden>
-          <h3>A4 페이지 미리보기 <span id="bulkA4Count" class="count"></span></h3>
-          <div class="a4-preview" id="bulkA4Preview"></div>
-        </div>
-      </section>
-    </div>
-  </div>
-</main>
-
 <!-- ══ 4-B. 📱 POS 고객 연락처 추출 ══ -->
 <main class="screen" id="screenContacts">
   <div class="wrap">
@@ -1401,7 +1411,7 @@
 </div>
 
 <script type="module" src="commercial/intro.js?v=20261227a"></script>
-<script type="module" src="app.js?v=1.9.1"></script>
+<script type="module" src="app.js?v=1.9.2"></script>
 <script src="funnel-beacon.js?v=20261220a" data-service="martpop" data-landing="1"></script>
 <script type="module" src="commercial/account.js?v=20261229b"></script>
 <script type="module" src="commercial/workspace.js?v=20261229b"></script>

@@ -1497,3 +1497,104 @@ body.vip-mode #savedBox { display: none !important; }
 .subs-badge.vip-pending { background: #FFF4E5; color: #7A4A00; }
 .subs-badge.vip-approved { background: #EAF7F0; color: #0B6B40; }
 .subs-badge.vip-rejected, .subs-badge.vip-suspended { background: #FDECEC; color: var(--red-d); }
+
+/* ════════════════════════════════════════════════════════════════════
+ * v3.4 · 📊 엑셀 일괄 넣기(메인 작업실 통합) · 실시간 큐 · 전체 출력 · A4 도식/자유 분할 피커
+ * ════════════════════════════════════════════════════════════════════ */
+.excel-bar{margin:0 0 14px; padding:14px 16px; border-color:#F0C9CD; background:linear-gradient(100deg,#FFF7F7,#FFFDF4); transition:box-shadow .2s, border-color .2s}
+.excel-bar.over{border-color:var(--red); background:#FFF3F4; box-shadow:0 0 0 3px rgba(225,29,46,.12)}
+.excel-bar.flash{animation:excelFlash 1.1s ease-out 2}
+@keyframes excelFlash{0%{box-shadow:0 0 0 0 rgba(225,29,46,.45)} 100%{box-shadow:0 0 0 14px rgba(225,29,46,0)}}
+.excel-bar-head{display:flex; align-items:center; gap:12px}
+.excel-bar-ic{display:grid; place-items:center; width:42px; height:42px; border-radius:12px; background:var(--red); color:#fff; font-size:20px; flex:none}
+.excel-bar-tx{min-width:0}
+.excel-bar-tx b{display:block; font-size:15.5px; letter-spacing:-.02em}
+.excel-bar-tx small{display:block; font-size:11.5px; color:var(--muted); line-height:1.5}
+.excel-bar-actions{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.excel-bar-actions .btn{min-height:44px}
+.excel-text-wrap{margin-top:10px}
+.excel-text-wrap .photo-row{align-items:center}
+.excel-text-wrap .photo-row .btn{min-height:44px}
+.excel-text-wrap textarea{min-height:84px}
+#bulkNote{margin-top:8px}
+
+/* 실시간 큐 네비게이터 — 미리보기 바로 위에 고정(스크롤해도 따라옴) */
+.bulk-queue{position:sticky; top:68px; z-index:32; margin:0 0 12px; padding:10px 14px; border:1.5px solid #F0C9CD; border-radius:16px; background:rgba(255,253,250,.97); backdrop-filter:blur(10px); box-shadow:0 10px 26px rgba(225,29,46,.10); display:flex; flex-direction:column; gap:6px}
+.bulk-queue[hidden]{display:none}
+.bq-line{display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:11.5px; color:var(--muted); font-weight:700}
+.bq-pos{font-size:13px; color:var(--red); font-weight:800; font-variant-numeric:tabular-nums}
+.bq-main{display:flex; align-items:center; gap:8px}
+.bq-arrow{flex:none; width:46px; height:46px; border-radius:13px; border:1px solid var(--line); background:#fff; font-size:17px; font-weight:800; color:var(--ink); cursor:pointer; display:grid; place-items:center; touch-action:manipulation; transition:.12s}
+.bq-arrow:hover:not(:disabled){border-color:#E9B9BD; background:#FFF7F8}
+.bq-arrow:disabled{opacity:.35; cursor:default}
+.bq-info{flex:1; min-width:0; text-align:center; line-height:1.3}
+.bq-info b{display:block; font-size:15.5px; letter-spacing:-.01em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.bq-info span{display:block; font-size:11.5px; color:var(--muted); font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.bq-actions{display:flex; gap:8px; justify-content:flex-end}
+.bq-actions .btn{min-height:44px}
+@media (max-width:640px){ .bulk-queue{top:60px; padding:9px 10px} .bq-info b{font-size:14px} }
+
+/* 엑셀 전체 출력 바 */
+.bulk-outbar{margin:0 0 14px; border-color:#F0C9CD}
+.bulk-outbar[hidden]{display:none}
+.bo-head{display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; margin-bottom:10px}
+.bo-head b{font-size:14px}
+.bo-head .hint{font-size:11.5px; color:var(--muted); line-height:1.45}
+.bo-a4{display:flex; flex-direction:column; gap:6px; margin-bottom:10px}
+.bo-a4-lbl{font-size:11.5px; font-weight:800; color:var(--ink-2)}
+.bulk-outbar .save-bar .btn{min-height:48px}
+.bulk-out-row .btn{min-height:44px; flex:1 1 auto}
+#bulkStaleNote{color:#9A6B00; font-weight:700}
+#bulkStaleNote:empty, #bulkA4Note:empty{display:none}
+
+/* A4 분할 피커 — 프리셋 도식 카드 + 직접 숫자 분할 */
+.a4-split{display:flex; flex-direction:column; gap:8px; margin-bottom:10px}
+.a4-cards{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px}
+.a4-card{display:flex; flex-direction:column; align-items:center; gap:4px; padding:8px 4px 9px; border:1px solid var(--line); border-radius:12px; background:#FFFDFA; cursor:pointer; text-align:center; font-family:inherit; color:var(--ink); transition:.14s; min-height:44px}
+.a4-card:hover{border-color:#E9B9BD}
+.a4-card.on{border-color:var(--red); background:#fff; box-shadow:0 0 0 3px rgba(225,29,46,.10)}
+.a4-sheet{display:grid; grid-template-columns:repeat(var(--c,2),minmax(0,1fr)); grid-template-rows:repeat(var(--r,2),minmax(0,1fr)); gap:2px; width:46px; aspect-ratio:210/297; padding:3px; background:#fff; border:1px solid #C9CDD6; border-radius:3px; box-shadow:0 2px 5px rgba(20,22,28,.08); flex:none; overflow:hidden}
+.a4-sheet i{display:block; background:#E9ECF1; border:1px dashed rgba(138,144,156,.6); border-radius:1px; min-height:0; min-width:0}
+.a4-card.on .a4-sheet{border-color:var(--red)}
+.a4-card.on .a4-sheet i{background:#F6B6BC}
+.a4-card b{font-size:12.5px; font-weight:800}
+.a4-desc{font-size:10px; color:var(--muted); white-space:nowrap}
+.a4-card em{font-style:normal; font-size:9.5px; color:var(--ink-2); font-weight:700; white-space:nowrap}
+.a4-custom{border:1px dashed #E3D9CE; border-radius:12px; padding:10px; background:#FFFDFA; display:flex; flex-direction:column; gap:8px}
+.a4c-row{display:flex; flex-wrap:wrap; align-items:center; gap:6px}
+.a4c-lbl{font-size:11.5px; font-weight:800; color:var(--ink-2); min-width:64px}
+.a4c-btn{width:44px; height:44px; border-radius:11px; border:1px solid var(--line); background:#fff; font-size:18px; font-weight:800; line-height:1; color:var(--ink); cursor:pointer; display:grid; place-items:center; touch-action:manipulation; padding:0}
+.a4c-btn:hover:not(:disabled){border-color:#E9B9BD; background:#FFF7F8}
+.a4c-btn:disabled{opacity:.35; cursor:default}
+.a4c-num{min-width:46px; text-align:center; font-size:17px; font-weight:800; color:var(--red); font-variant-numeric:tabular-nums}
+.a4c-num.sm{min-width:30px; font-size:15px}
+.a4c-x{font-weight:800; color:var(--muted)}
+.a4c-unit{font-size:10.5px; color:var(--muted); font-weight:700}
+.a4c-preview{display:flex; align-items:center; gap:12px; padding-top:6px; border-top:1px dashed #ECE4DA}
+.a4-sheet.a4-sheet-lg{width:64px; gap:1.5px; padding:3px}
+.a4c-meta{min-width:0; line-height:1.45}
+.a4c-meta b{display:block; font-size:13px}
+.a4c-size{display:block; font-size:12.5px; font-weight:800; color:var(--red-d)}
+.a4c-hint{display:block; font-size:10.5px; color:var(--muted); font-weight:600}
+@media (max-width:640px){
+  .a4-cards{gap:5px}
+  .a4-card{padding:6px 2px 7px}
+  .a4-sheet{width:36px}
+  .a4-sheet.a4-sheet-lg{width:58px}
+  .a4-card b{font-size:11px}
+  .a4-desc{font-size:8.5px}
+  .a4-card em{font-size:8.5px}
+  .a4c-lbl{min-width:100%}
+  .a4-custom{padding:9px}
+}
+
+/* 불러온 목록 시트 · 만든 POP */
+.bulk-sheet-panel .bulk-table{max-height:360px}
+.bulk-table tbody tr.bt-row{cursor:pointer}
+.bulk-table tr.bt-row.cur td{background:#FFF5F6}
+.bulk-table tr.bt-row.cur{box-shadow:inset 3px 0 0 var(--red)}
+.bulk-table tr.bt-row.error.cur td{background:#FFECEE}
+.bulk-sheet-panel h3 .btn{margin-left:auto; min-height:44px}
+.bulk-ai-row{margin-top:10px; padding-top:10px; border-top:1px dashed var(--line)}
+.bulk-ai-row b{font-size:12px}
+.bulk-ai-row .hint{font-size:11px; color:var(--muted)}

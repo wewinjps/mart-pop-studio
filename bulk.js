@@ -290,7 +290,12 @@ export function photoFor(name) {
 
 /* ── 한 행 POP 렌더 ── */
 export async function renderOneRow(r, rowIndex, opts) {
-  const tpl = resolveTemplate(r.tpl, opts.templateId);
+  let tpl = resolveTemplate(r.tpl, opts.templateId);
+  /* v3.4 — 메인 작업실(스튜디오)에서 고른 배색(palette)은 지금 고른 틀에만 적용 */
+  if (opts.palette && tpl && tpl.id === opts.templateId) {
+    const pal = opts.palette;
+    tpl = { ...tpl, bg: pal.bg || tpl.bg, accent: pal.accent || tpl.accent, ink: pal.ink || tpl.ink, soft: pal.soft || tpl.soft };
+  }
   let img = opts.fallbackImg || null;
   const src = photoFor(r.item);
   if (src && opts.imageLoader) {
@@ -300,11 +305,15 @@ export async function renderOneRow(r, rowIndex, opts) {
   c.width = tpl.w; c.height = tpl.h;
   drawPop(c, {
     template: tpl,
-    badge: r.badge || `${opts.mart} 특가세일!`,
+    badge: r.badge || opts.badge || `${opts.mart} 특가세일!`,
     item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
-    period: opts.period, note: '', mart: opts.mart, trial: false,
+    period: opts.period, note: opts.note || '', mart: opts.mart, trial: false,
     showPct: opts.showPct !== false,
     style: opts.style, event: opts.event,
+    /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)을 전체 행에 그대로 */
+    stickers: opts.stickers || [],
+    bgMode: !!opts.bgMode, bgStyle: opts.bgStyle || 'margin',
+    blankBgImg: opts.blankBgImg || null, blankBgOpacity: opts.blankBgOpacity == null ? 0.7 : opts.blankBgOpacity,
   }, img);
   const enc = await encodeUnder1MB(c);
   c.width = 0; c.height = 0;
