@@ -3,7 +3,7 @@
  * 페이지 캔버스: 1240×1754px (A4 150dpi) → 장당 1MB 이하 JPEG 보장 */
 import { drawPop, encodeUnder1MB, kb, isTextKind } from './pop.js';
 import { templateById } from './registry.js';
-import { loadScript, triggerDownload, parseTextBulk, photoFor } from './bulk.js';
+import { loadScript, triggerDownload, parseTextBulk, photoFor, resolveTemplate } from './bulk.js';
 
 export const PAGE_W = 1240;
 export const PAGE_H = 1754;
@@ -94,7 +94,7 @@ function drawCutMarks(ctx, split, used) {
 }
 
 /* ── 한 장 그리기 ── */
-function renderPage(chunk, cells) {
+function renderPage(chunk, cells, cut = S.cut) {
   const canvas = document.createElement('canvas');
   canvas.width = PAGE_W;
   canvas.height = PAGE_H;
@@ -126,7 +126,7 @@ function renderPage(chunk, cells) {
     ctx.drawImage(off, dx, dy, dw, dh);
   });
 
-  if (S.cut && cells.length > 1) drawCutMarks(ctx, splitByN(cells.length), chunk.length);
+  if (cut && cells.length > 1) drawCutMarks(ctx, splitByN(cells.length), chunk.length);
   return canvas;
 }
 
@@ -271,17 +271,14 @@ function isFresh() {
 }
 
 /* ── 인쇄 ── */
-async function printPages() {
-  if (!isFresh()) {
-    const ok = await buildPages();
-    if (!ok || !S.pages.length) return;
-  }
+async function printBlobPages(pages) {
+  if (!pages || !pages.length) return;
   const area = $('a4PrintArea');
   if (!area) return;
   area.innerHTML = '';
   S.urls.forEach((u) => URL.revokeObjectURL(u));
   S.urls = [];
-  const imgs = S.pages.map((p) => {
+  const imgs = pages.map((p) => {
     const page = document.createElement('div');
     page.className = 'a4-page';
     const img = document.createElement('img');
@@ -298,7 +295,34 @@ async function printPages() {
   window.print();
 }
 
+async function printPages() {
+  if (!isFresh()) {
+    const ok = await buildPages();
+    if (!ok || !S.pages.length) return;
+  }
+  await printBlobPages(S.pages);
+}
+
 /* ── 저장 ── */
+/* pages([{blob,bytes}]) → 장당 JPEG 1장이면 바로 저장, 2장 이상이면 ZIP 한 파일 */
+async function zipPagesDownload(pages, baseName, onProgress) {
+  if (!pages || !pages.length) return 0;
+  if (pages.length === 1) {
+    triggerDownload(pages[0].blob, `${baseName}.jpg`);
+    return pages[0].bytes || (pages[0].blob ? pages[0].blob.size : 0);
+  }
+  await loadScript('jszip');
+  const zip = new window.JSZip();
+  const folder = zip.folder('A4');
+  pages.forEach((p, i) => {
+    folder.file(`${baseName}_${String(i + 1).padStart(3, '0')}.jpg`, p.blob);
+  });
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' },
+    (m) => { if (onProgress) onProgress(m.percent); });
+  triggerDownload(blob, `${baseName}_${pages.length}장.zip`);
+  return blob.size;
+}
+
 async function savePages() {
   if (!isFresh()) {
     const ok = await buildPages();
@@ -318,20 +342,62 @@ async function savePages() {
   }
   setProgress('ZIP으로 묶는 중…');
   try {
-    await loadScript('jszip');
-    const zip = new window.JSZip();
-    const folder = zip.folder('A4');
-    S.pages.forEach((p, i) => {
-      folder.file(`${mart}_A4${split.n}분할_${stamp}_${String(i + 1).padStart(3, '0')}.jpg`, p.blob);
-    });
-    const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
-    triggerDownload(blob, `${mart}_A4${split.n}분할_${stamp}_${S.pages.length}장.zip`);
-    setProgress(`ZIP 저장 완료 · ${S.pages.length}장 · ${kb(blob.size)}`);
+    const bytes = await zipPagesDownload(S.pages, `${mart}_A4${split.n}분할_${stamp}`);
+    setProgress(`ZIP 저장 완료 · ${S.pages.length}장 · ${kb(bytes)}`);
     o.toast && o.toast(`A4 ${S.pages.length}장 ZIP 저장 완료`);
   } catch (err) {
     setProgress('ZIP 저장 실패 — 인터넷 연결을 확인하거나 장당 JPEG로 다시 시도해 주세요.');
   }
 }
+
+/* ── 엑셀 대량 목록 → A4 여러 장(연속 인쇄 · 페이지 ZIP) ──
+ * ctx: { templateId, mart, period, showPct, style, event, fallbackImg, cut }
+ * rows: bulk.js 행 객체 배열(오류 행은 건너뜀) */
+export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelled) {
+  const split = splitByN(splitN);
+  const cells = cellRects(split);
+  const valid = (rows || []).filter((r) => !(r.errors && r.errors.length));
+  if (!valid.length) return { pages: [], total: 0, count: 0, cancelled: false };
+  const entries = [];
+  for (let i = 0; i < valid.length; i++) {
+    if (isCancelled && isCancelled()) return { pages: [], total: 0, count: valid.length, cancelled: true };
+    const r = valid[i];
+    const tpl = resolveTemplate(r.tpl, ctx.templateId);
+    const e = {
+      template: tpl,
+      badge: r.badge || `${ctx.mart || '우리마트'} 특가세일!`,
+      item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
+      period: ctx.period || '', note: '', mart: ctx.mart || '우리마트', trial: false,
+      showPct: ctx.showPct !== false, style: ctx.style, event: ctx.event,
+      img: null,
+    };
+    if (!isTextKind(tpl.kind)) {
+      const src = photoFor(r.item);
+      if (src) { const im = await loadPhoto(src); if (im) e.img = im; }
+      if (!e.img) e.img = ctx.fallbackImg || null;
+    }
+    entries.push(e);
+    if (onProgress && (i % 8 === 0 || i === valid.length - 1)) {
+      onProgress('prep', i + 1, valid.length, r.item);
+      await new Promise((res) => setTimeout(res, 0));
+    }
+  }
+  const pages = [];
+  const total = Math.ceil(entries.length / cells.length);
+  const cut = ctx.cut !== false;
+  for (let p = 0; p < total; p++) {
+    if (isCancelled && isCancelled()) return { pages, total, count: entries.length, cancelled: true };
+    if (onProgress) onProgress('page', p + 1, total, '');
+    const canvas = renderPage(entries.slice(p * cells.length, (p + 1) * cells.length), cells, cut);
+    const enc = await encodeUnder1MB(canvas);
+    pages.push({ blob: enc.blob, bytes: enc.blob ? enc.blob.size : 0, thumb: thumbOf(canvas) });
+    canvas.width = 0; canvas.height = 0;
+    await new Promise((res) => setTimeout(res, 0));
+  }
+  return { pages, total, count: entries.length, cancelled: false };
+}
+
+export { printBlobPages, zipPagesDownload };
 
 /* ── UI ── */
 function buildSplitButtons() {

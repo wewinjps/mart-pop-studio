@@ -1374,3 +1374,45 @@ body.mpi-open{overflow:hidden !important}
   .mpi *{animation:none !important; transition:none !important}
   .mpi{transition:opacity .25s linear}
 }
+
+/* ══ 📊 엑셀 대량 POP 뽑기 (v3.2 · 2026-12-29) — 대량 업로드 진입 배너 · 진행률 · 인라인 편집 표 ══ */
+.excel-hero{display:flex; align-items:center; gap:14px; width:100%; margin:0 0 16px; padding:14px 18px; border:1.5px solid #F0C9CD; border-radius:16px; background:linear-gradient(100deg,#FFF7F7,#FFFDF4); cursor:pointer; text-align:left; box-shadow:var(--shadow); transition:.15s; font-family:inherit}
+.excel-hero:hover{border-color:var(--red); box-shadow:0 10px 24px rgba(225,29,46,.12); transform:translateY(-1px)}
+.excel-hero-ic{display:grid; place-items:center; width:46px; height:46px; border-radius:13px; background:var(--red); color:#fff; font-size:22px; flex:none}
+.excel-hero-tx{display:flex; flex-direction:column; gap:2px; min-width:0; flex:1}
+.excel-hero-tx b{font-size:16.5px; letter-spacing:-.02em; color:var(--ink)}
+.excel-hero-tx small{font-size:12px; color:var(--muted); line-height:1.45}
+.excel-hero-go{flex:none; font-size:13px; font-weight:800; color:var(--red); white-space:nowrap}
+.bulk-prog{margin-top:10px}
+.bulk-prog[hidden]{display:none}
+.bulk-prog-track{height:10px; border-radius:999px; background:#F1ECE3; overflow:hidden}
+.bulk-prog-track i{display:block; height:100%; width:0; border-radius:999px; background:linear-gradient(90deg,#E11D2E,#FF7A45); transition:width .12s linear}
+.bulk-prog-row{display:flex; align-items:center; gap:8px; margin-top:6px}
+.bulk-prog-row span{flex:1; min-width:0; font-size:12px; color:var(--muted); word-break:keep-all}
+.bulk-out-row{display:flex; flex-wrap:wrap; gap:8px; margin-top:10px}
+.bulk-out-row .btn{flex:1 1 auto}
+.bulk-table table{min-width:820px}
+.bulk-table .bt-no{color:var(--muted); font-size:11px; text-align:right}
+.bulk-table .bt-in{width:100%; border:1px solid transparent; border-radius:7px; background:transparent; padding:3px 5px; font:inherit; color:var(--ink)}
+.bulk-table .bt-in:hover{border-color:var(--line); background:#fff}
+.bulk-table .bt-in:focus{outline:0; border-color:#F0A3A9; background:#fff; box-shadow:0 0 0 2px rgba(225,29,46,.08)}
+.bulk-table .bt-item{min-width:112px; font-weight:700}
+.bulk-table .bt-spec{min-width:100px}
+.bulk-table .bt-num{min-width:74px; text-align:right; font-variant-numeric:tabular-nums}
+.bulk-table .bt-badge{min-width:96px}
+.bulk-table .bt-tpl{min-width:42px; max-width:56px; text-align:center}
+.bulk-table tr.bt-row.error td{background:#FFF3F4}
+.bulk-table tr.bt-row.warn td{background:#FFFBEA}
+.bulk-table .bt-rate{font-weight:800; color:var(--red); white-space:nowrap}
+.bulk-table .bt-rate.warn, .bulk-table .bt-rate.error{color:var(--muted); font-weight:700}
+.bulk-table .bt-status{font-size:11.5px; white-space:normal; min-width:120px; max-width:200px; line-height:1.35}
+.bulk-table .bt-status.ok{color:#0B7A45; font-weight:700}
+.bulk-table .bt-status.warn{color:#9A6B00; font-weight:700}
+.bulk-table .bt-status.error{color:#C2185B; font-weight:700}
+@media (max-width:720px){
+  .excel-hero{padding:12px 13px; gap:11px}
+  .excel-hero-ic{width:40px; height:40px; font-size:19px}
+  .excel-hero-tx b{font-size:15px}
+  .excel-hero-tx small{font-size:11px}
+  .excel-hero-go{display:none}
+}

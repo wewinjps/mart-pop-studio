@@ -20,7 +20,7 @@ import { initAdmin } from './admin.js';
 import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeasonBanner as applyFlyerSeason } from './flyerui.js';
 import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
 import { initContacts, openContacts as openContactsScreen } from './contacts.js';
-import { initA4 } from './a4.js';
+import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, SPLITS as A4_SPLITS } from './a4.js';
 import { STICKERS, STICKER_MAP, STICKER_TABS, STICKER_COLORS, drawStickerPreview, stickerHit, stickerBoxPx } from './stickers.js';
 
 const $ = (id) => document.getElementById(id);
@@ -47,7 +47,7 @@ const state = {
   loginCode: '',
   showPct: true,
   enhance: enhanceOn(),
-  bulk: { rows: [], items: [], urls: [] },
+  bulk: { rows: [], items: [], urls: [], running: false, cancelRequested: false, runOpts: null, a4Pages: [], a4Busy: false, editTimers: {}, editSeq: {} },
   items: [],   // 내가 작업한 품목 목록 — 계정 작업실에 함께 저장된다
 };
 
@@ -364,19 +364,24 @@ function bindOnce() {
   $('btnAi').addEventListener('click', runAiCopy);
   $('btnTrialUpgrade').addEventListener('click', () => showUpgrade('blocked'));
   $('btnBulk').addEventListener('click', openBulk);
+  $('btnBulkHero')?.addEventListener('click', openBulk);
   $('btnBulkBack').addEventListener('click', () => { showScreen('studio'); renderPreview(); });
   $('bulkFile').addEventListener('change', (e) => { bulkLoad(e.target.files && e.target.files[0]); e.target.value = ''; });
-  ['dragover', 'dragenter'].forEach((ev) => $('bulkDrop').addEventListener(ev, (e) => { e.preventDefault(); $('bulkDrop').style.borderColor = '#E9B9BD'; }));
-  ['dragleave', 'drop'].forEach((ev) => $('bulkDrop').addEventListener(ev, () => { $('bulkDrop').style.borderColor = ''; }));
+  ['dragover', 'dragenter'].forEach((ev) => $('bulkDrop').addEventListener(ev, (e) => { e.preventDefault(); $('bulkDrop').classList.add('over'); }));
+  ['dragleave', 'drop'].forEach((ev) => $('bulkDrop').addEventListener(ev, () => { $('bulkDrop').classList.remove('over'); }));
   $('bulkDrop').addEventListener('drop', (e) => {
     e.preventDefault();
     const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
     if (f) bulkLoad(f);
   });
   $('btnSampleCsv').addEventListener('click', () => bulk.downloadSampleCSV());
-  $('btnSampleXlsx').addEventListener('click', () => bulk.downloadSampleXLSX().catch(() => toast('XLSX 샘플은 인터넷 연결이 필요합니다.')));
+  $('btnSampleXlsx').addEventListener('click', () => bulk.downloadSampleXLSX().catch(() => toast('엑셀 양식을 만들지 못했습니다. 잠시 후 다시 시도해 주세요.')));
   $('btnBulkRun').addEventListener('click', bulkRun);
+  $('btnBulkCancel')?.addEventListener('click', cancelBulkRun);
   $('btnZip').addEventListener('click', bulkZip);
+  $('btnBulkA4Print')?.addEventListener('click', () => bulkA4(true));
+  $('btnBulkA4Save')?.addEventListener('click', () => bulkA4(false));
+  $('bulkTableWrap')?.addEventListener('input', onBulkTableInput);
   $('btnHelpBack').addEventListener('click', () => showScreen(state.lastScreen || (state.pop ? 'studio' : 'login')));
   $('btnSubmitHelp').addEventListener('click', submitComplaint);
   $('btnHelpMail').addEventListener('click', helpMail);
@@ -1368,15 +1373,20 @@ function bindLayoutTools() {
 
   $('btnBulkTextApply')?.addEventListener('click', () => {
     if (state.mode === 'trial') { showUpgrade('blocked'); return; }
-    const rows = bulk.parseTextBulk($('bulkText').value, 200);
+    if (!commercialGate('엑셀 대량 POP 뽑기')) return;
+    const rows = bulk.parseTextBulk($('bulkText').value, bulk.MAX_ROWS);
     const note = $('bulkNote');
     if (!rows.length) { note.textContent = '인식된 줄이 없습니다. 「상품명, 정상가, 판매가」 순서인지 확인해 주세요.'; return; }
     state.bulk.rows = rows;
+    state.bulk.a4Pages = [];
     renderBulkTable();
     $('btnBulkRun').disabled = false;
+    updateBulkOutputButtons();
     $('bulkGalleryPanel').hidden = true;
+    $('bulkA4Panel').hidden = true;
+    showBulkProgress(false);
     $('bulkProgress').textContent = '';
-    note.textContent = `텍스트 ${rows.length}줄을 반영했습니다. 아래 [일괄 POP 만들기]를 누르면 한 번에 만듭니다.`;
+    note.textContent = `텍스트 ${rows.length}줄을 반영했습니다. 아래 [⚡ 한 번에 POP 만들기]를 누르면 한 번에 뽑습니다.`;
   });
 }
 
@@ -2095,11 +2105,47 @@ function togglePct() {
   renderPreview();
 }
 
-/* ───────── 엑셀·CSV 일괄 ───────── */
+/* ───────── 📊 엑셀 대량 POP 뽑기 ───────── */
 let bulkTplReady = false;
+let bulkSplitReady = false;
+const bulkImgCache = new Map();
+function bulkLoadImage(src) {
+  if (!src) return Promise.resolve(null);
+  if (!bulkImgCache.has(src)) bulkImgCache.set(src, loadImage(src).catch(() => null));
+  return bulkImgCache.get(src);
+}
+
+function updateBulkOutputButtons() {
+  const rows = state.bulk && state.bulk.rows ? state.bulk.rows : [];
+  const valid = rows.filter((r) => !(r.errors && r.errors.length)).length;
+  const items = state.bulk && state.bulk.items ? state.bulk.items.length : 0;
+  if ($('btnZip')) $('btnZip').disabled = !items;
+  if ($('btnBulkA4Print')) $('btnBulkA4Print').disabled = !valid;
+  if ($('btnBulkA4Save')) $('btnBulkA4Save').disabled = !valid;
+}
+
+function showBulkProgress(on) {
+  const wrap = $('bulkProgWrap');
+  if (wrap) wrap.hidden = !on;
+  if (!on) {
+    const fill = $('bulkProgFill');
+    if (fill) fill.style.width = '0%';
+    const c = $('btnBulkCancel');
+    if (c) { c.hidden = true; c.disabled = false; c.textContent = '■ 중지'; }
+  }
+}
+
+function setBulkProgress(done, total, label) {
+  const fill = $('bulkProgFill');
+  if (fill) fill.style.width = (total ? Math.max(0, Math.min(100, Math.round((done / total) * 100))) : 0) + '%';
+  if ($('bulkProgress')) $('bulkProgress').textContent = label != null ? label : `${done} / ${total}장 렌더링 중…`;
+  const c = $('btnBulkCancel');
+  if (c && !c.hidden) c.disabled = state.bulk.cancelRequested;
+}
+
 function openBulk() {
   if (!state.pop) return;
-  if (!commercialGate('엑셀·CSV 일괄 제작')) return;
+  if (!commercialGate('엑셀 대량 POP 뽑기')) return;
   $('bulkMart').textContent = state.name || '마트';
   const sel = $('bulkTpl');
   if (!bulkTplReady) {
@@ -2113,26 +2159,64 @@ function openBulk() {
     bulkTplReady = true;
   }
   if (state.pop.templateId) sel.value = state.pop.templateId;
+  const sp = $('bulkA4Split');
+  if (sp && !bulkSplitReady) {
+    sp.innerHTML = '';
+    A4_SPLITS.forEach((s) => {
+      const o = document.createElement('option');
+      o.value = String(s.n);
+      o.textContent = `${s.name} · ${s.desc}`;
+      sp.appendChild(o);
+    });
+    sp.value = '4';
+    bulkSplitReady = true;
+  }
+  if (state.bulk.rows.length) renderBulkTable();
   showScreen('bulk');
 }
 
 async function bulkLoad(file) {
   const note = $('bulkNote');
   if (!file) return;
+  if (state.bulk.running || state.bulk.a4Busy) { toast('지금 POP를 만드는 중입니다. 끝나거나 중지한 뒤 올려 주세요.'); return; }
   note.textContent = '파일을 읽는 중…';
   try {
-    const rows = await bulk.parseFile(file);
+    const rows = await bulk.parseFile(file, { includeInvalid: true });
+    state.bulk.items.forEach((it) => { if (it.url) URL.revokeObjectURL(it.url); });
+    state.bulk.items = [];
+    state.bulk.a4Pages = [];
+    state.bulk.runOpts = null;
+    state.bulk.editTimers = {};
+    state.bulk.editSeq = {};
     state.bulk.rows = rows;
-    note.textContent = rows.length
-      ? `${file.name} · ${rows.length}행을 읽었습니다. (최대 200행)`
-      : `${file.name} 에서 읽을 행이 없습니다. 첫 줄이 제목인지 확인해 주세요.`;
     renderBulkTable();
+    const errN = rows.filter((r) => r.errors.length).length;
+    const okN = rows.length - errN;
+    note.textContent = rows.length
+      ? `${file.name} · ${rows.length}행을 읽었습니다${errN ? ` (오류 ${errN}행 — 표에서 바로 고칠 수 있어요)` : ' · 오류 0행'}`
+      : `${file.name} 에서 읽을 행이 없습니다. 첫 줄이 제목인지 확인해 주세요.`;
     $('btnBulkRun').disabled = !rows.length;
     $('bulkGalleryPanel').hidden = true;
+    $('bulkA4Panel').hidden = true;
+    $('bulkGallery').innerHTML = '';
+    $('bulkA4Preview').innerHTML = '';
+    if ($('bulkA4Note')) $('bulkA4Note').textContent = '';
+    showBulkProgress(false);
     $('bulkProgress').textContent = '';
+    updateBulkOutputButtons();
+    if (errN) toast(`오류 ${errN}행이 있습니다. 표의 빨간 행을 고쳐 주세요.`);
   } catch (e) {
     note.textContent = (e && e.message) ? e.message : '파일을 읽지 못했습니다. CSV로 다시 시도해 주세요.';
   }
+}
+
+const BULK_HEAD = '<tr><th>행</th><th>상품명</th><th>규격</th><th>정상가</th><th>할인가</th><th>할인율(자동)</th><th>상태</th><th>배지문구</th><th>틀번호</th></tr>';
+
+function bulkSummaryText(rows) {
+  const ok = rows.filter((r) => r.status === 'ok').length;
+  const warn = rows.filter((r) => r.status === 'warn').length;
+  const err = rows.filter((r) => r.status === 'error').length;
+  return `정상 ${ok} · 할인없음 ${warn} · 오류 ${err} — 표의 숫자를 고치면 할인율과 POP가 바로 다시 계산됩니다.`;
 }
 
 function renderBulkTable() {
@@ -2140,34 +2224,143 @@ function renderBulkTable() {
   wrap.innerHTML = '';
   const rows = state.bulk.rows;
   $('bulkCount').textContent = rows.length ? `${rows.length}행` : '';
+  if ($('bulkSummary')) $('bulkSummary').textContent = rows.length ? bulkSummaryText(rows) : '';
   if (!rows.length) {
     const p = document.createElement('p');
     p.className = 'empty';
-    p.textContent = '아직 파일이 없습니다.';
+    p.textContent = '아직 파일이 없습니다. 위에서 엑셀(.xlsx/.xls)이나 CSV를 올려 주세요.';
     wrap.appendChild(p);
+    updateBulkOutputButtons();
     return;
   }
   const table = document.createElement('table');
   const thead = document.createElement('thead');
-  thead.innerHTML = '<tr><th>#</th><th>품목명</th><th>규격</th><th>정상</th><th>할인</th><th>배지</th><th>틀</th></tr>';
+  thead.innerHTML = BULK_HEAD;
   table.appendChild(thead);
   const tbody = document.createElement('tbody');
-  rows.forEach((r) => {
+  const labels = { item: '상품명', spec: '규격', orig: '정상가', sale: '할인가', badge: '배지문구', tpl: '틀번호' };
+  rows.forEach((r, i) => {
+    const info = bulk.rowStatusInfo(r);
     const tr = document.createElement('tr');
-    const cells = [r.rowNo, r.item, r.spec, r.orig ? r.orig.toLocaleString('ko-KR') : '-', r.sale ? r.sale.toLocaleString('ko-KR') : '-', r.badge || '-', bulk.resolveTemplate(r.tpl, $('bulkTpl').value).name];
-    cells.forEach((c, i) => {
+    tr.dataset.row = String(i);
+    tr.className = 'bt-row ' + info.status;
+    const tdNo = document.createElement('td');
+    tdNo.className = 'bt-no';
+    tdNo.textContent = r.rowNo;
+    tr.appendChild(tdNo);
+    const addInput = (k, value, cls, extra) => {
       const td = document.createElement('td');
-      td.textContent = c;
-      if (i === 1 || i === 2 || i === 5) td.className = 'clip';
+      const inp = document.createElement('input');
+      inp.className = 'bt-in ' + (cls || '');
+      inp.type = 'text';
+      inp.dataset.k = k;
+      inp.dataset.row = String(i);
+      inp.value = value == null ? '' : String(value);
+      inp.autocomplete = 'off';
+      inp.spellcheck = false;
+      inp.setAttribute('aria-label', `${r.rowNo}행 ${labels[k] || k}`);
+      if (extra) Object.entries(extra).forEach(([ek, ev]) => { inp[ek] = ev; });
+      td.appendChild(inp);
       tr.appendChild(td);
-    });
+    };
+    addInput('item', r.item, 'bt-item');
+    addInput('spec', r.spec, 'bt-spec');
+    addInput('orig', r.orig == null ? (r.origRaw || '') : r.orig, 'bt-num', { inputMode: 'numeric' });
+    addInput('sale', r.sale == null ? (r.saleRaw || '') : r.sale, 'bt-num', { inputMode: 'numeric' });
+    const tdRate = document.createElement('td');
+    tdRate.className = 'bt-rate ' + info.status;
+    tdRate.textContent = info.rate > 0 ? `${info.rate}%` : '—';
+    tr.appendChild(tdRate);
+    const tdSt = document.createElement('td');
+    tdSt.className = 'bt-status ' + info.status;
+    tdSt.textContent = info.text;
+    tr.appendChild(tdSt);
+    addInput('badge', r.badge || '', 'bt-badge');
+    addInput('tpl', r.tpl || '', 'bt-tpl');
     tbody.appendChild(tr);
   });
   table.appendChild(tbody);
   wrap.appendChild(table);
+  updateBulkOutputButtons();
 }
 
-/* 200개 목록 캡틴 AI 문구 보정 (POP 배지) */
+function refreshBulkRowCells(i) {
+  const rows = state.bulk.rows;
+  const r = rows[i];
+  const tr = $('bulkTableWrap').querySelector(`tr[data-row="${i}"]`);
+  if (!tr || !r) return;
+  const info = bulk.rowStatusInfo(r);
+  tr.className = 'bt-row ' + info.status;
+  const rate = tr.querySelector('.bt-rate');
+  if (rate) { rate.className = 'bt-rate ' + info.status; rate.textContent = info.rate > 0 ? `${info.rate}%` : '—'; }
+  const st = tr.querySelector('.bt-status');
+  if (st) { st.className = 'bt-status ' + info.status; st.textContent = info.text; }
+  if ($('bulkSummary')) $('bulkSummary').textContent = bulkSummaryText(rows);
+  updateBulkOutputButtons();
+}
+
+function onBulkTableInput(e) {
+  const inp = e.target && e.target.closest ? e.target.closest('.bt-in') : null;
+  if (!inp || !inp.dataset || inp.dataset.row == null) return;
+  const i = Number(inp.dataset.row);
+  const r = state.bulk.rows[i];
+  if (!r) return;
+  const k = inp.dataset.k;
+  const v = inp.value;
+  if (k === 'orig') { r.origRaw = v; r.orig = bulk.parsePrice(v); }
+  else if (k === 'sale') { r.saleRaw = v; r.sale = bulk.parsePrice(v); }
+  else r[k] = v;
+  bulk.validateRow(r);
+  refreshBulkRowCells(i);
+  scheduleBulkRowRerender(i);
+}
+
+function scheduleBulkRowRerender(i) {
+  if (!state.bulk.runOpts) return;   /* 아직 POP를 만든 적이 없으면 표 계산만 갱신 */
+  const timers = state.bulk.editTimers;
+  if (timers[i]) clearTimeout(timers[i]);
+  timers[i] = setTimeout(() => { delete timers[i]; bulkRerenderRow(i); }, 350);
+}
+
+async function bulkRerenderRow(i) {
+  const r = state.bulk.rows[i];
+  const opts = state.bulk.runOpts;
+  if (!r || !opts) return;
+  const seq = (state.bulk.editSeq[i] = (state.bulk.editSeq[i] || 0) + 1);
+  const pos = state.bulk.items.findIndex((it) => it.rowIndex === i);
+  if (r.errors && r.errors.length) {
+    if (pos >= 0) {
+      const old = state.bulk.items[pos];
+      if (old.url) URL.revokeObjectURL(old.url);
+      state.bulk.items.splice(pos, 1);
+      const card = $('bulkGallery').querySelector(`.bg-item[data-row="${i}"]`);
+      if (card) card.remove();
+      $('bulkGalleryCount').textContent = `${state.bulk.items.length}장`;
+      updateBulkOutputButtons();
+    }
+    return;
+  }
+  try {
+    const item = await bulk.renderOneRow(r, i, opts);
+    if (state.bulk.editSeq[i] !== seq) return;
+    if (pos >= 0) {
+      const old = state.bulk.items[pos];
+      if (old.url) URL.revokeObjectURL(old.url);
+      old.name = item.name; old.rowNo = item.rowNo; old.template = item.template;
+      old.rate = item.rate; old.orig = item.orig; old.sale = item.sale;
+      old.blob = item.blob; old.bytes = item.bytes; old.url = '';
+      updateBulkGalleryItem(old);
+    } else {
+      state.bulk.items.push(item);
+      state.bulk.items.sort((a, b) => a.rowIndex - b.rowIndex);
+      renderBulkGallery();
+    }
+    $('bulkGalleryPanel').hidden = false;
+    updateBulkOutputButtons();
+  } catch (e) { /* 한 행 갱신 실패는 다음 편집이나 다시 만들기로 복구 */ }
+}
+
+/* 전체 목록 캡틴 AI 문구 보정 (POP 배지) */
 async function bulkAiCopy(localOnly) {
   const rows = state.bulk.rows;
   if (!rows.length) { toast('먼저 상품 목록을 불러오세요.'); return; }
@@ -2176,6 +2369,7 @@ async function bulkAiCopy(localOnly) {
   let done = 0;
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
+    if (r.errors && r.errors.length) continue;
     const ctx = { mart: state.name, item: r.item, spec: r.spec, orig: r.orig, sale: r.sale };
     let res = null;
     if (i < netLimit) {
@@ -2191,74 +2385,138 @@ async function bulkAiCopy(localOnly) {
   }
   renderBulkTable();
   if (prog) prog.textContent = `${done}개 상품의 배지 문구를 채웠습니다${netLimit ? ` (AI ${netLimit}개 + 내장 ${done - netLimit}개)` : ' (내장 엔진)'}.`;
+  if (state.bulk.runOpts && state.bulk.items.length) {
+    state.bulk.items.forEach((it) => scheduleBulkRowRerender(it.rowIndex));
+  }
   log('AI', `${state.name} · 일괄 문구 ${done}개`);
   toast(`${done}개 문구를 만들었습니다.`);
 }
 
 async function bulkRun() {
+  if (state.bulk.running) return;
   const rows = state.bulk.rows;
   if (!rows.length) return;
   if (state.mode === 'trial') { showUpgrade('blocked'); return; }
+  if (!commercialGate('엑셀 대량 POP 뽑기')) return;
+  const validN = rows.filter((r) => !(r.errors && r.errors.length)).length;
+  if (!validN) {
+    showBulkProgress(true);
+    setBulkProgress(0, 0, '만들 수 있는 행이 없습니다. 표의 빨간 오류 행을 먼저 고쳐 주세요.');
+    const c0 = $('btnBulkCancel');
+    if (c0) c0.hidden = true;
+    return;
+  }
   const btn = $('btnBulkRun');
   const prog = $('bulkProgress');
   btn.disabled = true;
+  state.bulk.running = true;
+  state.bulk.cancelRequested = false;
+  state.bulk.items.forEach((it) => { if (it.url) URL.revokeObjectURL(it.url); });
+  state.bulk.items = [];
+  state.bulk.editSeq = {};
+  $('bulkGallery').innerHTML = '';
+  $('bulkGalleryPanel').hidden = true;
+  updateBulkOutputButtons();
+  showBulkProgress(true);
+  const cancelBtn = $('btnBulkCancel');
+  if (cancelBtn) { cancelBtn.hidden = false; cancelBtn.disabled = false; cancelBtn.textContent = '■ 중지'; }
+  setBulkProgress(0, validN, `0 / ${validN}장 렌더링 중…`);
+  const runOpts = {
+    mart: state.name, templateId: $('bulkTpl').value,
+    period: state.pop.period, showPct: state.showPct,
+    style: state.pop.style, event: state.pop.event,
+    fallbackImg: state.photo.img, imageLoader: bulkLoadImage,
+  };
+  state.bulk.runOpts = runOpts;
   try {
-    prog.textContent = 'POP를 만드는 중…';
-    const items = await bulk.renderRows(rows, {
-      mart: state.name, templateId: $('bulkTpl').value,
-      period: state.pop.period, showPct: state.showPct,
-      style: state.pop.style, event: state.pop.event,
-      fallbackImg: state.photo.img, imageLoader: loadImage,
-    }, (done, total, name) => { prog.textContent = `${done}/${total} · ${name}`; });
-    state.bulk.items.forEach((it) => { if (it.url) URL.revokeObjectURL(it.url); });
+    const items = await bulk.renderRows(rows, { ...runOpts, isCancelled: () => state.bulk.cancelRequested }, (done, total, name) => {
+      setBulkProgress(done, total, `${done} / ${total}장 렌더링 중…${name ? ' · ' + name : ''}`);
+    });
     state.bulk.items = items;
     renderBulkGallery();
     const over = items.filter((i) => i.bytes > MAX_BYTES).length;
-    prog.textContent = `${items.length}장 완성${over ? ` · ${over}장 용량 초과` : ' · 전부 1MB 이하'}`;
-    log('BULK', `${state.name} · ${items.length}장 일괄 생성`);
-    toast(`${items.length}장을 만들었습니다.`);
+    if (items.cancelled) {
+      setBulkProgress(items.length, validN, `중지됨 · ${items.length} / ${validN}장까지 완성 (여기까지 저장·인쇄할 수 있어요)`);
+    } else {
+      setBulkProgress(validN, validN, `${items.length}장 완성${over ? ` · ${over}장 용량 초과` : ' · 전부 1MB 이하'}`);
+    }
+    log('BULK', `${state.name} · ${items.length}장 일괄 생성${items.cancelled ? ' (중지)' : ''}`);
+    toast(items.cancelled ? `${items.length}장을 만들고 멈췄습니다.` : `${items.length}장을 만들었습니다.`);
   } catch (e) {
-    prog.textContent = '만들지 못했습니다: ' + ((e && e.message) || e);
+    if (prog) prog.textContent = '만들지 못했습니다: ' + ((e && e.message) || e);
   } finally {
+    state.bulk.running = false;
+    state.bulk.cancelRequested = false;
     btn.disabled = false;
+    if (cancelBtn) cancelBtn.hidden = true;
+    updateBulkOutputButtons();
   }
+}
+
+function cancelBulkRun() {
+  if (!state.bulk.running && !state.bulk.a4Busy) return;
+  state.bulk.cancelRequested = true;
+  const c = $('btnBulkCancel');
+  if (c) { c.disabled = true; c.textContent = '중지하는 중…'; }
+  if ($('bulkProgress')) $('bulkProgress').textContent = '중지하는 중…';
+}
+
+function bulkGalleryCard(it, i) {
+  const card = document.createElement('div');
+  card.className = 'bg-item';
+  card.dataset.row = String(it.rowIndex != null ? it.rowIndex : i);
+  const img = document.createElement('img');
+  it.url = URL.createObjectURL(it.blob);
+  img.src = it.url;
+  img.alt = it.name;
+  img.loading = 'lazy';
+  img.decoding = 'async';
+  const meta = document.createElement('div');
+  meta.className = 'meta';
+  const left = document.createElement('div');
+  const b = document.createElement('b');
+  b.textContent = it.name;
+  const sp = document.createElement('span');
+  sp.textContent = ` · ${kb(it.bytes)}${it.rate ? ` · ${it.rate}%` : ''}`;
+  left.appendChild(b); left.appendChild(sp);
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.textContent = '저장';
+  save.addEventListener('click', () => bulk.triggerDownload(it.blob, `${String(i + 1).padStart(3, '0')}_${it.name}.jpg`));
+  meta.appendChild(left); meta.appendChild(save);
+  card.appendChild(img); card.appendChild(meta);
+  return card;
 }
 
 function renderBulkGallery() {
   const box = $('bulkGallery');
   box.innerHTML = '';
-  $('bulkGalleryPanel').hidden = false;
+  $('bulkGalleryPanel').hidden = !state.bulk.items.length;
   $('bulkGalleryCount').textContent = `${state.bulk.items.length}장`;
-  state.bulk.items.forEach((it, i) => {
-    const card = document.createElement('div');
-    card.className = 'bg-item';
-    const img = document.createElement('img');
-    it.url = URL.createObjectURL(it.blob);
-    img.src = it.url;
-    img.alt = it.name;
-    const meta = document.createElement('div');
-    meta.className = 'meta';
-    const left = document.createElement('div');
-    const b = document.createElement('b');
-    b.textContent = it.name;
-    const sp = document.createElement('span');
-    sp.textContent = ` · ${kb(it.bytes)}`;
-    left.appendChild(b); left.appendChild(sp);
-    const save = document.createElement('button');
-    save.type = 'button';
-    save.textContent = '저장';
-    save.addEventListener('click', () => bulk.triggerDownload(it.blob, `${String(i + 1).padStart(2, '0')}_${it.name}.jpg`));
-    meta.appendChild(left); meta.appendChild(save);
-    card.appendChild(img); card.appendChild(meta);
-    box.appendChild(card);
-  });
+  state.bulk.items.forEach((it, i) => box.appendChild(bulkGalleryCard(it, i)));
+  updateBulkOutputButtons();
+}
+
+function updateBulkGalleryItem(item) {
+  const card = $('bulkGallery').querySelector(`.bg-item[data-row="${item.rowIndex}"]`);
+  if (!card) { renderBulkGallery(); return; }
+  item.url = URL.createObjectURL(item.blob);
+  const img = card.querySelector('img');
+  if (img) { img.src = item.url; img.alt = item.name; }
+  const b = card.querySelector('.meta b');
+  if (b) b.textContent = item.name;
+  const sp = card.querySelector('.meta span');
+  if (sp) sp.textContent = ` · ${kb(item.bytes)}${item.rate ? ` · ${item.rate}%` : ''}`;
+  $('bulkGalleryCount').textContent = `${state.bulk.items.length}장`;
 }
 
 async function bulkZip() {
   if (!state.bulk.items.length) return;
+  if (!commercialGate('ZIP 저장')) return;
   const prog = $('bulkProgress');
   try {
     toast('ZIP을 만드는 중입니다…');
+    showBulkProgress(true);
     if (prog) prog.textContent = 'ZIP 묶는 중… 0%';
     await bulk.zipAndDownload(state.bulk.items, `POP_일괄_${ymd(new Date())}.zip`,
       (pct) => { if (prog) prog.textContent = `ZIP 묶는 중… ${Math.round(pct)}%`; });
@@ -2266,6 +2524,89 @@ async function bulkZip() {
     if (prog) prog.textContent = `${state.bulk.items.length}장을 ZIP으로 묶었습니다.`;
   } catch (e) {
     toast('ZIP 생성 실패 — 개별 저장을 이용해 주세요.');
+  }
+}
+
+function renderBulkA4Preview(pages) {
+  const box = $('bulkA4Preview');
+  const panel = $('bulkA4Panel');
+  if (!box || !panel) return;
+  box.innerHTML = '';
+  panel.hidden = !pages.length;
+  $('bulkA4Count').textContent = pages.length ? `${pages.length}장` : '';
+  pages.slice(0, 12).forEach((p, i) => {
+    const card = document.createElement('div');
+    card.className = 'a4-page-card';
+    card.appendChild(p.thumb);
+    const b = document.createElement('b');
+    b.textContent = `${i + 1}쪽 · ${kb(p.bytes)}`;
+    card.appendChild(b);
+    box.appendChild(card);
+  });
+  if (pages.length > 12) {
+    const more = document.createElement('p');
+    more.className = 'save-note';
+    more.textContent = `…외 ${pages.length - 12}장 (인쇄·ZIP에는 전부 들어갑니다)`;
+    box.appendChild(more);
+  }
+}
+
+async function bulkA4(print) {
+  if (state.bulk.a4Busy) return;
+  const rows = state.bulk.rows;
+  if (!rows.length) return;
+  if (state.mode === 'trial') { showUpgrade('blocked'); return; }
+  if (!commercialGate('A4 인쇄·저장')) return;
+  const validN = rows.filter((r) => !(r.errors && r.errors.length)).length;
+  if (!validN) { toast('만들 수 있는 행이 없습니다. 오류 행을 먼저 고쳐 주세요.'); return; }
+  const splitSel = $('bulkA4Split');
+  const splitN = Number(splitSel && splitSel.value) || 4;
+  const split = A4_SPLITS.find((s) => s.n === splitN) || A4_SPLITS[2];
+  state.bulk.a4Busy = true;
+  state.bulk.cancelRequested = false;
+  const btnP = $('btnBulkA4Print');
+  const btnS = $('btnBulkA4Save');
+  if (btnP) btnP.disabled = true;
+  if (btnS) btnS.disabled = true;
+  showBulkProgress(true);
+  const cancelBtn = $('btnBulkCancel');
+  if (cancelBtn) { cancelBtn.hidden = false; cancelBtn.disabled = false; cancelBtn.textContent = '■ 중지'; }
+  setBulkProgress(0, validN, 'A4 페이지 준비 중…');
+  try {
+    const res = await buildBulkA4Pages(rows, {
+      templateId: $('bulkTpl').value, mart: state.name,
+      period: state.pop.period, showPct: state.showPct,
+      style: state.pop.style, event: state.pop.event,
+      fallbackImg: state.photo.img, cut: true,
+    }, splitN, (phase, done, total, name) => {
+      if (phase === 'prep') setBulkProgress(done, total, `사진 준비 ${done} / ${total}…${name ? ' ' + name : ''}`);
+      else setBulkProgress(done, total, `A4 ${total}장 중 ${done}장 만드는 중…`);
+    }, () => state.bulk.cancelRequested);
+    state.bulk.a4Pages = res.pages || [];
+    renderBulkA4Preview(state.bulk.a4Pages);
+    if (res.cancelled) {
+      setBulkProgress(res.pages.length, res.total || 1, `중지됨 · A4 ${res.pages.length}장까지 만듦`);
+      return;
+    }
+    if ($('bulkA4Note')) $('bulkA4Note').textContent = `${res.count}개 상품 → ${split.name} ${res.pages.length}장으로 나눴습니다.`;
+    if (print) {
+      setBulkProgress(validN, validN, `A4 ${res.pages.length}장 인쇄 창을 여는 중…`);
+      await printBlobPages(res.pages);
+      setBulkProgress(validN, validN, `A4 ${res.pages.length}장 인쇄 준비 완료 — 인쇄 창에서 용지 A4 · 여백 없음을 고르세요`);
+    } else {
+      const base = `${state.name || '우리마트'}_POP_A4${split.n}분할_${ymd(new Date())}`;
+      setBulkProgress(validN, validN, 'A4 페이지 ZIP 묶는 중… 0%');
+      const bytes = await zipPagesDownload(res.pages, base, (pct) => setBulkProgress(validN, validN, `A4 페이지 ZIP 묶는 중… ${Math.round(pct)}%`));
+      toast(`A4 ${res.pages.length}장을 저장했습니다 (${kb(bytes)}).`);
+      setBulkProgress(validN, validN, `A4 ${res.pages.length}장 저장 완료 · ${kb(bytes)}`);
+    }
+  } catch (e) {
+    if ($('bulkProgress')) $('bulkProgress').textContent = 'A4 페이지를 만들지 못했습니다: ' + ((e && e.message) || e);
+  } finally {
+    state.bulk.a4Busy = false;
+    state.bulk.cancelRequested = false;
+    if (cancelBtn) cancelBtn.hidden = true;
+    updateBulkOutputButtons();
   }
 }
 

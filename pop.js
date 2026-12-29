@@ -307,7 +307,8 @@ function discountCircle(ctx, cx, cy, r, pct, bg, fg) {
   ctx.beginPath(); ctx.arc(cx, cy, r - 9, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = fg;
   ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  setFont(ctx, r * 0.60, 800, -1);
+  /* 100%(무료)처럼 글자가 길어지면 원 밖으로 넘치지 않게 한 단계 줄인다 */
+  setFont(ctx, r * (pct >= 100 ? 0.50 : 0.60), 800, -1);
   ctx.fillText(`${pct}%`, cx, cy - r * 0.12);
   setFont(ctx, r * 0.26, 800, 2);
   ctx.fillText('할인', cx, cy + r * 0.40);
@@ -316,11 +317,20 @@ function discountCircle(ctx, cx, cy, r, pct, bg, fg) {
 function showPct(s) {
   return s.showPct !== false && pctOff(s.orig, s.sale) > 0;
 }
-function pctOff(orig, sale) {
+/*
+ * 정상가 → 할인가 자동 할인율(정수 %) — POP 배지·엑셀 대량 목록·미리보기 표가 모두 이 함수 하나를 쓴다.
+ *   · 정상가 > 0 && 0 <= 할인가 < 정상가 일 때만 계산, 그 외(할인가 없음/정상가 이상)는 0 = 배지 숨김
+ *   · 0.5% 미만의 소액 할인도 0% 대신 최소 1%, 99.6% 같은 값은 100%로 오인되지 않게 최대 99%
+ *   · 할인가 0원(무료)만 예외적으로 100%
+ */
+export function pctOff(orig, sale) {
+  const blank = (v) => v === null || v === undefined || String(v).trim() === '';
+  if (blank(orig) || blank(sale)) return 0;
   const o = Number(orig), s = Number(sale);
-  if (!(o > 0) || !(s > 0) || o <= s) return 0;
-  const p = Math.round((1 - s / o) * 100);
-  return p >= 5 ? p : 0;
+  if (!isFinite(o) || !isFinite(s) || !(o > 0) || !(s >= 0) || o <= s) return 0;
+  if (s === 0) return 100;             /* 할인가 0원(무료)만 100% */
+  const p = Math.round(((o - s) / o) * 100);
+  return Math.min(99, Math.max(1, p));
 }
 function bolt(ctx, cx, cy, h, color) {
   const w = h * 0.52;
@@ -361,8 +371,12 @@ function placeItem(ctx, text, size, wantBase, photoBottom, pad = 18) {
 const brand = (s) => (s.mart || '우리마트');
 const itemText = (s) => (s.item || '오늘의 특가').trim();
 const saleText = (s) => {
-  const n = Number(s.sale) || Number(s.orig) || 0;
-  return n > 0 ? won(n) : '—';
+  const raw = s && s.sale;
+  const hasSale = raw !== undefined && raw !== null && raw !== '' && isFinite(Number(raw));
+  const n = hasSale ? Number(raw) : (Number(s && s.orig) || 0);
+  if (n > 0) return won(n);
+  if (hasSale && n === 0) return '0';   /* 무료(0원) — 100% 할인 */
+  return '—';
 };
 
 /* ────────────────────────────────────────────────────────────
@@ -399,22 +413,24 @@ function parseAmount(text) {
 }
 
 function unitInfo(s) {
-  const sale = Number(s && s.sale) || Number(s && s.orig) || 0;
+  const raw = s && s.sale;
+  const hasSale = raw !== undefined && raw !== null && raw !== '' && isFinite(Number(raw));
+  const sale = hasSale ? Number(raw) : (Number(s && s.orig) || 0);
   if (!(sale > 0)) return null;
   const a = parseAmount((s && s.spec) || '');
   if (!a) return null;
   if (a.grams >= 100) {
     const v = Math.round((sale / a.grams) * 100);
-    return { label: '100g당', value: v, text: `100g당 ${won(v)}원`, unit: 'g' };
+    return { label: '100g당', value: v, text: `100g당 ${v > 0 ? won(v) : 0}원`, unit: 'g' };
   }
   if (a.ml >= 100) {
     const v = Math.round((sale / a.ml) * 100);
-    return { label: '100ml당', value: v, text: `100ml당 ${won(v)}원`, unit: 'ml' };
+    return { label: '100ml당', value: v, text: `100ml당 ${v > 0 ? won(v) : 0}원`, unit: 'ml' };
   }
   if (a.count >= 2) {
     const v = Math.round(sale / a.count);
     const lab = `1${a.unitWord}당`;
-    return { label: lab, value: v, text: `${lab} ${won(v)}원`, unit: a.unitWord };
+    return { label: lab, value: v, text: `${lab} ${v > 0 ? won(v) : 0}원`, unit: a.unitWord };
   }
   return null;
 }
@@ -447,7 +463,7 @@ function drawUnitBox(ctx, x, y, w, h, u, bg, fg, accent, r = 16) {
   ctx.fillStyle = bg; roundRect(ctx, x, y, w, h, r); ctx.fill();
   ctx.fillStyle = accent; setFont(ctx, Math.max(18, Math.round(h * 0.24)), 800, 0.5);
   ctx.fillText(u.label, x + h * 0.24, y + h * 0.36);
-  const vtxt = won(u.value) + '원';
+  const vtxt = (won(u.value) || '0') + '원';
   const vs = fitSize(ctx, vtxt, w - h * 0.5, h * 0.44, 22, 900, -1);
   setFont(ctx, vs, 900, -1); ctx.fillStyle = fg;
   ctx.fillText(vtxt, x + h * 0.24, y + h * 0.78);
@@ -547,7 +563,7 @@ function pctBadge(ctx, s, t, o) {
     ctx.strokeStyle = o.fg; ctx.lineWidth = Math.max(4, r * 0.06);
     ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
     ctx.fillStyle = o.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    setFont(ctx, r * 0.56, 800, -1); ctx.fillText(`${pct}%`, cx, cy - r * 0.10);
+    setFont(ctx, r * (pct >= 100 ? 0.46 : 0.56), 800, -1); ctx.fillText(`${pct}%`, cx, cy - r * 0.10);
     setFont(ctx, r * 0.26, 800, 2); ctx.fillText('할인', cx, cy + r * 0.42);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   } else {
@@ -1036,6 +1052,8 @@ function L_bogo(ctx, W, H, s, img, t) {
   setFont(ctx, 26, 700, 0.5); ctx.fillStyle = '#8B919D';
   ctx.fillText('같은 상품 하나 더, 가격은 그대로', 66, 292);
   ctx.fillStyle = ink; ctx.fillRect(66, 316, 156, 6);
+  /* 할인율 자동 배지 — 헤드 오른쪽 빈 자리(사진 위쪽). 사진·품목명·가격과 겹치지 않는다 */
+  if (showPct(s)) pctBadge(ctx, s, t, { cx: W - 172, cy: 238, r: 84, bg: accent, fg: '#FFFFFF', guards: [], top: 110 });
 
   // 사진
   const pb = 932;
@@ -1159,10 +1177,15 @@ function L_split(ctx, W, H, s, img, t) {
   if (showPct(s)) withRole(ctx, s, 'pct', () => {
     const pct = pctOff(s.orig, s.sale);
     ctx.fillStyle = accent; roundRect(ctx, x, 764, 158, 48, 10); ctx.fill();
-    setFont(ctx, 26, 800, 0); ctx.fillStyle = '#fff';
+    /* 100%·글자 확대(140%)에서도 알약 밖으로 넘치지 않게 크기를 맞춤 */
+    let ps = 26;
+    setFont(ctx, ps, 800, 0);
+    while (ps > 14 && ctx.measureText(`${pct}% 할인`).width > 142) { ps -= 2; setFont(ctx, ps, 800, 0); }
+    ctx.fillStyle = '#fff';
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(`${pct}% 할인`, x + 79, 789);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    boxAdd('pct', x, 764, x + 158, 812);
   });
 
   if (s.note) withRole(ctx, s, 'note', () => { setFont(ctx, 34, 700, 0); ctx.fillStyle = ink; ctx.fillText(s.note, x, 880); });
@@ -1325,7 +1348,10 @@ function L_tyellow(ctx, W, H, s, img, t) {
     centerStrike(ctx, won(s.orig) + '원', W / 2, 636, 64, 'rgba(20,20,20,.55)');
   });
 
-  if (showPct(s)) withRole(ctx, s, 'pct', () => discountCircle(ctx, W - 190, 800, 104, pctOff(s.orig, s.sale), ink, bg));
+  if (showPct(s)) withRole(ctx, s, 'pct', () => {
+    discountCircle(ctx, W - 190, 800, 104, pctOff(s.orig, s.sale), ink, bg);
+    boxAdd('pct', W - 294, 696, W - 86, 904);
+  });
 
   withRole(ctx, s, 'sale', () => {
     centerPrice(ctx, saleText(s), W / 2 + (showPct(s) ? -70 : 0), 980, ink, showPct(s) ? W - 520 : W - 200, 340, 118);
@@ -1429,23 +1455,26 @@ function L_tstrike(ctx, W, H, s, img, t) {
   setFont(ctx, 62, 800, -2); ctx.fillStyle = accent;
   ctx.fillText('가격 인하', 62, 142);
 
+  const it = itemGuard(ctx, s, { x: 60, maxW: W - 130, start: 160, min: 72, wantBase: 340, topFloor: 200 });
   withRole(ctx, s, 'item', () => {
-    const nm = itemText(s);
-    const ns = fitSize(ctx, nm, W - 120, 160, 72, 800, -5);
-    setFont(ctx, ns, 800, -5); ctx.fillStyle = ink;
-    ctx.fillText(nm, 60, 340);
+    setFont(ctx, it.size, 800, -5); ctx.fillStyle = ink;
+    ctx.fillText(it.nm, 60, it.base);
   });
+  boxAdd('item', it.rect.l, it.rect.t, it.rect.r, it.rect.b);
   if (specLine(s)) withRole(ctx, s, 'spec', () => {
     setFont(ctx, 46, 700, 0); ctx.fillStyle = '#6E7482';
     ctx.fillText(clipTo(ctx, specLine(s), W - 120, 46, 700), 62, 414);
   });
 
-  // 정상가 크게 취소선
+  /* 정상가 크게 취소선 */
   if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
     setFont(ctx, 32, 800, 6); ctx.fillStyle = '#9AA0AC';
     ctx.textAlign = 'center'; ctx.fillText('정 상 가', W / 2, 520); ctx.textAlign = 'left';
     centerStrike(ctx, won(s.orig) + '원', W / 2, 642, 104, '#9AA0AC');
   });
+
+  /* 할인율 자동 배지 — 오른쪽 여백. 품목명 사각형을 피해서 배치 */
+  if (showPct(s)) pctBadge(ctx, s, t, { cx: W - 170, cy: 580, r: 86, bg: accent, fg: '#FFFFFF', guards: [it.rect], top: 430 });
 
   // ▼ 화살표
   ctx.fillStyle = accent;
@@ -2561,6 +2590,8 @@ function blankStack(ctx, W, H, s, t, o = {}) {
     /* v3.1: 대금액의 쉼표(,) 꼬리가 '31% 할인' 줄과 닿지 않도록 간격을 36px 넓혔다 */
     setFont(ctx, 56, 800, 0); ctx.fillStyle = o.price || accent;
     ctx.fillText(`${pct}% 할인`, m, y + 448);
+    const pw = ctx.measureText(`${pct}% 할인`).width;
+    boxAdd('pct', m, y + 448 - 56, Math.min(W - m, m + pw), y + 448 + 10);
   });
   if (s.note) withRole(ctx, s, 'note', () => {
     setFont(ctx, 44, 700, 0); ctx.fillStyle = ink;
@@ -2747,7 +2778,7 @@ function L_hm_warehouse(ctx, W, H, s, img, t) {
   if (u) {
     setFont(ctx, 26, 800, 2); ctx.fillStyle = accent; ctx.fillText('단위가격', px + 28, py + 52);
     setFont(ctx, 34, 800, 0); ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.fillText(u.label, px + 28, py + 100);
-    const vtxt = won(u.value) + '원';
+    const vtxt = (won(u.value) || '0') + '원';
     const vs = fitSize(ctx, vtxt, pw - 56, 82, 40, 800, -2);
     setFont(ctx, vs, 800, -2); ctx.fillStyle = '#FFFFFF'; ctx.fillText(vtxt, px + 28, py + 190);
   } else {

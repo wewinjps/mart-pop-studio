@@ -1,10 +1,10 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v2.1.0-1227';
+const VERSION = 'mps-v2.2.0-1229';
 const SHELL = [
   "./icon-install.js",
   './', 'index.html', 'funnel-beacon.js', 'styles.css', 'app.js', 'pop.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
   'ai.js', 'captain-sdk.js', 'admin.js', 'registry.js', 'images.js', 'imageguard.js', 'enhance.js', 'aigen.js', 'captain.js',
-  'bulk.js', 'a4.js', 'contacts.js', 'seasons.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'data/pop-templates.json', 'data/approved-stores.json', 'data/donation.json',
+  'bulk.js', 'a4.js', 'contacts.js', 'seasons.js', 'web.html', 'webview.js', 'vendor/qrcode.js', 'vendor/xlsx.full.min.js', 'vendor/jszip.min.js', 'data/pop-templates.json', 'data/approved-stores.json', 'data/donation.json',
   'commercial/account.js', 'commercial/i18n.js', 'commercial/terms.html',
   'commercial/workspace.js', 'commercial/samples.js', 'commercial/ai-studio.js', 'commercial/fax.js', 'commercial/entry.js',
   'commercial/kakao-studio.js', 'commercial/poslink.js', 'stickers.js', 'commercial/billing-config.js',
