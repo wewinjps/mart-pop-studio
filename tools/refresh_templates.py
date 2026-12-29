@@ -14,7 +14,13 @@ INBOX = os.path.join(ROOT, "data", "template-inbox.json")
 KINDS = {"clean", "timesale", "flash", "fresh", "butcher", "seafood", "bogo", "split",
          "bigprice", "mart3", "photoprice", "plain", "minimal", "vivid",
          "tred", "tyellow", "tink", "tstrike", "tbadge",
-         "closing", "bundle", "origin", "weekend"}
+         "closing", "bundle", "origin", "weekend",
+         "blankwhite", "blankcream", "blankyellow", "blankboard", "blankgrid",
+         "hm_yellow", "hm_redcard", "hm_warehouse", "hm_whred", "hm_fresh_origin", "hm_flash",
+         "hm_bogo", "hm_compare", "hm_md", "hm_esl", "hm_endcap", "pick_today", "meat_grade",
+         "fish_auction", "fruit_brix", "bakery_deli", "drink_box", "refill_large", "dusk_sticker",
+         "gift_premium", "open_clearance",
+         "frame"}
 REQUIRED = ("id", "name", "kind", "bg", "accent", "ink")
 COLOR_KEYS = ("bg", "accent", "ink", "soft")
 

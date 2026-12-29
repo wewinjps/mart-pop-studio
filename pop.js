@@ -1,6 +1,7 @@
 /* POP 캔버스 렌더러 — 사진·글자·대형마트형·무지틀 등 52종 틀 + 꾸미기 스티커 합성, 1MB 이하 JPEG 보장 (v3 · 2026-12-27) */
 
 import { drawStickers } from './stickers.js';
+import { paintFrame, fade } from './frames.js';
 
 export const MAX_BYTES = 1024 * 1024;
 
@@ -110,9 +111,48 @@ export const TEMPLATES = [
   { id: "dusk_sticker", name: "마감 떨이 노란딱지", kind: "dusk_sticker", w: 1200, h: 1600, bg: "#1B2430", accent: "#FFD400", ink: "#FFFFFF", soft: "#2A3645", note: "해질녘 · 노란 딱지 · 떨이", cats: ["flash"], badgeDefault: "해질녘 떨이" },
   { id: "gift_premium", name: "명절 선물세트", kind: "gift_premium", w: 1200, h: 1600, bg: "#0B1B3A", accent: "#D4AF37", ink: "#FFFFFF", soft: "#13295A", note: "프리미엄 네이비·골드 · 선물세트", cats: ["industry"], badgeDefault: "선물세트" },
   { id: "open_clearance", name: "오픈·재고정리", kind: "open_clearance", w: 1200, h: 1600, bg: "#FFF8E1", accent: "#D92D20", ink: "#1A1A1A", soft: "#FFE9C7", note: "재고정리·오픈 · 줄무늬 · 한정", cats: ["weekly", "flash"], badgeDefault: "재고정리" },
+  /* ── v3.5 프레임 틀 37종 (테두리 10 · 4계절 4 · 1~12월 기념일 23) — data/pop-templates.json 과 동일 ── */
+  {"id": "bd_botanical", "name": "보태니컬 리프 프레임", "kind": "frame", "frame": "botanical", "w": 1200, "h": 1600, "bg": "#FDFCF7", "accent": "#2F5D45", "ink": "#1F2A22", "soft": "#EEF4EA", "band": "#DFEAD8", "band2": "#7C9A7F", "accent2": "#6E8F6B", "note": "세이지 그린 잎사귀 코너 + 가는 라인 · 테두리 프레임", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_market", "name": "프레시 마켓 코너 과채", "kind": "frame", "frame": "market", "w": 1200, "h": 1600, "bg": "#FFFDF8", "accent": "#1C6B43", "ink": "#1E2A22", "soft": "#EDF5E7", "band": "#EAF3DF", "band2": "#2F7D52", "accent2": "#2F7D52", "note": "신선 과채 라인 일러스트 모서리 포인트 · 청과·채소 코너", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_gold", "name": "프리미엄 골드 더블라인", "kind": "frame", "frame": "gold", "w": 1200, "h": 1600, "bg": "#FBF8F1", "accent": "#8A6A2F", "ink": "#1C1B19", "soft": "#F1EADB", "band": "#1E2126", "band2": "#C9A961", "accent2": "#C9A961", "note": "차콜 + 샴페인 골드 이중 라인 · 프리미엄", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_kraft", "name": "우드&크라프트 베이커리", "kind": "frame", "frame": "kraft", "w": 1200, "h": 1600, "bg": "#FFFBF1", "accent": "#7A4B22", "ink": "#33241A", "soft": "#F3E6D2", "band": "#D9BE95", "band2": "#8B6A42", "accent2": "#B98B52", "note": "크라프트 종이 질감 + 밀 이삭 라인 · 베이커리", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_ocean", "name": "오션 웨이브 수산 프레임", "kind": "frame", "frame": "ocean", "w": 1200, "h": 1600, "bg": "#FBFEFF", "accent": "#0B6D92", "ink": "#0B2B36", "soft": "#E4F4FA", "band": "#0E3A5E", "band2": "#6FC3D9", "accent2": "#66C4D8", "note": "네이비 + 아쿠아 물결 코너 라인 · 수산·신선 코너", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_butcher", "name": "정육 버처 스트라이프", "kind": "frame", "frame": "butcher", "w": 1200, "h": 1600, "bg": "#FFFBF4", "accent": "#8E1B25", "ink": "#2A1518", "soft": "#F7E9E4", "band": "#7B1E24", "band2": "#F7E9D7", "accent2": "#B08A5A", "note": "버건디·크림 미세 핀스트라이프 + 마블 코너 엠블럼 · 정육", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_daisy", "name": "데이지 미니멀 도트", "kind": "frame", "frame": "daisy", "w": 1200, "h": 1600, "bg": "#FFFDF6", "accent": "#B77A12", "ink": "#3A2E1A", "soft": "#FFF5DA", "band": "#FFF2CE", "band2": "#E9C25A", "accent2": "#E9C25A", "note": "파스텔 크림·옐로우 데이지 코너 화관 · 간식·유제품·디저트", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_arch", "name": "아치 윈도우 에디토리얼", "kind": "frame", "frame": "arch", "w": 1200, "h": 1600, "bg": "#FDFBF7", "accent": "#7A5C3E", "ink": "#2B2620", "soft": "#F1EBE1", "band": "#EDE6DA", "band2": "#8C8272", "accent2": "#B39C7C", "note": "백화점 매거진풍 얇은 아치 프레임 + 세리프 장식", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_scandi", "name": "스칸디 기하학 테라코타", "kind": "frame", "frame": "scandi", "w": 1200, "h": 1600, "bg": "#FFFBF4", "accent": "#B4532A", "ink": "#33261E", "soft": "#F7E8D8", "band": "#FFF6EA", "band2": "#C96F4A", "accent2": "#8A9A5B", "note": "북유럽풍 테라코타·올리브 기하학 블록 보더", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "bd_ink", "name": "깔끔 잉크 브러시 액자", "kind": "frame", "frame": "ink", "w": 1200, "h": 1600, "bg": "#FCFAF4", "accent": "#8C2F24", "ink": "#1E1F22", "soft": "#F1EFE8", "band": "#F4F1E8", "band2": "#22252A", "accent2": "#22252A", "note": "절제된 먹색 붓 액자 + 낙관 포인트 · 특산·선물세트", "cats": ["border"], "badgeDefault": "오늘의 특가"},
+  {"id": "se_spring", "name": "봄 · 벚꽃 브리즈", "kind": "frame", "frame": "spring", "w": 1200, "h": 1600, "bg": "#FFFDFD", "accent": "#D6557E", "ink": "#3A2A30", "soft": "#FCE4EC", "band": "#FDE6EE", "band2": "#E7A6B8", "accent2": "#E7A6B8", "note": "연분홍 벚꽃 가지 코너 + 맑은 화이트 본문 · 봄", "cats": ["season"], "badgeDefault": "봄맞이 특가"},
+  {"id": "se_summer", "name": "여름 · 시트러스 쿨", "kind": "frame", "frame": "summer", "w": 1200, "h": 1600, "bg": "#FFFFFC", "accent": "#0E8C8A", "ink": "#123B3A", "soft": "#E1F7F4", "band": "#CFF0EC", "band2": "#2E9E9A", "accent2": "#F2C230", "note": "레몬·라임·민트 잎 + 청량 아쿠아 테두리 · 여름", "cats": ["season"], "badgeDefault": "여름 상큼 특가"},
+  {"id": "se_autumn", "name": "가을 · 어텀 메이플", "kind": "frame", "frame": "autumn", "w": 1200, "h": 1600, "bg": "#FFFCF5", "accent": "#A84A12", "ink": "#33261A", "soft": "#F8EAD4", "band": "#F7E6C8", "band2": "#B5651D", "accent2": "#D98E2B", "note": "따뜻한 단풍잎·도토리·코퍼 골드 코너 프레임 · 가을", "cats": ["season"], "badgeDefault": "가을 햇과일"},
+  {"id": "se_winter", "name": "겨울 · 윈터 스노우", "kind": "frame", "frame": "winter", "w": 1200, "h": 1600, "bg": "#FCFDFF", "accent": "#2F6FA8", "ink": "#1E2C3A", "soft": "#E6F1FA", "band": "#E6F1FA", "band2": "#9BBBDD", "accent2": "#8FB3D9", "note": "은빛 눈꽃 결정·전나무 잎 미니멀 보더 · 겨울", "cats": ["season"], "badgeDefault": "겨울 특가"},
+  {"id": "hl_newyear", "name": "신정 · 해돋이 골드 썬라이즈", "kind": "frame", "frame": "hl_newyear", "w": 1200, "h": 1600, "bg": "#FFFDF6", "accent": "#1D3F8A", "ink": "#1C2340", "soft": "#F3EEDC", "band": "#12204F", "band2": "#D4A13A", "accent2": "#D4A13A", "note": "1월 1일 신정 · 골드 해돋이와 광선", "cats": ["holiday"], "badgeDefault": "새해 복 많이 받으세요", "month": 1, "monthLabel": "1월"},
+  {"id": "hl_seollal", "name": "설날 · 한지 단청 매화", "kind": "frame", "frame": "hl_seollal", "w": 1200, "h": 1600, "bg": "#FFFCF2", "accent": "#8E1B26", "ink": "#2B1A1A", "soft": "#F7EAD9", "band": "#7A1622", "band2": "#D9B45C", "accent2": "#D9B45C", "note": "설날 명절 · 한지·단청 라인 + 매화·복주머니", "cats": ["holiday"], "badgeDefault": "설 명절 대전", "month": 1, "monthLabel": "1월"},
+  {"id": "hl_valentine", "name": "발렌타인데이 · 로즈버건디 리본", "kind": "frame", "frame": "hl_valentine", "w": 1200, "h": 1600, "bg": "#FFFAF9", "accent": "#B02A52", "ink": "#3A1B26", "soft": "#FBE4EC", "band": "#8B1E3E", "band2": "#E2B267", "accent2": "#E85D8A", "note": "2월 14일 발렌타인데이 · 로즈 버건디·리본 보더", "cats": ["holiday"], "badgeDefault": "달콤한 선물", "month": 2, "monthLabel": "2월"},
+  {"id": "hl_daeboreum", "name": "정월대보름 · 보름달 한지", "kind": "frame", "frame": "hl_daeboreum", "w": 1200, "h": 1600, "bg": "#FFFBF0", "accent": "#A67C1E", "ink": "#1D2233", "soft": "#F5EDD5", "band": "#18213F", "band2": "#E5C15E", "accent2": "#E5C15E", "note": "정월대보름 · 보름달·오곡 한지 네이비·골드", "cats": ["holiday"], "badgeDefault": "정월대보름", "month": 2, "monthLabel": "2월"},
+  {"id": "hl_samil", "name": "삼일절 · 태극 청홍 라인", "kind": "frame", "frame": "hl_samil", "w": 1200, "h": 1600, "bg": "#FCFBF7", "accent": "#2A4A8C", "ink": "#20242B", "soft": "#EEF0F5", "band": "#F0F0EB", "band2": "#2A4A8C", "accent2": "#C74756", "note": "3월 1일 삼일절 · 차분한 화이트&청홍 기하학 라인", "cats": ["holiday"], "badgeDefault": "삼일절 기념", "month": 3, "monthLabel": "3월"},
+  {"id": "hl_whiteday", "name": "화이트데이 · 스카이 진주 리본", "kind": "frame", "frame": "hl_whiteday", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#3F8FD0", "ink": "#22313F", "soft": "#E6F3FC", "band": "#D6EBFA", "band2": "#8EC5E8", "accent2": "#BBD9EE", "note": "3월 14일 화이트데이 · 파스텔 스카이·화이트 리본·진주 도트", "cats": ["holiday"], "badgeDefault": "달콤한 화이트데이", "month": 3, "monthLabel": "3월"},
+  {"id": "hl_arbor", "name": "식목일 · 봄맞이 새싹", "kind": "frame", "frame": "hl_arbor", "w": 1200, "h": 1600, "bg": "#FCFFF8", "accent": "#2F7D32", "ink": "#1F3020", "soft": "#EAF5E2", "band": "#E3F2D6", "band2": "#4E9A4E", "accent2": "#8BC34A", "note": "4월 식목일·봄맞이 · 프레시 그린 새싹 라인 프레임", "cats": ["holiday"], "badgeDefault": "봄맞이 새단장", "month": 4, "monthLabel": "4월"},
+  {"id": "hl_children", "name": "어린이날 · 스카이 페넌트", "kind": "frame", "frame": "hl_children", "w": 1200, "h": 1600, "bg": "#FFFEF6", "accent": "#1E6FB8", "ink": "#27303B", "soft": "#FFF6D9", "band": "#FFE27A", "band2": "#4AA3E0", "accent2": "#FFC93C", "note": "5월 5일 어린이날 · 옐로우·스카이 페넌트·별 보더", "cats": ["holiday"], "badgeDefault": "어린이날 축하", "month": 5, "monthLabel": "5월"},
+  {"id": "hl_parents", "name": "어버이날 · 카네이션 코랄", "kind": "frame", "frame": "hl_parents", "w": 1200, "h": 1600, "bg": "#FFF9F5", "accent": "#C93A45", "ink": "#3A2622", "soft": "#FBE8E3", "band": "#FBEADF", "band2": "#D97070", "accent2": "#E08A8A", "note": "5월 8일 어버이날 · 카네이션 코랄레드·크림 보태니컬", "cats": ["holiday"], "badgeDefault": "감사합니다", "month": 5, "monthLabel": "5월"},
+  {"id": "hl_teacher", "name": "스승의날 · 딥그린 골드 리본", "kind": "frame", "frame": "hl_teacher", "w": 1200, "h": 1600, "bg": "#FDFBF4", "accent": "#1E5A43", "ink": "#1F2A24", "soft": "#F0EADB", "band": "#1F4D3A", "band2": "#C9A961", "accent2": "#C9A961", "note": "5월 15일 스승의날 · 딥그린·골드 감사 리본", "cats": ["holiday"], "badgeDefault": "스승의 은혜", "month": 5, "monthLabel": "5월"},
+  {"id": "hl_memorial", "name": "현충일 · 슬레이트 무궁화 라인", "kind": "frame", "frame": "hl_memorial", "w": 1200, "h": 1600, "bg": "#FAFAF8", "accent": "#3E4750", "ink": "#262A2F", "soft": "#ECEEF0", "band": "#4A4F57", "band2": "#8A929C", "accent2": "#7C8591", "note": "6월 6일 현충일 · 절제된 슬레이트 그레이·무궁화 라인 (추모·단정)", "cats": ["holiday"], "badgeDefault": "현충일 추념", "month": 6, "monthLabel": "6월"},
+  {"id": "hl_dano", "name": "단오 · 수창포 에메랄드 한지", "kind": "frame", "frame": "hl_dano", "w": 1200, "h": 1600, "bg": "#FBFFF8", "accent": "#1E6E54", "ink": "#1D2E28", "soft": "#E5F2EA", "band": "#1F6B52", "band2": "#C9B37A", "accent2": "#C9B37A", "note": "6월 단오·초여름 · 수창포·부채·에메랄드 한지 라인", "cats": ["holiday"], "badgeDefault": "단오 맞이", "month": 6, "monthLabel": "6월"},
+  {"id": "hl_bok", "name": "초복·중복 · 보양 한옥 격자", "kind": "frame", "frame": "hl_bok", "w": 1200, "h": 1600, "bg": "#FFFBF0", "accent": "#9C3D1E", "ink": "#2E2115", "soft": "#F7EBD6", "band": "#F0E2C8", "band2": "#8B5E34", "accent2": "#8B5E34", "note": "7월 초복·중복 · 한옥 격자 + 부채·대나무 라인 · 삼계탕·보양식 코너", "cats": ["holiday"], "badgeDefault": "복날 보양식", "month": 7, "monthLabel": "7월"},
+  {"id": "hl_liberation", "name": "광복절 · 태극 무궁화 미니멀", "kind": "frame", "frame": "hl_liberation", "w": 1200, "h": 1600, "bg": "#FDFDFB", "accent": "#1E4288", "ink": "#1E2530", "soft": "#EBF0F8", "band": "#EEF1F7", "band2": "#1E4288", "accent2": "#C63B4B", "note": "8월 15일 광복절 · 태극·무궁화 모던 미니멀 프레임", "cats": ["holiday"], "badgeDefault": "광복절 기념", "month": 8, "monthLabel": "8월"},
+  {"id": "hl_vacance", "name": "말복·바캉스 · 썸머 야자", "kind": "frame", "frame": "hl_vacance", "w": 1200, "h": 1600, "bg": "#FCFFFF", "accent": "#0B7FA3", "ink": "#12343C", "soft": "#E0F5F8", "band": "#0F8FA6", "band2": "#6FD3C7", "accent2": "#F4C84B", "note": "8월 말복·바캉스 · 시원한 서머 야자·웨이브 코너", "cats": ["holiday"], "badgeDefault": "휴가철 특가", "month": 8, "monthLabel": "8월"},
+  {"id": "hl_chuseok", "name": "추석 · 한가위 보름달 색동", "kind": "frame", "frame": "hl_chuseok", "w": 1200, "h": 1600, "bg": "#FFFCF3", "accent": "#A5761C", "ink": "#1C2030", "soft": "#F5ECD5", "band": "#16234E", "band2": "#E3C168", "accent2": "#E3C168", "note": "9월 추석 · 보름달·색동 포인트·감/국화 코너 · 고급 선물세트", "cats": ["holiday"], "badgeDefault": "풍성한 한가위", "month": 9, "monthLabel": "9월"},
+  {"id": "hl_gaecheon", "name": "개천절 · 백두 산맥 라인", "kind": "frame", "frame": "hl_gaecheon", "w": 1200, "h": 1600, "bg": "#FCFCF9", "accent": "#27477A", "ink": "#1F2530", "soft": "#EDF0F4", "band": "#EEF0EC", "band2": "#27477A", "accent2": "#B08A3C", "note": "10월 3일 개천절 · 백두 산맥 라인 + 골드 해", "cats": ["holiday"], "badgeDefault": "개천절 기념", "month": 10, "monthLabel": "10월"},
+  {"id": "hl_hangul", "name": "한글날 · 자모 타이포 패턴", "kind": "frame", "frame": "hl_hangul", "w": 1200, "h": 1600, "bg": "#FFFEFA", "accent": "#1F3A6E", "ink": "#1C1E24", "soft": "#F7F2E4", "band": "#F4EFE2", "band2": "#1F3A6E", "accent2": "#C0392B", "note": "10월 9일 한글날 · 자음·모음 타이포 패턴 얇은 모던 보더", "cats": ["holiday"], "badgeDefault": "한글날 기념", "month": 10, "monthLabel": "10월"},
+  {"id": "hl_halloween", "name": "할로윈 · 매트 블랙 호박", "kind": "frame", "frame": "hl_halloween", "w": 1200, "h": 1600, "bg": "#FFFBF2", "accent": "#B5520F", "ink": "#231F20", "soft": "#FBEFD9", "band": "#1A161B", "band2": "#F08A24", "accent2": "#F08A24", "note": "10월 31일 할로윈 · 매트 블랙·호박 오렌지 미니멀 실루엣", "cats": ["holiday"], "badgeDefault": "할로윈 데이", "month": 10, "monthLabel": "10월"},
+  {"id": "hl_pepero", "name": "빼빼로데이 · 초코 스틱 리본", "kind": "frame", "frame": "hl_pepero", "w": 1200, "h": 1600, "bg": "#FFFBF5", "accent": "#7A3B22", "ink": "#2E1D15", "soft": "#F7EBDD", "band": "#4A2A1C", "band2": "#E8C98E", "accent2": "#E8C98E", "note": "11월 11일 빼빼로데이 · 초코 브라운·크림·골드 스틱 리본", "cats": ["holiday"], "badgeDefault": "달콤한 선물", "month": 11, "monthLabel": "11월"},
+  {"id": "hl_kimjang", "name": "김장철 · 배추 무 보태니컬", "kind": "frame", "frame": "hl_kimjang", "w": 1200, "h": 1600, "bg": "#FCFFF7", "accent": "#C0392B", "ink": "#26301F", "soft": "#F0F7E8", "band": "#C94A3C", "band2": "#7BA05B", "accent2": "#7BA05B", "note": "11월 김장철 · 코랄레드·배추/무 보태니컬 라인 프레임", "cats": ["holiday"], "badgeDefault": "김장 특가", "month": 11, "monthLabel": "11월"},
+  {"id": "hl_xmas", "name": "크리스마스 · 홀리 딥그린", "kind": "frame", "frame": "hl_xmas", "w": 1200, "h": 1600, "bg": "#FFFCF5", "accent": "#A81E2C", "ink": "#1B2A22", "soft": "#F6EEDC", "band": "#123A2A", "band2": "#D4AF37", "accent2": "#D4AF37", "note": "12월 25일 크리스마스 · 딥그린·골드 홀리·전나무 미니멀 보더", "cats": ["holiday"], "badgeDefault": "메리 크리스마스", "month": 12, "monthLabel": "12월"},
+  {"id": "hl_yearend", "name": "연말 감사·송년 · 골드 스타버스트", "kind": "frame", "frame": "hl_yearend", "w": 1200, "h": 1600, "bg": "#FFFCF4", "accent": "#9C7A2A", "ink": "#1C2032", "soft": "#F5EDD9", "band": "#171E3D", "band2": "#E2C277", "accent2": "#E2C277", "note": "12월 연말 감사·송년 · 샴페인 골드·네이비 스타버스트", "cats": ["holiday"], "badgeDefault": "한 해 감사합니다", "month": 12, "monthLabel": "12월"},
 ];
 
 export const LAYOUT_KINDS = [
+  { kind: "frame", name: "프레임 틀 (테두리 · 4계절 · 기념일)" },
   { kind: "blankwhite", name: "무지 화이트 (자유 배치 · 배경색 선택)" },
   { kind: "blankcream", name: "무지 크림 (자유 배치 · 배경색 선택)" },
   { kind: "blankyellow", name: "무지 연노랑 (자유 배치 · 배경색 선택)" },
@@ -3907,7 +3947,196 @@ function clipTo(ctx, text, maxW, size, weight) {
   return t + '…';
 }
 
+/* ══ v3.5 · 프레임 틀 — 테두리(테두리 10 · 계절 4 · 기념일 23), 중앙 안전 영역 70% × 68.75% ══
+   안전 영역: 가로 180~1020 / 세로 250~1350 (1200×1600 기준). 글자·사진은 이 안에만 그린다. */
+function framePriceMetrics(ctx, text, maxW, start, min) {
+  let size = start;
+  const fit = () => {
+    setFont(ctx, size, 800, -6);
+    const w = ctx.measureText(text).width;
+    setFont(ctx, Math.round(size * 0.42), 800, -1);
+    const uw = ctx.measureText('원').width;
+    return { w, uw };
+  };
+  let m = fit();
+  while (size > min && m.w + 12 + m.uw > maxW) { size -= 4; m = fit(); }
+  return { size, total: m.w + 12 + m.uw };
+}
+function cutText(ctx, text, maxW) {
+  let t = String(text || '');
+  if (ctx.measureText(t).width <= maxW) return t;
+  while (t.length > 1 && ctx.measureText(t + '…').width > maxW) t = t.slice(0, -1);
+  return t + '…';
+}
+
+function L_frame(ctx, W, H, s, img, t) {
+  const k = W / 1200, ky = H / 1600;
+  paintFrame(ctx, W, H, t);
+  const ink = t.ink || '#1F2421';
+  const accent = t.accent || '#2F5D45';
+  const accent2 = t.accent2 || accent;
+  const cx = W / 2;
+  const L = 212 * k, R = W - 212 * k, maxW = R - L;
+  const TOP = 284 * ky, BOT = 1336 * ky;
+  const muted = fade(ink, 0.58);
+  let y = TOP;
+
+  /* 1) 마트 이름 */
+  const mname = brand(s);
+  withRole(ctx, s, 'brand', () => {
+    const bs = fitSize(ctx, mname, maxW - 180, 40 * ky, 24 * ky, 800, 3);
+    setFont(ctx, bs, 800, 3); ctx.fillStyle = accent; ctx.textAlign = 'center';
+    ctx.fillText(mname, cx, y + bs * 0.82);
+    const mw = ctx.measureText(mname).width;
+    boxAdd('mart', cx - mw / 2, y, cx + mw / 2, y + bs * 1.04);
+    y += bs * 1.04 + 2 * ky;
+  });
+  ctx.textAlign = 'left';
+
+  /* 2) 가는 장식 괘선 + 다이아 */
+  ctx.save(); ctx.strokeStyle = accent2; ctx.globalAlpha = 0.7; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 92 * k, y + 12 * ky); ctx.lineTo(cx - 14 * k, y + 12 * ky);
+  ctx.moveTo(cx + 14 * k, y + 12 * ky); ctx.lineTo(cx + 92 * k, y + 12 * ky); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.fillStyle = accent2; ctx.beginPath();
+  ctx.moveTo(cx, y + 5 * ky); ctx.lineTo(cx + 7 * k, y + 12 * ky); ctx.lineTo(cx, y + 19 * ky); ctx.lineTo(cx - 7 * k, y + 12 * ky); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  y += 24 * ky;
+
+  /* 3) 배지 (작은 알약) */
+  const bd = String(s.badge || '').trim();
+  if (bd) withRole(ctx, s, 'badge', () => {
+    const bs = fitSize(ctx, bd, 460 * k, 25 * ky, 15 * ky, 800, 0.2);
+    setFont(ctx, bs, 800, 0.2);
+    const tw = Math.min(ctx.measureText(bd).width, 460 * k);
+    const ph = 48 * ky, padX = 26 * k, bw = tw + padX * 2;
+    const bx = cx - bw / 2, by = y + 4 * ky;
+    ctx.fillStyle = accent; roundRect(ctx, bx, by, bw, ph, ph / 2); ctx.fill();
+    ctx.fillStyle = lightColor(accent) ? '#141414' : '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(bd, cx, by + ph / 2 + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    boxAdd('badge', bx, by, bx + bw, by + ph);
+    y = by + ph;
+  });
+
+  /* 4) 사진 — 안전 영역 안의 매트 액자 */
+  const hasImg = !!(img && (img.naturalWidth || img.width));
+  let pctCY = 0, pctCX = 0, pctR = 58 * ky, pctOnPhoto = false;
+  if (hasImg) {
+    const py = y + 24 * ky, ph = 330 * ky;
+    const px = L + 16 * k, pw = maxW - 32 * k;
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,.16)'; ctx.shadowBlur = 24; ctx.shadowOffsetY = 9;
+    ctx.fillStyle = '#FFFFFF'; roundRect(ctx, px - 10, py - 10, pw + 20, ph + 20, 16); ctx.fill();
+    ctx.restore();
+    ctx.strokeStyle = accent2; ctx.globalAlpha = 0.6; ctx.lineWidth = 2;
+    roundRect(ctx, px - 10, py - 10, pw + 20, ph + 20, 16); ctx.stroke(); ctx.globalAlpha = 1;
+    photo(ctx, img, px, py, pw, ph, 10, '#FFFFFF', 0, false);
+    pctCX = px + pw - 30 * k; pctCY = py + 22 * ky; pctOnPhoto = true;
+    y = py + ph + 10 + 20 * ky;
+  } else {
+    y += 50 * ky;
+  }
+
+  /* 5) 할인율 배지 — 사진이 있으면 모서리 원형, 없으면 배지 아래 알약 */
+  const pct = showPct(s) ? pctOff(s.orig, s.sale) : 0;
+  if (pct && pctOnPhoto) {
+    discountCircle(ctx, pctCX, pctCY, pctR, pct, accent, lightColor(accent) ? '#141414' : '#FFFFFF');
+    boxAdd('pct', pctCX - pctR, pctCY - pctR, pctCX + pctR, pctCY + pctR);
+  } else if (pct) {
+    const txt = `${pct}% 할인`;
+    setFont(ctx, 27 * ky, 800, 0.2);
+    const bw = ctx.measureText(txt).width + 52 * k, ph = 50 * ky;
+    const bx = cx - bw / 2, by = y;
+    ctx.fillStyle = accent; roundRect(ctx, bx, by, bw, ph, ph / 2); ctx.fill();
+    ctx.fillStyle = lightColor(accent) ? '#141414' : '#FFFFFF';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(txt, cx, by + ph / 2 + 1);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    boxAdd('pct', bx, by, bx + bw, by + ph);
+    y = by + ph + 8 * ky;
+  }
+
+  /* 6) 품목명 */
+  withRole(ctx, s, 'item', () => {
+    const nm = itemText(s);
+    const size = fitSize(ctx, nm, maxW, (hasImg ? 126 : 150) * ky, 64 * ky, 800, -2);
+    setFont(ctx, size, 800, -2);
+    const m = ctx.measureText(nm);
+    const asc = (m && Number(m.actualBoundingBoxAscent)) || size * 0.82;
+    const base = y + asc + 8 * ky;
+    ctx.fillStyle = ink; ctx.textAlign = 'center';
+    ctx.fillText(nm, cx, base);
+    ctx.textAlign = 'left';
+    boxAdd('item', cx - m.width / 2 - 4, base - asc - 4, cx + m.width / 2 + 4, base + size * 0.2);
+    y = base + size * 0.2 - 4 * ky;
+  });
+
+  /* 7) 규격 · 원산지 · 단위가격 */
+  const sp = specLine(s);
+  if (sp) withRole(ctx, s, 'spec', () => {
+    const ss = fitSize(ctx, sp, maxW - 16, 39 * ky, 22 * ky, 600, 0);
+    setFont(ctx, ss, 600, 0); ctx.fillStyle = muted; ctx.textAlign = 'center';
+    ctx.fillText(cutText(ctx, sp, maxW - 16), cx, y + ss * 0.95);
+    ctx.textAlign = 'left';
+    y += ss * 1.02 + 10 * ky;
+  });
+
+  /* 8) 괘선 구분 */
+  y += 12 * ky;
+  ctx.save(); ctx.strokeStyle = accent2; ctx.globalAlpha = 0.6; ctx.lineWidth = 1.8; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx - 150 * k, y); ctx.lineTo(cx - 16 * k, y); ctx.moveTo(cx + 16 * k, y); ctx.lineTo(cx + 150 * k, y); ctx.stroke();
+  ctx.globalAlpha = 1; ctx.fillStyle = accent2; ctx.beginPath();
+  ctx.moveTo(cx, y - 6 * ky); ctx.lineTo(cx + 6 * k, y); ctx.lineTo(cx, y + 6 * ky); ctx.lineTo(cx - 6 * k, y); ctx.closePath(); ctx.fill();
+  ctx.restore();
+  y += 22 * ky;
+
+  /* 9) 정상가 (취소선) */
+  if (Number(s.orig) > 0) withRole(ctx, s, 'orig', () => {
+    const ls = 29 * ky, os = 42 * ky;
+    setFont(ctx, ls, 700, 1); const lw = ctx.measureText('정상가').width;
+    setFont(ctx, os, 700, -1); const ow = ctx.measureText(won(s.orig) + '원').width;
+    const gap = 14 * k, total = lw + gap + ow;
+    const x0 = cx - total / 2, base = y + os * 0.84;
+    setFont(ctx, ls, 700, 1); ctx.fillStyle = muted; ctx.fillText('정상가', x0, base - 2);
+    origLine(ctx, x0 + lw + gap, base, s.orig, muted, os);
+    boxAdd('orig', x0, base - os, x0 + total, base + 8);
+    y = base + 14 * ky;
+  });
+
+  /* 10) 판매가 — 크게, 가운데 */
+  let saleBox = null;
+  withRole(ctx, s, 'sale', () => {
+    const st = saleText(s);
+    const start = (hasImg ? 212 : 246) * ky;
+    const m = framePriceMetrics(ctx, st, maxW, start, 92 * ky);
+    const asc = m.size * 0.84;
+    const base = y + asc + 6 * ky;
+    bigPrice(ctx, cx - m.total / 2, base, st, accent, maxW, start, 92 * ky);
+    saleBox = { l: cx - m.total / 2, t: base - asc, r: cx + m.total / 2, b: base + m.size * 0.2 };
+    boxAdd('sale', saleBox.l, saleBox.t, saleBox.r, saleBox.b);
+    y = base + m.size * 0.2 + 6 * ky;
+  });
+
+  /* 11) 한 줄 문구 */
+  if (s.note) withRole(ctx, s, 'note', () => {
+    const ns = fitSize(ctx, s.note, maxW - 20, 35 * ky, 22 * ky, 700, 0);
+    setFont(ctx, ns, 700, 0); ctx.fillStyle = fade(ink, 0.86); ctx.textAlign = 'center';
+    ctx.fillText(cutText(ctx, s.note, maxW - 20), cx, y + ns * 0.95);
+    ctx.textAlign = 'left';
+    y += ns * 1.0 + 4 * ky;
+  });
+
+  /* 12) 하단 — 판매기간 · 체험판 · 행사 한 줄 */
+  const fy = Math.min(Math.max(y + 22 * ky, BOT - 12 * ky), BOT);
+  withRole(ctx, s, 'spec', () => {
+    if (s.period) { setFont(ctx, 27 * ky, 600, 0); ctx.fillStyle = fade(ink, 0.55); ctx.fillText(cutText(ctx, `판매기간 ${s.period}`, maxW * 0.62), L, fy); }
+  });
+  if (s.trial) { setFont(ctx, 26 * ky, 600, 0); ctx.fillStyle = fade(ink, 0.5); ctx.textAlign = 'right'; ctx.fillText('체험판 · 비회원', R, fy); ctx.textAlign = 'left'; }
+  drawFooterNote(ctx, s, R, fy, 26 * ky, fade(ink, 0.62));
+}
+
 const LAYOUTS = {
+  frame: L_frame,
   clean: L_clean, timesale: L_timesale, flash: L_flash, fresh: L_fresh,
   butcher: L_butcher, seafood: L_seafood, bogo: L_bogo, split: L_split,
   tred: L_tred, tyellow: L_tyellow, tink: L_tink, tstrike: L_tstrike, tbadge: L_tbadge,

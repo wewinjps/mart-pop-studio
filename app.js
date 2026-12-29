@@ -362,6 +362,9 @@ function bindOnce() {
   document.querySelectorAll('#tplCatChips .chip-item').forEach((c) => {
     c.addEventListener('click', () => { setTplCat(c.dataset.tplcat); toast(`틀 분류 · ${TPL_CAT_LABELS[tplCat] || tplCat}`); });
   });
+  document.querySelectorAll('#tplMonthChips .chip-item').forEach((c) => {
+    c.addEventListener('click', () => { setTplMonth(c.dataset.tplmonth); toast(`기념일 월 · ${tplMonth === 'all' ? '전체' : tplMonth + '월'}`); });
+  });
   $('btnJumpSticker')?.addEventListener('click', () => {
     const p = $('stickerPanel');
     if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -440,7 +443,10 @@ function bindOnce() {
 /* ───────── 틀 ───────── */
 /* ───────── v3 · POP 틀 분류 탭 + 무지틀 배경색 스와치 ───────── */
 let tplCat = 'all';
-const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천' };
+let tplMonth = 'all';
+const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일' };
+const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요' };
+function tplInMonth(t, m) { return m === 'all' || (tplCatsOf(t).includes('holiday') && Number(t.month) === Number(m)); }
 function tplCatsOf(t) {
   if (t && Array.isArray(t.cats) && t.cats.length) return t.cats;
   if (t && t.cat) return [t.cat];
@@ -497,6 +503,11 @@ function applyBlankSwatch(i) {
 }
 function setTplCat(cat) {
   tplCat = TPL_CAT_LABELS[cat] ? cat : 'all';
+  if (tplCat !== 'holiday') tplMonth = 'all';
+  buildTemplateCards(); refreshThumbs();
+}
+function setTplMonth(m) {
+  tplMonth = (m === 'all' || (Number(m) >= 1 && Number(m) <= 12)) ? String(m) : 'all';
   buildTemplateCards(); refreshThumbs();
 }
 
@@ -505,8 +516,9 @@ function buildTemplateCards() {
   const box = $('templateRow');
   box.innerHTML = '';
   const all = allTemplates();
-  const list = all.filter((t) => tplInCat(t, tplCat));
+  const list = all.filter((t) => tplInCat(t, tplCat) && (tplCat === 'holiday' ? tplInMonth(t, tplMonth) : true));
   let sepDone = false;
+  const groupDone = {};
   list.forEach((t) => {
     if (t.text && !sepDone && tplCat === 'all') {
       sepDone = true;
@@ -514,6 +526,17 @@ function buildTemplateCards() {
       sep.className = 'tpl-sep';
       sep.textContent = '글자 전용 · 사진 없이 가격만 크게';
       box.appendChild(sep);
+    }
+    if (tplCat === 'all' && Array.isArray(t.cats)) {
+      for (const gcat of ['border', 'season', 'holiday']) {
+        if (t.cats.includes(gcat) && !groupDone[gcat]) {
+          groupDone[gcat] = true;
+          const sep = document.createElement('div');
+          sep.className = 'tpl-sep';
+          sep.textContent = TPL_GROUP_SEP[gcat] || gcat;
+          box.appendChild(sep);
+        }
+      }
     }
     const b = document.createElement('button');
     b.type = 'button';
@@ -523,6 +546,12 @@ function buildTemplateCards() {
     const cv = document.createElement('canvas');
     cv.width = 120; cv.height = Math.round(120 * (t.h / t.w));
     b.appendChild(cv);
+    if (t.monthLabel) {
+      const mo = document.createElement('em');
+      mo.className = 'tpl-month';
+      mo.textContent = t.monthLabel;
+      b.appendChild(mo);
+    }
     const nm = document.createElement('b');
     nm.textContent = t.name;
     const sub = document.createElement('i');
@@ -539,6 +568,14 @@ function buildTemplateCards() {
     const on = b.dataset.tplcat === tplCat;
     b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
   });
+  const mrow = $('tplMonthChips');
+  if (mrow) {
+    mrow.hidden = tplCat !== 'holiday';
+    mrow.querySelectorAll('.chip-item').forEach((b) => {
+      const on = b.dataset.tplmonth === tplMonth;
+      b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+    });
+  }
   const cnt = $('tplCatCount');
   if (cnt) cnt.textContent = `${list.length}종 · 전체 ${all.length}종`;
   syncBlankSwatches();
@@ -3404,6 +3441,7 @@ window.__mpstudio = {
   clearStickers: () => { if (state.pop) { state.pop.stickers = []; stkSel = null; syncStickerUi(); renderPreview(); refreshThumbs(); } return true; },
   setTemplate: (id) => { if (!state.pop) return false; selectTemplate(id); return true; },
   setTplCat: (cat) => { setTplCat(cat); return tplCat; },
+  setTplMonth: (m) => { setTplMonth(m); return tplMonth; },
   setBlankSwatch: (i) => { applyBlankSwatch(Number(i)); return true; },
   gate: (action) => commercialGate(action),
   /* v3.4 — 엑셀 일괄·A4 분할 검수용 읽기 전용 조회 */
