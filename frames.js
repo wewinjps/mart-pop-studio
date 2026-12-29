@@ -1,8 +1,9 @@
-/* 마트팝 프로 — 프레임 틀(테두리 · 4계절 · 12개월 기념일) 벡터 아트 37종 (v3.5 · 2026-12-30)
+/* 마트팝 프로 — 프레임 틀(테두리 · 4계절 · 12개월 기념일) 벡터 아트 37종 + v3.6 무지·외각 전용 아트 3종 = 40종 (2026-12-30)
  *   · 외부 이미지 0% — Canvas 2D 벡터만으로 그립니다. 0원 · 저작권 위험 0% · 인쇄 선명도 100%.
- *   · 모든 틀 1200×1600 세로(A4 비율). 테두리 밴드는 6~10.5%(72~126px).
+ *   · 모든 틀 1200×1600 세로(A4 비율). 테두리 밴드는 6~10.5%(72~168px).
  *   · 중앙 안전 영역 = 가로 70%(180~1020) × 세로 68.75%(250~1350) — 글자·사진은 이 안에만 들어갑니다.
  *   · pop.js 의 L_frame 이 paintFrame() 으로 테두리를 먼저 그리고, 안전 영역 안에 글자를 얹습니다.
+ *   · v3.6: pl_hairline · pl_logoline · pl_arch — 가운데 100% 무지(종이)인 외각 전용 아트(장식은 밴드 168px 이내).
  */
 
 export const SAFE = { l: 180, t: 250, r: 1020, b: 1350, w: 840, h: 1100 };
@@ -1294,6 +1295,96 @@ function fYearend(ctx, W, H, p) {
 }
 
 /* ════════════════════════════════════════════════════════════════════
+ *  D. v3.6 — 무지·외각 무지틀 전용 아트 3종 (frame key: pl_hairline · pl_logoline · pl_arch)
+ *     · 가운데는 100% 무지(종이) — 장식은 가장자리 밴드(≤ 168px)에만 그린다.
+ *     · 사진 액자·자리표시 박스 0. 글자(또는 손글씨)만 가운데에 크게 들어간다.
+ * ════════════════════════════════════════════════════════════════════ */
+
+/* 순수 깔끔 무지 — 완전 백지 + 얇은 헤어라인 코너 */
+function fPlHairline(ctx, W, H, p) {
+  fillPage(ctx, W, H, p.paper);
+  const ln = p.accent, a2 = p.accent2 || p.accent;
+  /* 아주 얇은 헤어라인 사각 테두리 */
+  lineRect(ctx, 64, 64, W - 128, H - 128, 2, fade(ln, 0.20), 1.4);
+  /* 코너 헤어라인 브래킷 (L자) */
+  corners(ctx, W, H, (c) => {
+    c.strokeStyle = ln; c.lineWidth = 4; c.lineCap = 'round'; c.lineJoin = 'round';
+    c.beginPath(); c.moveTo(64, 176); c.lineTo(64, 64); c.lineTo(176, 64); c.stroke();
+    c.strokeStyle = fade(a2, 0.85); c.lineWidth = 1.6;
+    c.beginPath(); c.moveTo(84, 150); c.lineTo(84, 84); c.lineTo(150, 84); c.stroke();
+    dot(c, 84, 84, 4.5, ln, 0.9);
+    dot(c, 104, 104, 2.4, a2, 0.75);
+  });
+  /* 상·하단 중앙 짧은 헤어라인 + 다이아 */
+  ornamentRule(ctx, W / 2, 64, 60, fade(ln, 0.8), 0.85);
+  ornamentRule(ctx, W / 2, H - 64, 60, fade(ln, 0.8), 0.85);
+  /* 좌우 중앙 미세 눈금 */
+  for (let i = -2; i <= 2; i++) {
+    const yy = H / 2 + i * 26;
+    hLine(ctx, 52, 76, yy, fade(ln, 0.55), 1.6, 0.9);
+    hLine(ctx, W - 76, W - 52, yy, fade(ln, 0.55), 1.6, 0.9);
+  }
+}
+
+/* 순수 깔끔 무지 — 완전 백지 + 미니멀 마트 로고 라인 */
+function fPlLogoline(ctx, W, H, p) {
+  fillPage(ctx, W, H, p.paper);
+  const ln = p.accent, a2 = p.accent2 || p.accent;
+  /* 상단 — 가는 라인 + 왼쪽 작은 잎 엠블럼 + 오른쪽 점 3개 */
+  hLine(ctx, 128, W - 128, 96, fade(ln, 0.8), 2.2, 0.95);
+  ctx.save();
+  ctx.strokeStyle = ln; ctx.lineWidth = 2.6;
+  ctx.beginPath(); ctx.arc(96, 96, 24, 0, TAU); ctx.stroke();
+  leafAt(ctx, 84, 108, 26, 9, -0.78, a2, fade(ln, 0.9));
+  ctx.restore();
+  for (let i = 0; i < 3; i++) dot(ctx, W - 96 - i * 20, 96, 4 - i * 0.6, fade(ln, 0.8));
+  /* 하단 — 얇은 라인 + 미니 바코드풍 눈금 */
+  hLine(ctx, 128, W - 128, H - 96, fade(ln, 0.8), 2.2, 0.95);
+  ctx.save(); ctx.strokeStyle = fade(ln, 0.75); ctx.lineWidth = 2;
+  for (let i = 0; i < 12; i++) {
+    const x = W / 2 - 66 + i * 12;
+    ctx.beginPath(); ctx.moveTo(x, H - 118); ctx.lineTo(x, H - 102); ctx.stroke();
+  }
+  ctx.restore();
+  /* 좌우 가장자리 가는 세로 헤어라인 */
+  ctx.save(); ctx.strokeStyle = fade(a2, 0.42); ctx.lineWidth = 1.4;
+  ctx.beginPath(); ctx.moveTo(128, 128); ctx.lineTo(128, H - 128); ctx.moveTo(W - 128, 128); ctx.lineTo(W - 128, H - 128); ctx.stroke();
+  ctx.restore();
+  /* 하단 양 모서리 작은 사각 점 */
+  [[64, H - 64, 1, -1], [W - 64, H - 64, -1, -1]].forEach(([x, y, sx, sy]) => {
+    ctx.save(); ctx.translate(x, y); ctx.scale(sx, sy);
+    ctx.strokeStyle = fade(ln, 0.7); ctx.lineWidth = 2; ctx.strokeRect(14, 14, 26, 26);
+    ctx.restore();
+  });
+}
+
+/* 모던 아치·코너 포인트 무지틀 */
+function fPlArch(ctx, W, H, p) {
+  fillPage(ctx, W, H, p.paper);
+  const ln = p.accent, a2 = p.accent2 || p.accent;
+  /* 네 모서리에서 휘어지는 이중 분기 아치 라인 */
+  corners(ctx, W, H, (c) => {
+    c.strokeStyle = ln; c.lineWidth = 5; c.lineCap = 'round';
+    c.beginPath(); c.arc(0, 0, 168, 0, Math.PI / 2); c.stroke();
+    c.strokeStyle = fade(a2, 0.9); c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, 132, 0, Math.PI / 2); c.stroke();
+    c.strokeStyle = fade(ln, 0.55); c.lineWidth = 2;
+    c.beginPath(); c.arc(0, 0, 92, 0, Math.PI / 2); c.stroke();
+    dot(c, 66, 66, 6, a2, 0.95);
+    dot(c, 132, 22, 3.2, ln, 0.8); dot(c, 22, 132, 3.2, ln, 0.8);
+  });
+  /* 상·하단 중앙 얇은 아치 캡 */
+  ctx.save();
+  ctx.strokeStyle = fade(ln, 0.75); ctx.lineWidth = 2.4;
+  ctx.beginPath(); ctx.arc(W / 2, 112, 54, Math.PI, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H - 112, 54, 0, Math.PI); ctx.stroke();
+  ctx.strokeStyle = fade(a2, 0.7); ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.arc(W / 2, 112, 36, Math.PI, TAU); ctx.stroke();
+  ctx.beginPath(); ctx.arc(W / 2, H - 112, 36, 0, Math.PI); ctx.stroke();
+  ctx.restore();
+}
+
+/* ════════════════════════════════════════════════════════════════════
  *  레지스트리 — frame key → 그리기 함수
  * ════════════════════════════════════════════════════════════════════ */
 export const ART = {
@@ -1309,6 +1400,8 @@ export const ART = {
   hl_bok: fBok, hl_liberation: fLiberation, hl_vacance: fVacance, hl_chuseok: fChuseok,
   hl_gaecheon: fGaecheon, hl_hangul: fHangul, hl_halloween: fHalloween, hl_pepero: fPepero,
   hl_kimjang: fKimjang, hl_xmas: fXmas, hl_yearend: fYearend,
+  /* D. v3.6 무지·외각 전용 아트 3 */
+  pl_hairline: fPlHairline, pl_logoline: fPlLogoline, pl_arch: fPlArch,
 };
 
 export const FRAME_KEYS = Object.keys(ART);

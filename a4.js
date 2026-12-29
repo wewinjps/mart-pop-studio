@@ -233,6 +233,7 @@ function rowEntry(row, tpl, base) {
     event: base.event,
     stickers: base.stickers || [],
     bgMode: !!base.bgMode, bgStyle: base.bgStyle || 'margin',
+    photoOff: !!base.photoOff, handwrite: !!base.handwrite,
     blankBgImg: base.blankBgImg || null, blankBgOpacity: base.blankBgOpacity,
     img: null,
   };
@@ -257,7 +258,7 @@ async function buildPages(silent = false) {
       if (!silent) o.toast('목록을 먼저 넣어 주세요.');
       return false;
     }
-    const needPhoto = !isTextKind(tpl.kind);
+    const needPhoto = !isTextKind(tpl.kind) && !tpl.noPhoto;
     setProgress(`사진·상품 준비 중… (${rows.length}개)`);
     for (const r of rows) {
       const e = rowEntry(r, tpl, base);
@@ -425,10 +426,11 @@ export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelle
       showPct: ctx.showPct !== false, style: ctx.style, event: ctx.event,
       /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)도 A4 인쇄에 그대로 */
       stickers: ctx.stickers || [], bgMode: !!ctx.bgMode, bgStyle: ctx.bgStyle || 'margin',
+      photoOff: !!ctx.photoOff, handwrite: !!ctx.handwrite,
       blankBgImg: ctx.blankBgImg || null, blankBgOpacity: ctx.blankBgOpacity == null ? 0.7 : ctx.blankBgOpacity,
       img: null,
     };
-    if (!isTextKind(tpl.kind)) {
+    if (!isTextKind(tpl.kind) && !tpl.noPhoto) {
       const src = photoFor(r.item);
       if (src) { const im = await loadPhoto(src); if (im) e.img = im; }
       if (!e.img) e.img = ctx.fallbackImg || null;

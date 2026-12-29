@@ -16,7 +16,7 @@
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20261230c">
+<link rel="stylesheet" href="styles.css?v=20261230d">
 </head>
 <body>
 
@@ -266,6 +266,7 @@
             <button class="chip-item" type="button" data-tplcat="border" role="tab" aria-selected="false">🖼️ 테두리</button>
             <button class="chip-item" type="button" data-tplcat="season" role="tab" aria-selected="false">🍃 계절</button>
             <button class="chip-item" type="button" data-tplcat="holiday" role="tab" aria-selected="false">🎉 명절·기념일</button>
+            <button class="chip-item" type="button" data-tplcat="plain" role="tab" aria-selected="false">📝 무지·외각틀</button>
           </div>
           <div class="chips tpl-cats tpl-months" id="tplMonthChips" role="tablist" aria-label="기념일 월별 필터" hidden>
             <button class="chip-item on" type="button" data-tplmonth="all" role="tab" aria-selected="true">월 전체</button>
@@ -285,6 +286,12 @@
           <div class="chips" id="tplModeChips" style="margin-bottom:10px">
             <button class="chip-item on" type="button" data-tplmode="text">🔤 1번 · 글자 중심 (마트명·품목명·판매가)</button>
             <button class="chip-item" type="button" data-tplmode="photo">🖼️ 2번 · 이미지+제품</button>
+          </div>
+          <!-- v3.6 · 무지·외각 프레임 전용 — 사진 칸 숨김(무지 글자 전용) / 손글씨 빈 용지 토글 -->
+          <div class="plain-mode-bar" id="framePlainBar" hidden>
+            <button class="chip-item" type="button" id="btnPhotoOff" role="switch" aria-checked="false">📝 사진 칸 숨김 · 무지 글자 전용</button>
+            <button class="chip-item" type="button" id="btnHandwrite" role="switch" aria-checked="false" hidden>🖊️ 손글씨 빈 용지 (글자 모두 숨김)</button>
+            <span class="hint" id="framePlainHint"></span>
           </div>
           <div class="tpl-row" id="templateRow"></div>
           <div class="blank-swatch" id="blankSwatchRow" hidden>
@@ -1430,7 +1437,7 @@
 </div>
 
 <script type="module" src="commercial/intro.js?v=20261227a"></script>
-<script type="module" src="app.js?v=1.9.3"></script>
+<script type="module" src="app.js?v=1.9.4"></script>
 <script src="funnel-beacon.js?v=20261230b" data-service="martpop" data-landing="1"></script>
 <script type="module" src="commercial/account.js?v=20261230b"></script>
 <script type="module" src="commercial/workspace.js?v=20261230b"></script>

@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.30-r1",
+  "version": "2026.12.30-r2",
   "updated": "2026-12-30",
-  "note": "마트팝 프로 v3.5 — 기존 52종 + v3.5 프레임 37종(테두리 10 · 4계절 4 · 1~12월 기념일 23) = 총 89종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12). 이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다.",
+  "note": "마트팝 프로 v3.6 — 기존 89종(52+37) + v3.6 무지·외각 무지틀 14종(사진 칸 없는 전용 세트 · cats: plain) = 총 103종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain. 이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다.",
   "templates": [
     {
       "id": "clean",
@@ -1616,6 +1616,300 @@
       "badgeDefault": "한 해 감사합니다",
       "month": 12,
       "monthLabel": "12월"
+    },
+    {
+      "id": "pl_hairline",
+      "name": "헤어라인 코너 무지틀",
+      "kind": "frame",
+      "frame": "pl_hairline",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#2B2F36",
+      "ink": "#1B1D22",
+      "soft": "#F4F5F7",
+      "band": "#FFFFFF",
+      "band2": "#B9BEC7",
+      "accent2": "#8B919C",
+      "note": "완전 백지 + 얇은 헤어라인 코너 · 잉크 절약 · 손글씨 최적",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_logoline",
+      "name": "마트 로고 라인 무지틀",
+      "kind": "frame",
+      "frame": "pl_logoline",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FEFDF9",
+      "accent": "#365314",
+      "ink": "#1F2A1A",
+      "soft": "#F2F5EA",
+      "band": "#FEFDF9",
+      "band2": "#9AAA7C",
+      "accent2": "#6B8E4E",
+      "note": "완전 백지 + 미니멀 로고 라인 · 가게 이름만 살짝 · 손글씨 최적",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_botanical",
+      "name": "보태니컬 리프·올리브 무지틀",
+      "kind": "frame",
+      "frame": "botanical",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FDFCF7",
+      "accent": "#2F5D45",
+      "ink": "#1F2A22",
+      "soft": "#EEF4EA",
+      "band": "#DFEAD8",
+      "band2": "#7C9A7F",
+      "accent2": "#6E8F6B",
+      "note": "보태니컬 리프·올리브 외각 무지틀 · 가운데 사진 칸 없음",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_market",
+      "name": "신선 청과·채소 마켓 무지틀",
+      "kind": "frame",
+      "frame": "market",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDF8",
+      "accent": "#1C6B43",
+      "ink": "#1E2A22",
+      "soft": "#EDF5E7",
+      "band": "#EAF3DF",
+      "band2": "#2F7D52",
+      "accent2": "#2F7D52",
+      "note": "신선 청과·채소 마켓 외각 무지틀 · 청과·채소 코너",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_butcher",
+      "name": "정육 버처 무지틀",
+      "kind": "frame",
+      "frame": "butcher",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFBF4",
+      "accent": "#8E1B25",
+      "ink": "#2A1518",
+      "soft": "#F7E9E4",
+      "band": "#7B1E24",
+      "band2": "#F7E9D7",
+      "accent2": "#B08A5A",
+      "note": "정육 버처 외각 무지틀 · 정육·한우 코너",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_ocean",
+      "name": "수산 오션 웨이브 무지틀",
+      "kind": "frame",
+      "frame": "ocean",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBFEFF",
+      "accent": "#0B6D92",
+      "ink": "#0B2B36",
+      "soft": "#E4F4FA",
+      "band": "#0E3A5E",
+      "band2": "#6FC3D9",
+      "accent2": "#66C4D8",
+      "note": "수산 오션 웨이브 외각 무지틀 · 수산·활어 코너",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_kraft",
+      "name": "베이커리 우드&크라프트 무지틀",
+      "kind": "frame",
+      "frame": "kraft",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFBF1",
+      "accent": "#7A4B22",
+      "ink": "#33241A",
+      "soft": "#F3E6D2",
+      "band": "#D9BE95",
+      "band2": "#8B6A42",
+      "accent2": "#B98B52",
+      "note": "베이커리 우드&크라프트 외각 무지틀 · 베이커리·델리",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_gold",
+      "name": "프리미엄 골드 더블라인 무지틀",
+      "kind": "frame",
+      "frame": "gold",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBF8F1",
+      "accent": "#8A6A2F",
+      "ink": "#1C1B19",
+      "soft": "#F1EADB",
+      "band": "#1E2126",
+      "band2": "#C9A961",
+      "accent2": "#C9A961",
+      "note": "프리미엄 골드 더블라인 외각 무지틀 · 선물·프리미엄",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_scandi",
+      "name": "스칸디 기하학 테라코타 무지틀",
+      "kind": "frame",
+      "frame": "scandi",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFBF4",
+      "accent": "#B4532A",
+      "ink": "#33261E",
+      "soft": "#F7E8D8",
+      "band": "#FFF6EA",
+      "band2": "#C96F4A",
+      "accent2": "#8A9A5B",
+      "note": "스칸디 기하학·테라코타 외각 무지틀 · 모던 감성",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_arch",
+      "name": "모던 아치·코너 포인트 무지틀",
+      "kind": "frame",
+      "frame": "pl_arch",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDF9",
+      "accent": "#7A5C3E",
+      "ink": "#2B2620",
+      "soft": "#F1EBE1",
+      "band": "#F7F1E7",
+      "band2": "#8C8272",
+      "accent2": "#B39C7C",
+      "note": "모던 아치·코너 포인트 외각 무지틀 · 가운데 완전 무지",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_spring",
+      "name": "봄 · 벚꽃 무지틀",
+      "kind": "frame",
+      "frame": "spring",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDFD",
+      "accent": "#D6557E",
+      "ink": "#3A2A30",
+      "soft": "#FCE4EC",
+      "band": "#FDE6EE",
+      "band2": "#E7A6B8",
+      "accent2": "#E7A6B8",
+      "note": "봄 벚꽃 외각 무지틀 · 가운데 무지·글자 전용",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "봄맞이 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_summer",
+      "name": "여름 · 시트러스 무지틀",
+      "kind": "frame",
+      "frame": "summer",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFC",
+      "accent": "#0E8C8A",
+      "ink": "#123B3A",
+      "soft": "#E1F7F4",
+      "band": "#CFF0EC",
+      "band2": "#2E9E9A",
+      "accent2": "#F2C230",
+      "note": "여름 시트러스 외각 무지틀 · 가운데 무지·글자 전용",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "여름 상큼 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_autumn",
+      "name": "가을 · 단풍 무지틀",
+      "kind": "frame",
+      "frame": "autumn",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFCF5",
+      "accent": "#A84A12",
+      "ink": "#33261A",
+      "soft": "#F8EAD4",
+      "band": "#F7E6C8",
+      "band2": "#B5651D",
+      "accent2": "#D98E2B",
+      "note": "가을 단풍 외각 무지틀 · 가운데 무지·글자 전용",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "가을 햇과일",
+      "noPhoto": true
+    },
+    {
+      "id": "pl_winter",
+      "name": "겨울 · 눈꽃 무지틀",
+      "kind": "frame",
+      "frame": "winter",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FCFDFF",
+      "accent": "#2F6FA8",
+      "ink": "#1E2C3A",
+      "soft": "#E6F1FA",
+      "band": "#E6F1FA",
+      "band2": "#9BBBDD",
+      "accent2": "#8FB3D9",
+      "note": "겨울 눈꽃 외각 무지틀 · 가운데 무지·글자 전용",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "겨울 특가",
+      "noPhoto": true
     }
   ]
 }

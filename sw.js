@@ -1,5 +1,5 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v2.4.3-1230c';
+const VERSION = 'mps-v2.4.4-1230d';
 const SHELL = [
   "./icon-install.js",
   './', 'index.html', 'funnel-beacon.js', 'styles.css', 'app.js', 'pop.js', 'frames.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',

@@ -132,6 +132,9 @@ function ensurePopParts() {
   if (typeof state.pop.bgMode !== 'boolean') state.pop.bgMode = false;
   if (!state.pop.bgStyle) state.pop.bgStyle = 'margin';
   if (!Array.isArray(state.pop.stickers)) state.pop.stickers = [];
+  /* v3.6 — 무지·외각(사진 칸 숨김 · 글자 전용) / 손글씨 빈 용지 */
+  if (typeof state.pop.photoOff !== 'boolean') state.pop.photoOff = false;
+  if (typeof state.pop.handwrite !== 'boolean') state.pop.handwrite = false;
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -146,6 +149,7 @@ function makeDefaultPop(name) {
     bgMode: false, bgStyle: 'margin',
     stickers: [],
     event: { name: '', when: '', note: '', show: true },
+    photoOff: false, handwrite: false,
   };
 }
 
@@ -292,6 +296,7 @@ function fillFields() {
   });
   syncBgBaseBtn();
   syncStockLinks();
+  syncFramePlainUi();
 }
 
 /* ───────── 입력 바인딩 ───────── */
@@ -365,6 +370,8 @@ function bindOnce() {
   document.querySelectorAll('#tplMonthChips .chip-item').forEach((c) => {
     c.addEventListener('click', () => { setTplMonth(c.dataset.tplmonth); toast(`기념일 월 · ${tplMonth === 'all' ? '전체' : tplMonth + '월'}`); });
   });
+  $('btnPhotoOff')?.addEventListener('click', togglePhotoOff);
+  $('btnHandwrite')?.addEventListener('click', toggleHandwrite);
   $('btnJumpSticker')?.addEventListener('click', () => {
     const p = $('stickerPanel');
     if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -444,8 +451,8 @@ function bindOnce() {
 /* ───────── v3 · POP 틀 분류 탭 + 무지틀 배경색 스와치 ───────── */
 let tplCat = 'all';
 let tplMonth = 'all';
-const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일' };
-const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요' };
+const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일', plain: '무지·외각틀' };
+const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요', plain: '📝 무지·외각틀 14종 — 가운데 사진 칸 없이 글자·손글씨 전용' };
 function tplInMonth(t, m) { return m === 'all' || (tplCatsOf(t).includes('holiday') && Number(t.month) === Number(m)); }
 function tplCatsOf(t) {
   if (t && Array.isArray(t.cats) && t.cats.length) return t.cats;
@@ -528,7 +535,7 @@ function buildTemplateCards() {
       box.appendChild(sep);
     }
     if (tplCat === 'all' && Array.isArray(t.cats)) {
-      for (const gcat of ['border', 'season', 'holiday']) {
+      for (const gcat of ['border', 'season', 'holiday', 'plain']) {
         if (t.cats.includes(gcat) && !groupDone[gcat]) {
           groupDone[gcat] = true;
           const sep = document.createElement('div');
@@ -579,11 +586,72 @@ function buildTemplateCards() {
   const cnt = $('tplCatCount');
   if (cnt) cnt.textContent = `${list.length}종 · 전체 ${all.length}종`;
   syncBlankSwatches();
+  syncFramePlainUi();
+}
+
+/* ───────── v3.6 · 무지·외각(사진 칸 숨김) · 손글씨 빈 용지 ───────── */
+const FRAME_PLAIN_CATS = ['border', 'season', 'holiday', 'plain'];
+function isFrameTemplate(t) {
+  if (!t) return false;
+  if (t.kind === 'frame') return true;
+  return FRAME_PLAIN_CATS.some((c) => tplCatsOf(t).includes(c));
+}
+function framePlainOn(t) {
+  return !!(t && (t.noPhoto || (state.pop && state.pop.photoOff)));
+}
+function syncFramePlainUi() {
+  const bar = $('framePlainBar');
+  if (!bar || !state.pop) return;
+  const t = templateById(state.pop.templateId);
+  const frame = isFrameTemplate(t);
+  bar.hidden = !frame;
+  if (!frame) return;
+  const noPhotoTpl = !!(t && t.noPhoto);
+  const off = framePlainOn(t);
+  const b1 = $('btnPhotoOff'), b2 = $('btnHandwrite'), hint = $('framePlainHint');
+  if (b1) {
+    b1.classList.toggle('on', off);
+    b1.setAttribute('aria-checked', String(off));
+    b1.disabled = noPhotoTpl;
+    b1.textContent = noPhotoTpl ? '📝 사진 칸 없음 · 무지 외각 틀' : '📝 사진 칸 숨김 · 무지 글자 전용';
+  }
+  const hw = off && !!state.pop.handwrite;
+  if (b2) { b2.hidden = !off; b2.classList.toggle('on', hw); b2.setAttribute('aria-checked', String(hw)); }
+  if (hint) {
+    hint.textContent = noPhotoTpl
+      ? '이 틀은 가운데 사진 칸이 없습니다. 글자를 크게 채우거나 [🖊️ 손글씨 빈 용지]로 외각만 남겨 인쇄하세요.'
+      : off ? '가운데 사진 없이 글자만 크게 — 사진을 바꿔도 이 틀은 사진을 그리지 않습니다.'
+      : '사진을 넣어 출력하거나, 한 번 눌러 사진 칸을 숨기고 글자만 크게 채울 수 있습니다.';
+  }
+}
+function togglePhotoOff() {
+  if (!state.pop) return;
+  const t = templateById(state.pop.templateId);
+  if (!isFrameTemplate(t)) return;
+  if (t && t.noPhoto) { toast('이 틀은 사진 칸이 없는 무지·외각 틀입니다.'); return; }
+  state.pop.photoOff = !state.pop.photoOff;
+  if (!state.pop.photoOff) state.pop.handwrite = false;
+  syncFramePlainUi(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(state.pop.photoOff ? '사진 칸을 숨겼습니다 — 가운데 글자만 크게 채웁니다.' : '사진 칸을 다시 보여 줍니다.');
+}
+function toggleHandwrite() {
+  if (!state.pop) return;
+  const t = templateById(state.pop.templateId);
+  if (!isFrameTemplate(t)) return;
+  if (!framePlainOn(t)) { toast('먼저 [📝 사진 칸 숨김 · 무지 글자 전용]을 켜 주세요.'); return; }
+  state.pop.handwrite = !state.pop.handwrite;
+  syncFramePlainUi(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(state.pop.handwrite ? '손글씨 빈 용지 — 외각 이미지만 남깁니다.' : '글자·가격을 다시 표시합니다.');
 }
 
 function selectTemplate(id) {
   state.pop.templateId = id;
   const t = templateById(id);
+  if (t && !isFrameTemplate(t)) { state.pop.photoOff = false; state.pop.handwrite = false; }
+  /* 사진 칸 숨김이 꺼진 일반 프레임으로 갈 때는 손글씨 빈 용지도 함께 해제 */
+  if (t && isFrameTemplate(t) && !t.noPhoto && !state.pop.photoOff) state.pop.handwrite = false;
   if (t && !tplInCat(t, tplCat)) {
     tplCat = 'all';
     buildTemplateCards();
@@ -597,6 +665,7 @@ function selectTemplate(id) {
     b.classList.toggle('on', b.dataset.tpl === id);
   });
   syncBlankSwatches();
+  syncFramePlainUi();
   renderPreview();
   window.dispatchEvent(new CustomEvent('mps:pop-changed'));
 }
@@ -1464,6 +1533,8 @@ function popData() {
     style: state.pop.style, event: state.pop.event,
     palette: state.pop.palette || null,
     stickers: Array.isArray(state.pop.stickers) ? state.pop.stickers.map((x) => ({ ...x })) : [],
+    /* v3.6 — 무지·외각(사진 칸 숨김 · 글자 전용) / 손글씨 빈 용지 */
+    photoOff: !!state.pop.photoOff, handwrite: !!state.pop.handwrite,
     /* v3.3 — 무지틀 맞춤 AI 배경(런타임 전용, 서버 작업실 JSON 에는 안 들어감) */
     blankBgImg: (state.blankBg && state.blankBg.img) || null,
     blankBgOpacity: state.blankBg ? state.blankBg.opacity : 0.7,
@@ -1476,6 +1547,7 @@ function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
     state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers,
+    !!p.photoOff, !!p.handwrite,
     state.blankBg ? [state.blankBg.url, state.blankBg.opacity, state.blankBg.img ? state.blankBg.img.src : ''] : null]);
 }
 
@@ -1782,6 +1854,7 @@ function bulkDesignSig() {
   return JSON.stringify([
     p.templateId, p.style || null, p.stickers || [], p.period || '', p.note || '',
     !!state.showPct, p.event || null, state.name || '', p.bgMode ? 1 : 0, p.bgStyle || 'margin', p.palette || null,
+    p.photoOff ? 1 : 0, p.handwrite ? 1 : 0,
     state.blankBg ? [state.blankBg.url || '', state.blankBg.opacity] : null,
   ]);
 }
@@ -1800,6 +1873,7 @@ function bulkStudioOpts() {
     style: p.style, event: p.event,
     stickers: Array.isArray(p.stickers) ? p.stickers.map((x) => ({ ...x })) : [],
     bgMode: !!p.bgMode, bgStyle: p.bgStyle || 'margin',
+    photoOff: !!p.photoOff, handwrite: !!p.handwrite,
     blankBgImg: state.blankBg ? state.blankBg.img : null,
     blankBgOpacity: state.blankBg ? state.blankBg.opacity : 0.7,
     fallbackImg: state.photo.img,
@@ -3442,6 +3516,10 @@ window.__mpstudio = {
   setTemplate: (id) => { if (!state.pop) return false; selectTemplate(id); return true; },
   setTplCat: (cat) => { setTplCat(cat); return tplCat; },
   setTplMonth: (m) => { setTplMonth(m); return tplMonth; },
+  /* v3.6 — 무지·외각(사진 칸 숨김) / 손글씨 빈 용지 (검수·자동화용) */
+  setPhotoOff: (v) => { if (!state.pop) return false; const t = templateById(state.pop.templateId); if (!isFrameTemplate(t)) return false; const on = !!v; if (t && t.noPhoto && !on) return false; state.pop.photoOff = on; if (!on) state.pop.handwrite = false; buildTemplateCards(); renderPreview(); refreshThumbs(); window.dispatchEvent(new CustomEvent('mps:pop-changed')); return state.pop.photoOff; },
+  setHandwrite: (v) => { if (!state.pop) return false; const t = templateById(state.pop.templateId); if (!isFrameTemplate(t) || !framePlainOn(t)) return false; state.pop.handwrite = !!v; syncFramePlainUi(); renderPreview(); refreshThumbs(); window.dispatchEvent(new CustomEvent('mps:pop-changed')); return state.pop.handwrite; },
+  isFrameTemplate: (id) => isFrameTemplate(id ? templateById(id) : templateById(state.pop && state.pop.templateId)),
   setBlankSwatch: (i) => { applyBlankSwatch(Number(i)); return true; },
   gate: (action) => commercialGate(action),
   /* v3.4 — 엑셀 일괄·A4 분할 검수용 읽기 전용 조회 */

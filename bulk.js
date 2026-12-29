@@ -298,7 +298,8 @@ export async function renderOneRow(r, rowIndex, opts) {
   }
   let img = opts.fallbackImg || null;
   const src = photoFor(r.item);
-  if (src && opts.imageLoader) {
+  /* v3.6 — 무지·외각 틀(noPhoto)은 사진을 아예 쓰지 않는다 */
+  if (!tpl.noPhoto && src && opts.imageLoader) {
     try { const im = await opts.imageLoader(src); if (im) img = im; } catch (e) { /* fallback */ }
   }
   const c = document.createElement('canvas');
@@ -313,6 +314,8 @@ export async function renderOneRow(r, rowIndex, opts) {
     /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)을 전체 행에 그대로 */
     stickers: opts.stickers || [],
     bgMode: !!opts.bgMode, bgStyle: opts.bgStyle || 'margin',
+    /* v3.6 — 사진 칸 숨김(무지 글자 전용) · 손글씨 빈 용지 */
+    photoOff: !!opts.photoOff, handwrite: !!opts.handwrite,
     blankBgImg: opts.blankBgImg || null, blankBgOpacity: opts.blankBgOpacity == null ? 0.7 : opts.blankBgOpacity,
   }, img);
   const enc = await encodeUnder1MB(c);
