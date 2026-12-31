@@ -12,7 +12,7 @@
  *     내 마트명·품목·가격만 바꿔 바로 저장·인쇄하면 된다(계정 작업실에 자동 저장).
  * ============================================================ */
 import { drawThumb } from '../pop.js';
-import { templateById } from '../registry.js';
+import { templateById, loadTemplates } from '../registry.js';
 
 const MART = '행복마트';
 
@@ -213,7 +213,46 @@ async function applySample(p, card) {
   if (paper) paper.scrollIntoView({ behavior: 'smooth', block: 'center' });
 }
 
+/* ── v3.7 1면(첫 화면) 실제 POP 미리보기 4장 — 외부 이미지 0, drawThumb 로 실시간 렌더 ── */
+const HERO_PICKS = ['s-fresh-green', 's-meat-red', 's-flash', 's-sea-blue'];
+
+function won(n) { return Number(n || 0).toLocaleString('ko-KR'); }
+
+async function buildHeroCard(p) {
+  const card = document.createElement('div');
+  card.className = 'hero-shot';
+  card.dataset.sample = p.id;
+  const cv = document.createElement('canvas');
+  cv.width = 300; cv.height = 400;
+  cv.setAttribute('role', 'img');
+  cv.setAttribute('aria-label', p.name + ' 샘플 POP 미리보기');
+  card.appendChild(cv);
+  const tag = document.createElement('span'); tag.className = 'tag';
+  tag.textContent = p.cat + ' · ' + (p.badge || p.name);
+  const b = document.createElement('b');
+  b.textContent = p.item + ' ' + won(p.sale) + '원' + (p.orig ? ' (정상 ' + won(p.orig) + '원)' : '');
+  const i = document.createElement('i');
+  i.textContent = p.spec || '';
+  card.appendChild(tag); card.appendChild(b); card.appendChild(i);
+  const img = await loadPhoto(p.photo);
+  try { drawThumb(cv, makePop(p), img, 300); } catch (e) { /* 캔버스 실패 시 글자만 */ }
+  card.dataset.ready = '1';
+  return card;
+}
+
+async function renderHeroGallery() {
+  const grid = document.querySelector('#heroGalleryGrid');
+  if (!grid) return;
+  /* 동적 틀 목록(data/pop-templates.json)을 먼저 받아야 샘플마다 제 틀(fresh·timesale…)로 그려진다 */
+  try { await loadTemplates(); } catch (e) { /* 무시 */ }
+  grid.textContent = '';
+  const picks = HERO_PICKS.map((id) => SAMPLES.find((s) => s.id === id)).filter(Boolean);
+  const cards = await Promise.all(picks.map((p) => buildHeroCard(p)));
+  cards.forEach((c) => grid.appendChild(c));
+}
+
 function boot() {
+  renderHeroGallery();
   if (!document.querySelector('#sampleGrid')) return;
   renderChips();
   renderGrid();

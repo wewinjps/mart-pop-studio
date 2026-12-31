@@ -618,7 +618,7 @@ function injectCss() {
   #mpStart .row{display:flex;gap:8px;flex-wrap:wrap}
   #mpStart button{border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:13px;cursor:pointer}
   #mpStart .go{background:#E11D2E;color:#fff;box-shadow:0 6px 16px rgba(225,29,46,.25)}
-  #mpStart .li{background:#fff;color:#14161C;border:1px solid #E7E3DC !important}
+  #mpStart .li{background:#fff;color:#14161C;border:1.5px solid #B8B0A4 !important}
   #mpStart small{display:block;margin-top:8px;font-size:11px;color:#79808F}
   #mpAcct{display:flex;align-items:center;gap:6px;border:1px solid #E7E3DC;background:#fff;border-radius:999px;padding:7px 12px;font-size:12.5px;font-weight:800;color:#14161C;cursor:pointer}
   #mpAcct{white-space:nowrap;flex:none}
@@ -631,9 +631,15 @@ function injectCss() {
   .mpBox h2{margin:0 0 6px;font-size:20px;letter-spacing:-.02em}
   .mpBox h3{margin:14px 0 4px;font-size:13px;letter-spacing:-.02em}
   .mpBox .sub{margin:0 0 12px;font-size:12.5px;color:#3B4250;line-height:1.55}
-  .mpBox label{display:block;font-size:12px;font-weight:800;margin:10px 0 5px;color:#14161C}
-  .mpBox input[type=text],.mpBox input[type=password],.mpBox input[type=email]{width:100%;border:1px solid #E7E3DC;border-radius:10px;padding:11px 12px;font-size:14px;background:#FFFDF9}
-  .mpBox .hint{font-size:11px;color:#79808F;margin:4px 0 0;line-height:1.5}
+  .mpBox label{display:block;font-size:13px;font-weight:800;margin:10px 0 5px;color:#14161C}
+  .mpBox input[type=text],.mpBox input[type=password],.mpBox input[type=email]{width:100%;height:48px;border:2px solid #7A7268;border-radius:11px;padding:0 13px;font-size:15px;color:#14161C;background:#FFFFFF;box-shadow:inset 0 0 0 1px rgba(20,22,28,.04);transition:border-color .15s, box-shadow .15s}
+  .mpBox input[type=text]:hover,.mpBox input[type=password]:hover,.mpBox input[type=email]:hover{border-color:#14161C}
+  .mpBox input[type=text]:focus,.mpBox input[type=password]:focus,.mpBox input[type=email]:focus{outline:0;border-color:#E11D2E;background:#FFFFFF;box-shadow:0 0 0 4px rgba(225,29,46,.16)}
+  .mpBox input::placeholder{color:#6B7280;opacity:1}
+  .mpBox .mpRecent{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:11.5px;color:#5B6270}
+  .mpBox .mpRecent button{border:1.5px solid #B8B0A4;background:#fff;border-radius:999px;padding:4px 10px;font-size:11.5px;font-weight:800;color:#14161C;cursor:pointer}
+  .mpBox .mpRecent button:hover{border-color:#E11D2E}
+  .mpBox .hint{font-size:11px;color:#5B6270;margin:4px 0 0;line-height:1.5}
   .mpBox .agree{display:flex;gap:8px;align-items:flex-start;margin:14px 0 6px;font-size:11.5px;color:#3B4250;line-height:1.5}
   .mpBox .agree input{margin-top:2px}
   .mpBox .agree a{color:#B31322;font-weight:800;text-decoration:none}
@@ -964,6 +970,8 @@ function koParticle(word) {
 function modal(onClose) {
   const mask = el('div', 'mpMask');
   const box = el('div', 'mpBox');
+  box.setAttribute('autocomplete', 'off');
+  mask.setAttribute('autocomplete', 'off');
   const x = el('button', 'mpX', '✕');
   x.type = 'button';
   const close = () => { mask.remove(); document.body.style.overflow = ''; if (onClose) onClose(); };
@@ -979,11 +987,15 @@ function modal(onClose) {
   return { mask, box, close };
 }
 
-/* 비밀번호 입력 + 표시/숨김 눈 버튼 */
+/* 비밀번호 입력 + 표시/숨김 눈 버튼 — v3.7: 브라우저 자동완성(같은 출처 다른 앱 20여 개) 차단 속성 */
 function pwField(id, autocomplete) {
   const wrap = el('div', 'mpPwWrap');
   const inp = el('input'); inp.type = 'password'; inp.id = id; inp.maxLength = 128;
-  inp.autocomplete = autocomplete || 'current-password';
+  inp.autocomplete = autocomplete || 'new-password';
+  inp.name = 'mp_' + id + '_' + Math.random().toString(36).slice(2, 8);
+  inp.setAttribute('data-lpignore', 'true');
+  inp.setAttribute('data-1p-ignore', 'true');
+  inp.setAttribute('data-form-type', 'other');
   const eye = el('button', 'mpEye', '👁'); eye.type = 'button';
   eye.setAttribute('aria-label', t('showPw')); eye.title = t('showPw');
   eye.onclick = () => {
@@ -1073,17 +1085,35 @@ function renderLogin(box, ctx) {
   box.appendChild(el('h2', null, t('loginTitle')));
   box.appendChild(el('p', 'sub', t('loginSub')));
 
+  /* v3.7 — 자동완성 찌꺼기 차단: 앱 전용 name · autocomplete=off · 비번관리자 무시 속성.
+     기억한 아이디는 입력칸 '값'으로 채우지 않고 작은 제안 칩으로만 보여 준다. */
   const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 254;
-  user.autocomplete = 'username'; user.setAttribute('autocapitalize', 'none');
+  user.name = 'mpLoginUser_' + Math.random().toString(36).slice(2, 8);
+  user.autocomplete = 'off'; user.setAttribute('autocapitalize', 'none');
+  user.setAttribute('autocorrect', 'off'); user.setAttribute('spellcheck', 'false');
+  user.setAttribute('data-lpignore', 'true'); user.setAttribute('data-1p-ignore', 'true');
+  user.setAttribute('data-form-type', 'other');
   user.placeholder = t('userOrEmail');
-  try { user.value = localStorage.getItem(REMEMBER_KEY) || ''; } catch {}
+  let remembered = '';
+  try { remembered = localStorage.getItem(REMEMBER_KEY) || ''; } catch {}
   box.appendChild(el('label', null, t('userOrEmail'))); box.appendChild(user);
+  if (remembered) {
+    const recentLbl = lang === 'ko' ? '최근 아이디' : (lang === 'ja' ? '最近のID' : 'Recent ID');
+    const chipRow = el('div', 'mpRecent'); chipRow.appendChild(el('span', null, recentLbl));
+    const chip = el('button', null, remembered); chip.type = 'button'; chip.id = 'mpRecentUser';
+    chip.onclick = () => { user.value = remembered; user.dispatchEvent(new Event('input')); user.focus(); };
+    chipRow.appendChild(chip);
+    box.appendChild(chipRow);
+  }
 
-  box.appendChild(el('label', null, t('pw'))); const pw = pwField('mpPw', 'current-password'); box.appendChild(pw.wrap);
+  box.appendChild(el('label', null, t('pw')));
+  const pw = pwField('mpPw', 'new-password');
+  pw.inp.placeholder = lang === 'ko' ? '비밀번호를 입력하세요' : (lang === 'ja' ? 'パスワードを入力' : 'Enter your password');
+  box.appendChild(pw.wrap);
 
   const remWrap = el('label', 'mpCheck');
   const rem = el('input'); rem.type = 'checkbox'; rem.id = 'mpRemember';
-  try { rem.checked = !!localStorage.getItem(REMEMBER_KEY); } catch {}
+  rem.checked = false;           // v3.7 — 기본 해제(자동 채움 0)
   remWrap.appendChild(rem); remWrap.appendChild(el('span', null, t('rememberId')));
   box.appendChild(remWrap);
 
@@ -1133,7 +1163,11 @@ function renderSignup(box, ctx) {
   /* ① 아이디 — 실시간 형식·중복 체크 */
   box.appendChild(el('label', null, t('user')));
   const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 20;
-  user.autocomplete = 'username'; user.setAttribute('autocapitalize', 'none'); user.placeholder = 'mymart01';
+  user.name = 'mpSignupUser_' + Math.random().toString(36).slice(2, 8);
+  user.autocomplete = 'off'; user.setAttribute('autocapitalize', 'none');
+  user.setAttribute('data-lpignore', 'true'); user.setAttribute('data-1p-ignore', 'true');
+  user.setAttribute('data-form-type', 'other');
+  user.placeholder = 'mymart01';
   box.appendChild(user);
   box.appendChild(el('p', 'hint', t('userHint')));
   const uChk = el('p', 'hint'); uChk.id = 'mpUserChk'; uChk.style.margin = '3px 0 0'; uChk.setAttribute('role', 'status');

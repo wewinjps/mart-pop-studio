@@ -5,7 +5,7 @@
  *    동안 TV/유튜브 광고처럼 4개 장면이 흐른 뒤 부드럽게 걷힌다.
  *      Scene 1 (0.0~2.4s)  딥 버건디·골드 빛줄기 + 로고 엠블럼 3D 리빌 + 「동네 마트의 특가 POP」
  *      Scene 2 (2.4~5.4s)  POP 카드 3장(노란 주간특가 · 레드카드 마감 · 신선 원산지) 스태거 등장 + 「1분이면 매대에 붙습니다」
- *      Scene 3 (5.4~8.2s)  카운터 롤업 52종 틀 · 5종 무지틀 · 43종 스티커 · 100g당 단위가격 자동 → 「신규 가입 3개월(90일) 무료!」
+ *      Scene 3 (5.4~8.2s)  카운터 롤업 103종 틀 · 14종 무지·외각틀 · 43종 스티커 · 100g당 단위가격 자동 → 「신규 가입 3개월(90일) 무료!」
  *      Scene 4 (8.2~10.0s) 최종 로고 락업 + 「지금 바로 시작하세요」 → 페이드아웃
  *
  *  · 순수 HTML/CSS + 자체 로고 이미지(icons/icon-512.png)만 사용 — 외부 영상·CDN·폰트 0, 무음(자동재생 차단 0)
@@ -90,8 +90,8 @@ const TEMPLATE = `
     <div class="mpi-kicker">MARTPOP PRO IN NUMBERS</div>
     <h2 class="mpi-h2">마트팝 프로의 <em>숫자</em></h2>
     <div class="mpi-stats">
-      <div class="mpi-stat"><b><span class="mpi-num" data-to="52">0</span><small>종</small></b><span>POP 틀</span></div>
-      <div class="mpi-stat"><b><span class="mpi-num" data-to="5">0</span><small>종</small></b><span>무지틀</span></div>
+      <div class="mpi-stat"><b><span class="mpi-num" data-to="103">0</span><small>종</small></b><span>POP 틀</span></div>
+      <div class="mpi-stat"><b><span class="mpi-num" data-to="14">0</span><small>종</small></b><span>무지·외각틀</span></div>
       <div class="mpi-stat"><b><span class="mpi-num" data-to="43">0</span><small>종</small></b><span>꾸미기 스티커</span></div>
       <div class="mpi-stat mpi-stat-auto"><b><span class="mpi-txt">100g당</span></b><span>단위가격 자동</span></div>
     </div>
