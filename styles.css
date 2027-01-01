@@ -1440,7 +1440,20 @@ body.vip-mode #btnTrial + .hint,
 body.vip-mode #screenLogin .form-card > .or,
 body.vip-mode #savedBox { display: none !important; }
 
+/* v3.7.2 — 지인(VIP) 전용 화면(?vip=1): 일반 광고 영역은 숨기고 지인 안내·입장만 크게 */
+body.vip-mode .hero-copy,
+body.vip-mode .hero-gallery,
+body.vip-mode .hero-stats,
+body.vip-mode .benefits { display: none !important; }
+
 .vip-panel { margin-top: 6px; display: grid; gap: 12px; }
+.vip-hero { padding: 14px 14px 12px; border: 2px solid #E0A63C; border-radius: 15px; background: linear-gradient(180deg, #FFF9EC, #FFF1D2); }
+.vip-hero-t { display: block; font-size: 19px; font-weight: 900; letter-spacing: -.02em; color: #5A3D06; margin-bottom: 8px; }
+.vip-rule { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 6px 0; }
+.vip-rule strong { display: inline-block; font-size: 15px; font-weight: 900; color: #14161C; background: #fff; border: 1.5px solid #D9A446; border-radius: 9px; padding: 3px 9px; white-space: nowrap; }
+.vip-rule span { font-size: 12.5px; font-weight: 700; color: #4A3A1C; line-height: 1.45; }
+.vip-approve { margin: 10px 0 0; padding-top: 9px; border-top: 1px dashed #D9B36A; font-size: 13px; font-weight: 900; color: #B31322; line-height: 1.5; }
+.vip-approve-sub { margin: 5px 0 0; font-size: 11.5px; font-weight: 600; color: #5A4A2A; line-height: 1.55; }
 .vip-head h3 { margin: 0 0 4px; font-size: 17px; letter-spacing: -.02em; }
 .vip-head .sub { margin: 0; font-size: 12.5px; color: var(--ink-2); line-height: 1.55; }
 .vip-step { border: 1px solid var(--line); border-radius: 14px; padding: 12px; background: #FFFDF9; }

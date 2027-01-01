@@ -1891,7 +1891,14 @@ export function initAdmin(o) {
   const api = {
     handleQuery() {
       const q = new URLSearchParams(location.search);
-      if (q.get('adm') === '1') openGate();
+      if (q.get('adm') === '1') { openGate(); return; }
+      /* v3.7.2 — 독립 admin.html 에서 /api/auth/passcode 인증을 마치고 넘어온 경우(#admin):
+         세션에 저장된 서버 관리자 토큰(2시간)이나 이 기기 관리자 기억(30일)이 있으면
+         PIN 을 다시 묻지 않고 바로 관리자 패널을 연다. 토큰이 없으면 평소처럼 PIN 게이트. */
+      if (location.hash === '#admin' || q.get('admin') === '1') {
+        if (adminServerToken() || adminTrusted()) { closeGate(); unlock(); }
+        else openGate();
+      }
     },
     tapBrand() { /* 실제 탭 처리는 위 이벤트에서 */ },
     openGate: () => openGate(),

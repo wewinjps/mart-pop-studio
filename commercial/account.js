@@ -57,11 +57,12 @@ const T = {
     tabLogin: '로그인',
     tabSignup: '간편가입',
     tabFind: '아이디·비번 찾기',
-    user: '① 아이디 (마트이름)',
-    userOrEmail: '아이디(마트이름) 또는 이메일',
+    user: '① 아이디',
+    userOrEmail: '아이디 또는 이메일',
     userHint: '한글·영문·숫자·기호 모두 사용 가능 (2~30자, 앞뒤 공백 자동 제거)',
     pw: '② 비밀번호',
-    pwHint: '8자 이상 (지인(VIP)은 전화번호 그대로)',
+    pwHint: '8자 이상',
+    vipLink: '🤝 지인(VIP) 링크로 오셨나요? →',
     pw2: '비밀번호 확인',
     userPh: '예: 그린마트, 행복마트#1, mymart_01',
     vipTitle: '🤝 지인(VIP)으로 이용하시나요?',
@@ -208,11 +209,12 @@ const T = {
     tabLogin: 'Log in',
     tabSignup: 'Quick sign-up',
     tabFind: 'Find ID/PW',
-    user: '① ID (store name)',
-    userOrEmail: 'ID (store name) or email',
+    user: '① ID',
+    userOrEmail: 'ID or email',
     userHint: 'Hangul, English, numbers or symbols — 2–30 characters (outer spaces trimmed)',
     pw: '② Password',
-    pwHint: '8 characters or more (VIP: phone number as is)',
+    pwHint: '8 characters or more',
+    vipLink: '🤝 Came via the VIP (friend) link? →',
     pw2: 'Confirm password',
     userPh: 'e.g. GreenMart, HappyMart#1, mymart_01',
     vipTitle: '🤝 Here as a VIP (friend) guest?',
@@ -357,11 +359,12 @@ const T = {
     tabLogin: 'ログイン',
     tabSignup: 'かんたん登録',
     tabFind: 'ID・PW探す',
-    user: '① ID（店名）',
-    userOrEmail: 'ID（店名）または メール',
+    user: '① ID',
+    userOrEmail: 'IDまたはメール',
     userHint: 'ハングル・英字・数字・記号すべて使用可能（2〜30文字、前後の空白は自動で除去）',
     pw: '② パスワード',
-    pwHint: '8文字以上（VIPは電話番号そのまま）',
+    pwHint: '8文字以上',
+    vipLink: '🤝 知人(VIP)リンクから来られましたか？ →',
     pw2: 'パスワード確認',
     userPh: '例: グリーンマート, ハッピーマート#1, mymart_01',
     vipTitle: '🤝 知人(VIP)としてご利用ですか？',
@@ -728,18 +731,8 @@ function injectCss() {
   .mpFindSec .hint{margin:0 0 8px}
   .mpFindSec button.mpGo{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px;font-weight:800;font-size:13px;background:#14161C;color:#fff;cursor:pointer}
   .mpFindSec button.mpGo.alt{background:#E11D2E}
-  .mpVipGuide{margin:0 0 12px;border:2px solid #F2C879;border-radius:13px;padding:11px 12px 10px;background:linear-gradient(180deg,#FFF9EC,#FFF2D4)}
-  .mpVipGuide .mpVipT{display:block;font-size:14px;font-weight:900;color:#7A4A00;letter-spacing:-.02em;margin-bottom:5px}
-  .mpVipGuide .vrow{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:baseline;margin:4px 0;font-size:12.5px;color:#3B2A08;line-height:1.4}
-  .mpVipGuide .vrow strong{font-weight:900;color:#14161C;background:#FFF;border:1px solid #E5C17A;border-radius:7px;padding:1px 7px;white-space:nowrap}
-  .mpVipGuide .vrow em{font-style:normal;color:#6B5330;font-size:11.5px}
-  .mpVipGuide .vhow{margin:6px 0 0 !important;font-size:12.5px;font-weight:900;color:#B31322;line-height:1.45}
-  .mpVipGuide .vdiff{margin:7px 0 0;padding-top:6px;border-top:1px dashed #E0BB78;font-size:11.5px;line-height:1.55;color:#4A3A1C}
-  .mpVipGuide .vdiff div{margin:1px 0}
-  .mpVipGuide .vbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
-  .mpVipGuide .vbtns button{border:1.5px solid #B8862B;background:#FFF;color:#5A3D06;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer}
-  .mpVipGuide .vbtns button:hover{background:#FFF9EC;border-color:#8A5A12}
-  .mpVipGuide .vbtns a{font-size:11.5px;font-weight:800;color:#8A5A12;text-decoration:underline;cursor:pointer}
+  .mpVipLine{margin:-4px 0 12px;text-align:right;line-height:1.4}
+  .mpVipLine a{font-size:11.5px;font-weight:700;color:#8A5A12;text-decoration:underline;text-underline-offset:2px;cursor:pointer}
   .mpRcCode{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:.06em;text-align:center;padding:16px 10px;border-radius:12px;background:#14161C;color:#fff;margin:8px 0 10px;user-select:all;word-break:break-all}
   .mpRcCopy,.mpRcDone{display:block;width:100%;border-radius:10px;padding:11px;font-weight:800;font-size:13px;cursor:pointer;margin-top:8px}
   .mpRcCopy{border:1px solid #14161C;background:#fff;color:#14161C}
@@ -1122,38 +1115,14 @@ function showRecoveryCode(code, opts = {}) {
 }
 
 /* ── 탭형 가입/로그인/찾기 모달 ─────────────────────────── */
-/* ── 지인(VIP) 안내 박스 — 로그인·간편가입 탭 양쪽 상단에 보여 준다 ── */
-function vipGuide(ctx, mode) {
-  const box = el('div', 'mpVipGuide'); box.id = 'mpVipGuide';
-  box.setAttribute('role', 'note'); box.setAttribute('aria-label', t('vipTitle'));
-  box.appendChild(el('b', 'mpVipT', t('vipTitle')));
-  const r1 = el('div', 'vrow');
-  r1.appendChild(el('strong', null, t('vipIdLabel')));
-  r1.appendChild(el('em', null, t('vipIdEx')));
-  box.appendChild(r1);
-  const r2 = el('div', 'vrow');
-  r2.appendChild(el('strong', null, t('vipPwLabel')));
-  r2.appendChild(el('em', null, t('vipPwEx')));
-  box.appendChild(r2);
-  box.appendChild(el('p', 'vhow', t('vipHow')));
-  const d = el('div', 'vdiff');
-  d.appendChild(el('div', null, '· ' + t('vipDiffGeneral')));
-  d.appendChild(el('div', null, '· ' + t('vipDiffVip')));
-  box.appendChild(d);
-  const btns = el('div', 'vbtns');
-  if (mode === 'signup') {
-    const b = el('button', null, t('vipGoLogin')); b.type = 'button'; b.id = 'mpVipLoginBtn';
-    b.onclick = () => ctx.switchTab('login');
-    btns.appendChild(b);
-  } else {
-    const b = el('button', null, t('vipGoSignup')); b.type = 'button'; b.id = 'mpVipSignupBtn';
-    b.onclick = () => ctx.switchTab('signup');
-    btns.appendChild(b);
-  }
-  const a = el('a', null, t('vipRequest')); a.href = '?vip=1'; a.id = 'mpVipReqLink';
-  btns.appendChild(a);
-  box.appendChild(btns);
-  return box;
+/* ── v3.7.2 · 일반 화면에는 지인(VIP) 안내 박스 없이 작은 1줄 링크만 (지인 전용은 ?vip=1 화면에서 크게 안내) ──
+ * 일반 가입·로그인은 자신이 원하는 대로 자유롭게 아이디·비밀번호를 정한다. */
+function vipLinkLine() {
+  const p = el('p', 'mpVipLine');
+  const a = el('a', null, t('vipLink'));
+  a.href = '?vip=1'; a.id = 'mpVipLink';
+  p.appendChild(a);
+  return p;
 }
 
 /* 관리자 PIN — 서버 확인 후 앱(app.js → admin.js)의 관리자 패널을 연다.
@@ -1233,7 +1202,7 @@ function openAuth(mode = 'signup', opts = {}) {
 function renderLogin(box, ctx) {
   box.appendChild(el('h2', null, t('loginTitle')));
   box.appendChild(el('p', 'sub', t('loginSub')));
-  box.appendChild(vipGuide(ctx, 'login'));
+  box.appendChild(vipLinkLine());
 
   /* v3.7 — 자동완성 찌꺼기 차단: 앱 전용 name · autocomplete=off · 비번관리자 무시 속성.
      기억한 아이디는 입력칸 '값'으로 채우지 않고 작은 제안 칩으로만 보여 준다. */
@@ -1243,7 +1212,7 @@ function renderLogin(box, ctx) {
   user.setAttribute('autocorrect', 'off'); user.setAttribute('spellcheck', 'false');
   user.setAttribute('data-lpignore', 'true'); user.setAttribute('data-1p-ignore', 'true');
   user.setAttribute('data-form-type', 'other');
-  user.placeholder = t('userOrEmail');
+  user.placeholder = t('userPh');
   if (ctx.form.user) user.value = ctx.form.user;
   user.addEventListener('input', () => { ctx.form.user = user.value; });
   let remembered = '';
@@ -1330,7 +1299,7 @@ function renderLogin(box, ctx) {
 function renderSignup(box, ctx) {
   box.appendChild(el('h2', null, t('signupTitle')));
   box.appendChild(el('p', 'sub', t('signupSub')));
-  box.appendChild(vipGuide(ctx, 'signup'));
+  box.appendChild(vipLinkLine());
 
   /* ① 아이디 — 실시간 형식·중복 체크 (한글·영문·숫자·기호 모두 허용 · 2~30자) */
   box.appendChild(el('label', null, t('user')));

@@ -323,6 +323,8 @@ function autoBoot() {
   const p = query();
   const force = p.get('intro') === '1';
   if (p.get('adm') === '1' && !force) return;      /* 관리자(?adm=1) 진입은 가리지 않는다 */
+  if (location.hash === '#admin' && !force) return; /* v3.7.2 — 독립 admin.html 인증 후 넘어온 관리자 패널(#admin)도 바로 연다 */
+  if (p.get('vip') === '1' && !force) return;      /* v3.7.2 — 지인(VIP) 전용 링크(?vip=1)는 인트로 없이 바로 지인 화면 */
   if (p.get('reset_token') && !force) return;      /* 비밀번호 재설정 링크도 바로 */
   play({ force });
 }

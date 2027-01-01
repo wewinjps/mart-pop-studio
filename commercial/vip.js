@@ -21,8 +21,8 @@ const MART_KEY = 'mps.vip.mart';
 
 const STATUS_TEXT = {
   none: '아직 신청 전',
-  pending: '⏳ 승인 대기 중',
-  approved: '✅ 승인 완료 — 아래에서 로그인하세요',
+  pending: '⏳ 승인 대기 중 — 관리자 승인 절차를 거친 뒤 사용하실 수 있습니다',
+  approved: '✅ 승인 완료 — 아래에서 마트이름·전화번호로 입장하세요',
   rejected: '❌ 반려됨 — 운영진에 문의해 주세요',
   suspended: '⛔ 이용 정지 — 운영진에 문의해 주세요',
 };
@@ -38,11 +38,34 @@ const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
 const digits = (s) => String(s || '').replace(/\D/g, '');
 
+/* v3.7.2 — 지인(VIP) 화면의 비밀번호 칸에 관리자 PIN 을 넣으면 서버 /api/auth/passcode 로 확인해
+   app.js → admin.js pinUnlock() 으로 즉시 관리자 패널을 연다. PIN 원문·힌트는 코드에 없다. */
+const looksLikeAdminCode = (s) => {
+  const v = String(s == null ? '' : s).trim();
+  return v.length >= 4 && v.length <= 12 && /^[0-9]+$/.test(v);
+};
+const isPhoneShape = (s) => {
+  const raw = String(s == null ? '' : s).trim();
+  if (!raw || !/^[0-9()+\-.\s]{9,20}$/.test(raw)) return false;
+  const d = raw.replace(/\D/g, '');
+  return d.length >= 9 && d.length <= 11;
+};
+async function tryAdminPin(pw) {
+  const q = String(pw == null ? '' : pw).trim();
+  if (!q) return false;
+  const fn = window.__mpstudio && window.__mpstudio.adminPinUnlock;
+  if (typeof fn !== 'function') return false;
+  try { return !!(await fn(q)); } catch (e) { return false; }
+}
+
 const VIP_HTML = `
   <div class="vip-panel" id="vipPanel">
-    <div class="vip-head">
-      <h3>🏪 승인 마트 전용 입장</h3>
-      <p class="sub">관리자 <b>승인을 받은 마트</b>만 이용합니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 103종 · 꾸미기 스티커 43종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 씁니다.</p>
+    <div class="vip-hero" id="vipGuide" role="note" aria-label="지인(VIP) 무료 모드 안내">
+      <b class="vip-hero-t">🤝 지인(VIP) 무료 모드</b>
+      <div class="vip-rule"><strong>아이디 = 마트이름</strong><span>한글·영문·숫자·기호 모두 사용 가능</span></div>
+      <div class="vip-rule"><strong>비밀번호 = 전화번호</strong><span>예: 010-1234-5678 또는 01012345678 숫자만</span></div>
+      <p class="vip-approve">※ 지인 모드는 관리자 승인 절차를 거친 뒤 사용하실 수 있습니다.</p>
+      <p class="vip-approve-sub">승인 대기 중에는 <b>승인 대기 중</b>으로 표시되고, 승인이 끝나면 아래 ②에서 바로 입장할 수 있습니다. 반려·정지된 마트는 운영진에 문의해 주세요.</p>
     </div>
 
     <div class="vip-step" id="vipReqStep">
@@ -52,7 +75,7 @@ const VIP_HTML = `
           <div class="mini"><label for="vpReqMart">마트명</label><input id="vpReqMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
           <div class="mini"><label for="vpReqPhone">연락처 (앞으로 비밀번호로 씁니다)</label><input id="vpReqPhone" class="in" type="tel" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="off"></div>
         </div>
-        <button class="btn btn-dark btn-block vip-go" id="vpReqBtn" type="button">승인 요청 보내기</button>
+        <button class="btn btn-dark btn-block vip-go" id="vpReqBtn" type="submit">승인 요청 보내기</button>
       </form>
       <div class="vip-status-row">
         <span class="vip-badge" id="vpStatusBadge" data-status="none" role="status">아직 신청 전</span>
@@ -62,15 +85,15 @@ const VIP_HTML = `
     </div>
 
     <div class="vip-step" id="vipGoStep">
-      <b class="vip-step-t">② 승인된 마트 <em>로그인</em> <small>마트명 · 전화번호 2칸</small></b>
+      <b class="vip-step-t">② 승인된 마트 <em>로그인</em> <small>마트이름 · 전화번호 2칸</small></b>
       <form id="vpGo" class="vip-form" autocomplete="off" novalidate>
         <div class="req-grid two">
-          <div class="mini"><label for="vpMart">마트명 (아이디)</label><input id="vpMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
+          <div class="mini"><label for="vpMart">마트이름 (아이디)</label><input id="vpMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
           <div class="mini"><label for="vpPhone">전화번호 (비밀번호)</label><input id="vpPhone" class="in" type="password" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="new-password"></div>
         </div>
-        <button class="btn btn-primary btn-block vip-go" id="vpGoBtn" type="button">입장</button>
+        <button class="btn btn-primary btn-block vip-go" id="vpGoBtn" type="submit">입장</button>
       </form>
-      <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다.</p>
+      <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 103종 · 꾸미기 스티커 43종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 무료 이용합니다.</p>
       <div class="msg" id="vpGoMsg" role="alert"></div>
     </div>
   </div>
@@ -124,8 +147,8 @@ async function checkStatus(martName, quiet) {
       const st = String(r.data.status || 'none');
       setBadge(st);
       if (!quiet) {
-        if (st === 'pending') say('vpReqMsg', 'ok', '관리자 승인을 기다리고 있습니다. 승인되면 아래에서 로그인할 수 있습니다.');
-        else if (st === 'approved') say('vpReqMsg', 'ok', '승인이 완료되었습니다. 아래 ②에서 마트명·전화번호로 입장하세요.');
+        if (st === 'pending') say('vpReqMsg', 'ok', '관리자 승인 절차를 거친 뒤 사용하실 수 있습니다. 승인되면 아래 ②에서 마트이름·전화번호로 입장하세요.');
+        else if (st === 'approved') say('vpReqMsg', 'ok', '승인이 완료되었습니다. 아래 ②에서 마트이름·전화번호로 입장하세요.');
         else if (st === 'rejected') say('vpReqMsg', 'err', '신청이 반려되었습니다. 운영진에 문의해 주세요.');
         else if (st === 'suspended') say('vpReqMsg', 'err', '이용이 정지된 마트입니다. 운영진에 문의해 주세요.');
         else say('vpReqMsg', '', '아직 이 마트명으로 신청한 기록이 없습니다.');
@@ -170,10 +193,31 @@ async function submitRequest() {
 /* ② 승인 후 로그인 — 마트명(아이디) · 전화번호(비밀번호) 2칸 → 기존 상용화와 같은 세션(mps.token) */
 async function submitLogin() {
   const name = clean($('vpMart') && $('vpMart').value);
-  const ph = digits($('vpPhone') && $('vpPhone').value);
+  const rawPw = String(($('vpPhone') && $('vpPhone').value) || '').trim();
+  const ph = digits(rawPw);
+  const phoneShape = isPhoneShape(rawPw);
+  const btn = $('vpGoBtn');
+
+  /* ① 관리자 PIN — 전화번호 모양(9~11자리)이 아닌 숫자 4~12자리면 서버 확인 후 즉시 관리자 패널.
+     (지인 전화번호 입력을 관리자 시도로 세지 않도록 전화번호 모양은 관리자 확인을 건너뛴다) */
+  if (looksLikeAdminCode(rawPw) && !phoneShape) {
+    if (btn) btn.disabled = true;
+    say('vpGoMsg', '', '확인 중…');
+    let okAdmin = false;
+    try { okAdmin = await tryAdminPin(rawPw); } finally { if (btn) btn.disabled = false; }
+    if (okAdmin) {
+      if ($('vpPhone')) $('vpPhone').value = '';
+      say('vpGoMsg', 'ok', '관리자 패널을 엽니다…');
+      return;
+    }
+    if (name.length < 2) {
+      say('vpGoMsg', 'err', '관리자 비밀번호(PIN)가 맞지 않습니다. 마트이름·전화번호로 입장하거나 다시 확인해 주세요.');
+      return;
+    }
+  }
+
   if (name.length < 2) { say('vpGoMsg', 'err', '마트명을 입력해 주세요.'); if ($('vpMart')) $('vpMart').focus(); return; }
   if (ph.length < 9 || ph.length > 11) { say('vpGoMsg', 'err', '신청 때 적은 전화번호(숫자 9~11자리)를 입력해 주세요.'); if ($('vpPhone')) $('vpPhone').focus(); return; }
-  const btn = $('vpGoBtn');
   if (btn) btn.disabled = true;
   say('vpGoMsg', '', '확인 중…');
   try {
@@ -211,9 +255,12 @@ let wired = false;
 function wire() {
   if (wired) return;
   wired = true;
-  $('vpReqBtn')?.addEventListener('click', submitRequest);
+  /* v3.7.2 — 폼 제출(submit)로 받는다: 모바일 브라우저에서 입력칸 Enter 를 누르면
+     폼의 submit 버튼으로 암시적 제출이 일어나 submitLogin/submitRequest 가 실행된다.
+     (버튼 클릭도 submit 을 타므로 click 핸들러를 따로 달지 않는다 — 중복 호출 0) */
+  $('vpReq')?.addEventListener('submit', (e) => { e.preventDefault(); submitRequest(); });
+  $('vpGo')?.addEventListener('submit', (e) => { e.preventDefault(); submitLogin(); });
   $('vpStatusBtn')?.addEventListener('click', () => checkStatus(($('vpReqMart') && $('vpReqMart').value) || recalledMart()));
-  $('vpGoBtn')?.addEventListener('click', submitLogin);
   ['vpReqMart', 'vpReqPhone'].forEach((id) => $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitRequest(); } }));
   ['vpMart', 'vpPhone'].forEach((id) => $(id)?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); submitLogin(); } }));
   /* 연락처 입력 도우미 — 숫자만 남기고 휴대폰 형식 010-1234-5678 로 보기 좋게 */
@@ -230,13 +277,13 @@ export function injectVipEntry() {
   const mount = $('legacyUnionMount');
   if (mount && !$('vipPanel')) mount.innerHTML = VIP_HTML;
 
-  /* 상용화 앞페이지 문구(회원가입·3개월 무료)는 이 화면에서 숨기고 승인 마트 전용 안내로 바꾼다 */
+  /* 상용화 앞페이지 문구(회원가입·3개월 무료)는 이 화면에서 숨기고 지인(VIP) 전용 안내로 바꾼다 */
   const card = document.querySelector('#screenLogin .form-card');
   if (card) {
     const h2 = card.querySelector('h2');
-    if (h2) h2.textContent = '승인 마트 전용 입장';
+    if (h2) h2.textContent = '지인(VIP) 전용 입장';
     const sub = card.querySelector(':scope > .sub');
-    if (sub) sub.textContent = '관리자 승인을 받은 마트만 이용합니다. 처음이면 마트명·연락처로 승인 요청을 보내고, 승인 후에는 마트명·전화번호로 입장하세요.';
+    if (sub) sub.textContent = '지인 전용 링크로 오셨습니다. 아래 안내대로 마트이름(아이디)·전화번호(비밀번호)로 입장하거나, 처음이면 승인 요청을 보내 주세요.';
   }
 
   wire();
