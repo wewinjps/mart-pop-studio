@@ -16,8 +16,7 @@ import { allTemplates } from '../registry.js';
 import { STICKER_MAP } from '../stickers.js';
 import { generateBlankImage } from './blank-ai.js';
 
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
 const HISTORY_TURNS = 6;
 

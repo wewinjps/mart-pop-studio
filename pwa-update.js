@@ -182,7 +182,7 @@
    *  ① window.__busyUpdating = true           — 앱이 직접 '지금 작업 중'을 알린다
    *  ② window.__pwaBusyCount > 0 / window.__activeRequests > 0 — 진행 중 요청 수
    *  ③ body[data-busy="1"] · .is-busy · .streaming · html[data-busy="1"] — 화면이 작업 중 표시
-   *  ④ 진행 중인 fetch 중 onrender.com · railway.app · /api/ · chat/completions · stream 이 하나라도 있으면 작업 중으로 본다
+   *  ④ 진행 중인 fetch 중 onrender.com · /api/ · chat/completions · stream 이 하나라도 있으면 작업 중으로 본다
    *  「업데이트 받기」를 누른 뒤에도 작업이 끝나는 순간까지 기다렸다가 적용한다.
    */
   var busyFetch = 0;
@@ -191,7 +191,7 @@
     try {
       var u = String(url || "");
       if (/version\.json|pwa-update\.js|sw\.js|manifest/.test(u)) return false;
-      return /onrender\.com|railway\.app|\/api\/|chat\/completions|stream/i.test(u);
+      return /onrender\.com|\/api\/|chat\/completions|stream/i.test(u);
     } catch (e) { return false; }
   }
   try {

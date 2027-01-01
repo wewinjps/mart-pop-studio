@@ -15,8 +15,7 @@
  *  · 상용화 기본 URL(/) 에서는 이 파일이 아무것도 주입하지 않는다.
  * ============================================================ */
 
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
 const MART_KEY = 'mps.vip.mart';
 

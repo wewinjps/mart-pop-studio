@@ -5,7 +5,7 @@
  *      utm_source · utm_medium · utm_campaign · utm_content · service · job_id · factory_id
  *      (개인정보 없음 — 이메일·전화번호·주민번호 모양의 값은 통째로 버린다)
  *   ② 같은 세션에서 visit · landing_view 비콘을 페이지당 1회만 보낸다
- *      → POST https://donjul-scanner-api-production-2cbc4933.up.railway.app/api/funnel/event (2026-12-30 임시 백엔드 · Render 복귀 시 https://donjul-api.onrender.com)
+ *      → POST https://donjul-api.onrender.com/api/funnel/event 
  *      (실패해도 페이지 동작에는 어떤 영향도 없다 — 조용히 무시)
  *   ③ 회원가입 요청(js/auth.js register)이 보관된 attribution 을 body 에 함께 보낸다.
  *
@@ -15,8 +15,7 @@
  */
 (function (global) {
   "use strict";
-  /* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-  var API = "https://donjul-scanner-api-production-2cbc4933.up.railway.app/api/funnel/event";
+  var API = "https://donjul-api.onrender.com/api/funnel/event";
   var ATTR_KEY = "cpt.attr.v1";
   var BEACON_KEY = "cpt.beacon.v1";
   var FIELDS = ["utm_source", "utm_medium", "utm_campaign", "utm_content", "service", "job_id", "factory_id"];

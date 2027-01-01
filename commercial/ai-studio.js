@@ -9,8 +9,7 @@
  *   키는 서버에만 있고, 서버가 무료 모델 사슬 → 규칙 폴백 순으로 답한다.
  *   응답의 engine 이 "rule" 이면 AI가 아니라 규칙 엔진이 만든 것이라고 화면에 밝힌다.
  * ============================================================ */
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const API = 'https://donjul-api.onrender.com';
 const token = () => { try { return localStorage.getItem('mps.token') || ''; } catch { return ''; } };
 const qs = (s) => document.querySelector(s);
 const toast = (m) => { const b = window.__mpstudio; if (b && b.toast) b.toast(m); };

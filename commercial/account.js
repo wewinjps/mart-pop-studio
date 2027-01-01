@@ -1,7 +1,7 @@
 /* ============================================================
  * 마트팝 프로 — 3개월(90일) 무료 시작(회원) · 내 보관함 · 요금제 안내
  * 2026-12-17 최초 · 2026-12-27 요금 개편(월 9,900 · 연 108,900) + 간편가입 + 아이디/비밀번호 찾기
- * 계정은 https://donjul-scanner-api-production-2cbc4933.up.railway.app 의 martpop_* 전용 테이블(2026-12-30 임시 백엔드 · 2027-01-01 Render 복귀: https://donjul-api.onrender.com)
+ * 계정은 https://donjul-api.onrender.com 의 martpop_* 전용 테이블
  *
  * 이 파일이 하는 일
  *   ① 첫 화면에 "🎁 신규 가입 3개월(90일) 무료" 카드 — 막지 않고 권한다
@@ -23,8 +23,7 @@
 import { detectLocale, detectCurrency, formatMoney, setLocale, setCurrency } from './i18n.js';
 import { BILLING_CONFIG, computeBillingState, billingReady, checkoutHref, readPreviewParam } from './billing-config.js';
 
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
 const REMEMBER_KEY = 'mps.remember';
 const REF = (new URLSearchParams(location.search).get('ref') || '').slice(0, 32);

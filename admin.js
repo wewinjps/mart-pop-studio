@@ -520,8 +520,7 @@ function renderAll() {
  *   · 관리자 서명 토큰(X-Admin-Token, 2시간) 으로만 조회 · 무인증 403
  *   · 비밀번호·해시·솔트는 서버가 돌려주지 않는다. 실제 결제·청구 0건(2027-01-02 PG 오픈 예정).
  * ────────────────────────────────────────────────────────────────────────── */
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const MP_API_BASE = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const MP_API_BASE = 'https://donjul-api.onrender.com';
 const TOK_KEY = 'cpt.adm.tok.v1';
 let SUB_DATA = null;
 let subsLoading = false;

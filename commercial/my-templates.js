@@ -25,8 +25,7 @@
  *   안전: 서버가 준 문자열은 textContent 로만 넣는다(XSS 0). 썸네일은 지금 캔버스를
  *        112×149 JPEG 로 줄여 만든다(작은 base64 · 서버는 JPEG data URL 만 받는다).
  * ============================================================ */
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const API = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app';
+const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
 const MAX_TPL = 30;
 const STRIP_MAX = 8;

@@ -11,8 +11,7 @@ import { loadRemote } from './images.js';
 
 const POLL_RE = /(^|\.)pollinations\.ai$/i;
 /* 2026-12-16 업그레이드 — 캡틴과 같은 무료 이미지 게이트웨이(donjul-api)를 먼저 쓰고, 안 되면 기존 Pollinations 무키 경로로 물러선다. */
-/* 2026-12-30 임시 백엔드(Railway Trial·0원) — 2027-01-01 Render 복귀 시 원복: https://donjul-api.onrender.com */
-const AI_IMG_GATEWAY = 'https://donjul-scanner-api-production-2cbc4933.up.railway.app/api/image/generate';
+const AI_IMG_GATEWAY = 'https://donjul-api.onrender.com/api/image/generate';
 const AI_IMG_TOKEN = 'FklXY-saxtpIB4tanzAVCmU1';
 
 function promptFromUrl(url) {
