@@ -140,3 +140,83 @@ export function loadRemote(url) {
 export function googleImagesUrl(q) {
   return `https://www.google.com/search?tbm=isch&q=${encodeURIComponent(q)}`;
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.5 · 추천 후보 사진 (0원 · 키 불필요)
+ *   · Wikimedia Commons REST 검색(access-control-allow-origin: *) → 진짜 실사 사진
+ *   · 사진 주소는 Special:FilePath?width= — thumb.wikimedia.org 로 넘겨받아 CORS 통과
+ *   · 죽은 URL 이 나오지 않도록 File: 네임스페이스의 jpg/png 파일만 고른다
+ * ══════════════════════════════════════════════════════════════════════ */
+const COMMONS_SEARCH = 'https://commons.wikimedia.org/w/rest.php/v1/search/page';
+
+/* 품목 한글 이름 → 위키백과(영문) 검색어 — 한국어 검색 결과가 적을 때 한 번 더 */
+const ITEM_QUERY_EN = {
+  '사과': 'apple fruit', '딸기': 'strawberry', '샤인머스캣': 'shine muscat grapes', '수박': 'watermelon',
+  '감귤': 'tangerine', '바나나': 'banana', '대추방울토마토': 'cherry tomato', '오이': 'cucumber',
+  '대파': 'green onion', '감자': 'potato', '양파': 'onion', '애호박': 'zucchini',
+  '한우 등심': 'beef sirloin', '삼겹살': 'pork belly', '계란': 'eggs', '고등어': 'mackerel',
+  '우유': 'milk', '목살': 'pork neck', '닭고기': 'chicken', '돼지고기': 'pork', '소고기': 'beef',
+  '쌀': 'rice grains', '배추': 'napa cabbage', '무': 'radish', '시금치': 'spinach', '상추': 'lettuce',
+};
+
+export function commonsPhotoUrl(fileName, width = 640) {
+  const clean = String(fileName || '').replace(/^File:/i, '').replace(/ /g, '_');
+  const w = Math.max(240, Math.min(1600, Number(width) || 640));
+  return `https://commons.wikimedia.org/wiki/Special:FilePath/${encodeURIComponent(clean)}?width=${w}`;
+}
+
+/* 위키미디어 썸네일 주소(thumb.wikimedia.org)의 폭만 바꾼다 — 이 호스트가 CORS(ACAO *)를 보내
+   crossOrigin 캔버스 반영(applyCandidate)까지 막힘 없이 된다.
+   ※ 위키는 표준 폭 버킷(120·500·960·1280·1920…)만 바로 생성해 준다 → 500(썸네일) / 1280(적용) 사용 */
+function thumbAt(thumbUrl, width) {
+  if (!thumbUrl) return '';
+  try {
+    const u = new URL(thumbUrl);
+    u.search = '';
+    u.pathname = u.pathname.replace(/\/\d+px-/, `/${width}px-`);
+    return u.toString();
+  } catch (e) { return String(thumbUrl).split('?')[0]; }
+}
+
+function prettyFileTitle(t) {
+  return String(t || '').replace(/^File:/i, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ').trim().slice(0, 30);
+}
+
+/* 실사 후보 목록: [{title, thumb, url, source:'wikimedia', license}] */
+export async function searchCommonsCandidates(query, limit = 6) {
+  const q0 = String(query || '').trim();
+  if (!q0) return [];
+  const qs = [q0];
+  const en = ITEM_QUERY_EN[q0] || ITEM_QUERY_EN[q0.replace(/\s+/g, '')];
+  if (en) qs.push(en);
+  const out = [];
+  const seen = new Set();
+  for (let qi = 0; qi < qs.length; qi++) {
+    const q = qs[qi];
+    /* 첫 쿼리(한글)는 절반만, 나머지는 영문 쿼리로 채워 — 삼겹살→'pork belly' 처럼 더 어울리는 실사가 섞이게 */
+    const cap = (qi === 0 && qs.length > 1) ? Math.max(1, Math.ceil(limit / 2)) : limit;
+    let j = null;
+    try { j = await getJSON(`${COMMONS_SEARCH}?q=${encodeURIComponent(q)}&limit=${Math.max(8, limit * 2)}`, 9000); } catch (e) { continue; }
+    const pages = (j && Array.isArray(j.pages)) ? j.pages : [];
+    for (const p of pages) {
+      if (out.length >= cap) break;
+      const t = String((p && p.title) || '');
+      if (!/^File:/i.test(t)) continue;
+      if (!/\.(jpe?g|png)$/i.test(t)) continue;
+      const name = t.replace(/^File:/i, '');
+      if (seen.has(name)) continue;
+      seen.add(name);
+      const tu = (p && p.thumbnail && p.thumbnail.url) || '';
+      out.push({
+        title: prettyFileTitle(t),
+        thumb: tu ? thumbAt(tu, 500) : commonsPhotoUrl(name, 500),
+        url: tu ? thumbAt(tu, 1280) : commonsPhotoUrl(name, 1280),
+        source: 'wikimedia',
+        license: '위키미디어 공용',
+      });
+      if (out.length >= limit) break;
+    }
+    if (out.length >= limit) break;
+  }
+  return out;
+}

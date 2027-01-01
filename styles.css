@@ -1814,3 +1814,170 @@ body.vip-mode #screenLogin .form-card > .sub{max-width:86ch}
   body.vip-mode .vip-panel #vipGoStep{grid-column:2; grid-row:2}
   body.vip-mode .vip-go{max-width:440px}
 }
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.5 (2027-01-01) · 통합 AI 에이전트·상품 사진 + PC 우측 도구 2열 그리드
+ *   + 엑셀 예시 그림 + 스티커 회전 0° 버튼
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/* ① 통합 1번 🤖 AI 에이전트 · 상품 사진 패널 */
+.ai-photo-panel .ai-agent-row input { height: 46px; }
+.ai-photo-tools { margin-top: 14px; padding-top: 12px; border-top: 1.5px dashed var(--line); }
+.ap-h4 { margin: 0 0 6px; font-size: 13px; font-weight: 800; letter-spacing: -.01em; color: var(--ink); display: flex; align-items: center; gap: 6px; }
+.ap-h4 span { font-size: 15px; }
+.ai-url-row input { flex: 1 1 220px; }
+.ai-url-row .btn { flex: none; }
+.photo-drop {
+  display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding: 11px 13px;
+  border: 1.5px dashed var(--line-strong); border-radius: 12px; background: #FFFDF9;
+  cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s;
+}
+.photo-drop b { font-size: 12.5px; letter-spacing: -.01em; }
+.photo-drop .hint { font-size: 11px; color: var(--muted); font-weight: 600; line-height: 1.45; }
+.photo-drop.over { border-color: var(--red); background: #FFF3F4; box-shadow: 0 0 0 3px rgba(225,29,46,.12); }
+.photo-drop:focus-visible { outline: 0; border-color: var(--red); box-shadow: 0 0 0 3px rgba(225,29,46,.16); }
+
+/* 추천 사진 4~6장 — 구글로 나가기 전에 1클릭 교체 */
+.ai-photo-cands { margin: 4px 0 10px; padding: 10px 11px 11px; border: 1.5px solid #F0C9CD; border-radius: 13px; background: linear-gradient(180deg, #FFF9F9, #FFFDF6); }
+.ai-photo-cands[hidden] { display: none; }
+.apc-head { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+.apc-head b { font-size: 13px; letter-spacing: -.01em; color: #B31322; }
+.apc-head .hint { font-size: 11px; color: var(--muted); font-weight: 600; }
+.apc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 8px; }
+.apc-card { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 5px; border: 1.5px solid var(--line); border-radius: 11px; background: #fff; cursor: pointer; text-align: left; overflow: hidden; transition: .14s; }
+.apc-card:hover { border-color: #E9B9BD; }
+.apc-card.on { border-color: var(--red); box-shadow: 0 0 0 3px rgba(225,29,46,.12); }
+.apc-card img, .apc-card .apc-ph { width: 100%; aspect-ratio: 1/1; object-fit: cover; border-radius: 8px; background: #F4F0E9; display: block; }
+.apc-card .apc-ph { display: grid; place-items: center; font-size: 11px; color: var(--muted); font-weight: 700; }
+.apc-card .src { position: absolute; left: 9px; top: 9px; font-size: 9.5px; font-weight: 800; padding: 2px 6px; border-radius: 999px; background: rgba(20,22,28,.82); color: #fff; }
+.apc-card .src.bundled { background: #0E7C4A; }
+.apc-card .src.ai { background: #6D28D9; }
+.apc-card b { font-size: 10.5px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ② PC(≥1200px) 우측 도구 패널 2열 그리드 — 세로 스크롤 절반 */
+@media (min-width:1200px) {
+  #screenStudio .studio-grid > section:not(.preview-pane) {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px; align-items: start; align-content: start; grid-auto-flow: dense;
+  }
+  #screenStudio .studio-grid > section:not(.preview-pane) > .panel { margin-bottom: 0; }
+  /* v3.7.5 — 첫 행은 💾 저장(좌) | 🖨️ A4 출력·분할 인쇄(우) 2열 퀵 액션 (상단 이동) */
+  #screenStudio .studio-grid > section:not(.preview-pane) > #savePanel { grid-column: 1; }
+  #screenStudio .studio-grid > section:not(.preview-pane) > #a4Panel { grid-column: 2; }
+  #screenStudio .studio-grid > section:not(.preview-pane) > #aiAgentPanel,
+  #screenStudio .studio-grid > section:not(.preview-pane) > #tplPanel,
+  #screenStudio .studio-grid > section:not(.preview-pane) > #samplePanel,
+  #screenStudio .studio-grid > section:not(.preview-pane) > #mpWorkspace,
+  #screenStudio .studio-grid > section:not(.preview-pane) > .bulk-sheet-panel,
+  #screenStudio .studio-grid > section:not(.preview-pane) > #bulkGalleryPanel,
+  #screenStudio .studio-grid > section:not(.preview-pane) > #bulkA4Panel { grid-column: 1 / -1; }
+  #screenStudio .studio-grid > section:not(.preview-pane) > #aiAgentPanel .search-grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+}
+
+/* ③ 스티커 회전 0° 정위치 버튼 */
+.stk-rot-row { display: flex; align-items: center; gap: 6px; }
+.stk-rot-row input[type="range"] { flex: 1 1 auto; min-width: 0; }
+.stk-rot0 { flex: none; height: 34px; padding: 0 10px; border-radius: 9px; font-size: 11.5px; font-weight: 800; white-space: nowrap; }
+
+/* ④ 엑셀 일괄 넣기 오른쪽 예시 그림 (엑셀 표 → ⚡ → 완성 POP 2장) — 자체 제작 HTML/CSS */
+.xex-sheet { flex: 1 1 auto; min-width: 0; border: 1.5px solid var(--line); border-radius: 11px; background: #fff; padding: 7px 8px; box-shadow: 0 1px 0 rgba(20,22,28,.04); }
+.xex-cap { display: flex; align-items: center; gap: 5px; font-size: 10.5px; font-weight: 800; color: var(--ink-2); margin-bottom: 5px; }
+.xex-ic { font-size: 12px; }
+.xex-row { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 1fr); gap: 4px; padding: 3px 5px; font-size: 10.5px; font-weight: 700; color: var(--ink); border-top: 1px solid #EFEBE3; white-space: nowrap; }
+.xex-row span { overflow: hidden; text-overflow: ellipsis; }
+.xex-row span:nth-child(2), .xex-row span:nth-child(3) { text-align: right; font-variant-numeric: tabular-nums; }
+.xex-row.xex-head { border-top: 0; background: #F4F0E9; border-radius: 6px; font-size: 9.5px; color: var(--muted); font-weight: 800; }
+.xex-row.xex-head span:nth-child(3) { color: #B31322; }
+.xex-arrow { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
+.xex-arrow span { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--red); color: #fff; font-size: 16px; box-shadow: 0 4px 10px rgba(225,29,46,.25); }
+.xex-arrow i { font-style: normal; font-size: 9px; font-weight: 800; color: #B31322; white-space: nowrap; }
+.xex-pops { display: flex; gap: 8px; flex: none; }
+.xex-pop { position: relative; width: 112px; border-radius: 11px; padding: 8px 8px 7px; border: 1.5px solid var(--line); background: #fff; box-shadow: 0 2px 6px rgba(20,22,28,.06); display: flex; flex-direction: column; gap: 1px; overflow: hidden; }
+.xex-pop::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: var(--red); }
+.xex-pop em { align-self: flex-start; font-style: normal; font-size: 10px; font-weight: 800; color: #fff; background: var(--red); border-radius: 999px; padding: 1px 7px; margin-top: 4px; }
+.xex-pop b { font-size: 13.5px; letter-spacing: -.03em; margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xex-pop span { font-size: 19px; font-weight: 900; letter-spacing: -.04em; color: #B31322; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.xex-pop span small { font-size: 10px; font-weight: 800; margin-left: 1px; }
+.xex-pop i { font-style: normal; font-size: 8.5px; color: var(--muted); font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xex-pop-b { border-color: #14161C; }
+.xex-pop-b::before { background: #14161C; }
+.xex-pop-b em { background: #14161C; }
+
+/* 데스크톱: 엑셀 바 왼쪽 내용 | 오른쪽 예시 그림 */
+.excel-example { display: none; }
+@media (min-width:980px) {
+  .excel-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); column-gap: 20px; align-items: center; }
+  .excel-bar > .excel-bar-head, .excel-bar > .excel-bar-actions, .excel-bar > .excel-text-wrap, .excel-bar > #bulkNote { grid-column: 1; }
+  .excel-example { display: flex; grid-column: 2; grid-row: 1 / span 4; align-items: center; justify-content: center; gap: 10px; min-width: 0; }
+}
+/* 모바일·좁은 화면: 아래로 접히는 1줄 축소형 (가로 넘침 0px) */
+@media (max-width:979px) {
+  .excel-example { display: flex; align-items: center; gap: 6px; margin-top: 10px; min-width: 0; overflow: hidden; }
+  .excel-example .xex-sheet { flex: 1 1 0; min-width: 0; padding: 5px 5px; }
+  .excel-example .xex-row { font-size: 8.5px; padding: 2px 2px; gap: 1px; }
+  .excel-example .xex-row.xex-head { font-size: 8px; }
+  .excel-example .xex-cap { font-size: 9px; margin-bottom: 3px; }
+  .excel-example .xex-arrow span { width: 24px; height: 24px; font-size: 12px; }
+  .excel-example .xex-arrow i { display: none; }
+  .excel-example .xex-pops { gap: 4px; }
+  .excel-example .xex-pop { width: 74px; padding: 5px 5px 4px; border-radius: 8px; }
+  .excel-example .xex-pop::before { height: 3px; }
+  .excel-example .xex-pop em { font-size: 8px; padding: 1px 5px; margin-top: 2px; }
+  .excel-example .xex-pop b { font-size: 10px; }
+  .excel-example .xex-pop span { font-size: 13px; }
+  .excel-example .xex-pop span small { font-size: 8px; }
+  .excel-example .xex-pop i { font-size: 7px; }
+}
+@media (max-width:400px) {
+  .excel-example .xex-pop i { display: none; }
+  .excel-example .xex-pop { width: 68px; }
+}
+.ai-agent-engine.local { background: #FFF6E8; color: #8A5A12; border-color: #F4DCB4; }
+/* 모바일에서 통합 AI·사진 패널의 입력/버튼 줄바꿈이 자연스럽게 */
+@media (max-width:640px) {
+  .ai-photo-panel .ai-agent-row { flex-wrap: nowrap; }
+  .ai-photo-panel .ai-agent-row .btn { padding-left: 14px; padding-right: 14px; }
+  .apc-grid { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+}
+/* v3.7.5 · 캡틴 AI 통합 탭 3개 (한 줄 제작·사진 | 무지틀 AI 배경 | AI 일괄 정리) */
+.ai-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.ai-tab {
+  border: 1.5px solid var(--line); background: #FFFDFA; border-radius: 10px; padding: 8px 12px;
+  font-size: 12.5px; font-weight: 800; cursor: pointer; color: var(--ink-2);
+  display: inline-flex; align-items: center; gap: 5px; min-height: 38px;
+}
+.ai-tab:hover { border-color: #F0A3A9; }
+.ai-tab.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+#aiAgentPanel .ai-pane[hidden], #aiAgentPanel .ai-blank-hint[hidden] { display: none !important; }
+.ai-blank-hint {
+  display: flex; flex-direction: column; gap: 6px; align-items: flex-start;
+  border: 1.5px dashed var(--line-strong); border-radius: 12px; padding: 12px 13px; background: #FFFDF9;
+}
+.ai-blank-hint b { font-size: 13px; }
+.ai-blank-hint .hint { font-size: 11.5px; color: var(--muted); font-weight: 600; line-height: 1.5; }
+
+/* PC 넓은 화면: 통합 AI·사진 패널의 '한 줄 제작·사진' 탭을 좌(한 줄 입력·추천 사진) / 우(사진 도구) 2열로 */
+@media (min-width:1200px) {
+  #screenStudio #aiPaneLine {
+    display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "note note" "body tools" "gate tools";
+    column-gap: 20px; align-items: start;
+  }
+  #screenStudio #aiPaneLine > #aiAgentNote { grid-area: note; }
+  #screenStudio #aiPaneLine > #aiAgentBody { grid-area: body; }
+  #screenStudio #aiPaneLine > #aiAgentGate { grid-area: gate; }
+  #screenStudio #aiPaneLine > .ai-photo-tools {
+    grid-area: tools; margin-top: 0; padding-top: 0; padding-left: 20px;
+    border-top: 0; border-left: 1.5px dashed var(--line);
+  }
+}
+/* v3.7.5 · 상단 퀵 액션 — 저장 · A4 출력을 반칸에서도 컴팩트하게 */
+#savePanel .save-bar .btn-block { min-height: 44px; }
+#savePanel .save-bar .row { display: flex; gap: 8px; margin-top: 8px; }
+#savePanel .save-bar .row .btn { flex: 1 1 0; }
+#a4Panel .a4-preview:empty { display: none; }
+#a4Panel .a4-opts { margin-top: 8px; }
+#a4Panel .cell-row { margin-bottom: 8px; }
+@media (max-width:640px) {
+  #savePanel .save-bar .btn-block, #a4Panel .save-bar .btn-block { min-height: 46px; }
+}

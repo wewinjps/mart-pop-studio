@@ -268,10 +268,20 @@ function renderStrip() {
     btn.type = 'button'; btn.id = 'myTplLogin';
     btn.onclick = openLogin;
     box.appendChild(btn);
+    /* v3.7.5 — 로그인 전에도 「📁 지금 틀 저장」 자리를 항상 보여 준다 (누르면 로그인 안내) */
+    const sbtn = el('button', 'btn btn-sm btn-dark myTpl-strip-save', '📁 지금 틀 저장');
+    sbtn.type = 'button'; sbtn.id = 'myTplStripSave';
+    sbtn.title = '로그인하면 지금 고른 틀을 내 틀 저장함에 저장';
+    sbtn.onclick = saveCurrent;
+    box.appendChild(sbtn);
     return;
   }
   if (!loaded && loading) {
     box.appendChild(el('span', 'myTpl-empty', '내 틀 목록을 불러오는 중…'));
+    const sbtn0 = el('button', 'btn btn-sm btn-dark myTpl-strip-save', '📁 지금 틀 저장');
+    sbtn0.type = 'button'; sbtn0.id = 'myTplStripSave';
+    sbtn0.onclick = saveCurrent;
+    box.appendChild(sbtn0);
     return;
   }
   if (!items.length) {
@@ -286,6 +296,12 @@ function renderStrip() {
   const cards = el('div', 'myTpl-cards');
   items.slice(0, STRIP_MAX).forEach((t) => cards.appendChild(stripCard(t)));
   box.appendChild(cards);
+  /* v3.7.5 — 이미 저장된 틀이 있어도 「📁 지금 틀 저장」 버튼을 항상 노출 (전체 보기 바로 옴) */
+  const save = el('button', 'btn btn-sm btn-dark myTpl-strip-save', '📁 지금 틀 저장');
+  save.type = 'button'; save.id = 'myTplStripSave';
+  save.title = '지금 작업실의 틀·글자 위치·스티커·배색을 내 틀 저장함에 저장';
+  save.onclick = saveCurrent;
+  box.appendChild(save);
   const more = el('button', 'btn btn-sm btn-dark', '전체 보기 (' + items.length + ')');
   more.type = 'button'; more.id = 'myTplStripAll';
   more.onclick = openListModal;

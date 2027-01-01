@@ -88,7 +88,12 @@ export function syncBlankAiPanel() {
   const panel = $('blankAiPanel');
   if (!panel) return;
   const show = isBlankNow();
-  panel.hidden = !show;
+  /* v3.7.5 — 캡틴 AI 통합 패널의 「무지틀 AI 배경」 탭일 때만 보인다 */
+  const host = document.getElementById('aiAgentPanel');
+  const tab = host && host.dataset && host.dataset.aiTab ? host.dataset.aiTab : '';
+  panel.hidden = !(show && (!tab || tab === 'blank'));
+  const hint = $('aiBlankHint');
+  if (hint) hint.hidden = !(tab === 'blank' && !show);
   if (show) {
     syncButtons();
     const op = $('blankAiOpacity');
@@ -172,6 +177,8 @@ export function generateBlankImage(promptText, styleId) {
 export function showBlankAiPanel(opts = {}) {
   const api = window.__mpstudio;
   if (!isBlankNow() && api && api.setTemplate) api.setTemplate('blankwhite');
+  /* v3.7.5 — 통합 패널 탭을 「무지틀 AI 배경」으로 전환 */
+  try { if (window.__mpAiTabs && window.__mpAiTabs.set) window.__mpAiTabs.set('blank'); } catch (e) { /* 무시 */ }
   const panel = $('blankAiPanel');
   if (panel) panel.hidden = false;
   const inp = $('blankAiPrompt');

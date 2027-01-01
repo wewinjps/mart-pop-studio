@@ -1,20 +1,25 @@
 /* ============================================================
- * 마트팝 프로 — 🤖 AI 에이전트 (말로 시키면 바로 실행) · v3.3
+ * 마트팝 프로 — 🤖 AI 에이전트 · 상품 사진 (v3.7.5 통합)
  *
- *  · POST /api/martpop/ai/agent  (계정/VIP 토큰 필수)
- *      body: { message, context:{ current_pop, bulk_count, mart, available_templates(52), available_stickers(43) }, history(최대 6턴) }
- *      resp: { ok, engine:"ai"|"rule", model, provider, reply, actions:[...] }
- *  · 서버가 allowlist 로 검증·정제한 16종 액션만 실행한다:
+ *  ① 한 줄 초간편 입력 (0원 · 로그인 없이도 로컬 동작)
+ *      "삼겹살100g 2990원>1980원"  →  품목 삼겹살 · 규격 100g · 정상가 2,990 · 판매가 1,980 · 할인율 34%
+ *      "사과 1봉 8900원 -> 5900원" · "한우등심 100g 15900 11900" · "딸기 500g 6900원 특가" · "우유 1L 2980원 1+1"
+ *      → 품목명으로 내장 실사 · 위키미디어 · (부족하면) AI 사진을 자동으로 찾아 1순위를 바로 POP에 반영하고,
+ *        [품목] 추천 사진 4~6장을 그리드로 띄워 1클릭 교체.
+ *  ② 말로 시키는 AI 명령 (로그인 후 · POST /api/martpop/ai/agent)
+ *      서버가 allowlist 로 검증·정제한 16종 액션만 실행한다:
  *      set_pop · update_fields · set_template · add_sticker · remove_sticker · clear_stickers ·
  *      adjust_price · add_bulk_items · apply_bulk_discount · set_layout · trigger_export ·
  *      open_excel_upload · undo · reset_pop · ask_clarification · generate_blank_image
- *  · 실행 전 스냅샷을 저장하고 [되돌리기] 한 번으로 복원한다.
+ *      실행 전 스냅샷을 저장하고 [되돌리기] 한 번으로 복원한다.
  *  · 응답·입력·액션 칩은 전부 textContent 로만 그린다(XSS 0).
- *  · 비로그인: 안내 카드 + 로그인/가입 유도(입력 잠금).
+ *  · 로그인 전에도 한 줄 가격 입력·추천 사진은 동작하고, 말 명령만 로그인 안내를 띄운다.
  * ============================================================ */
+import { ITEMS } from '../data.js';
 import { allTemplates } from '../registry.js';
 import { STICKER_MAP } from '../stickers.js';
-import { generateBlankImage } from './blank-ai.js';
+import { generateBlankImage, syncBlankAiPanel } from './blank-ai.js';
+import { searchCommonsCandidates, vividImageUrl } from '../images.js';
 
 const API = 'https://donjul-api.onrender.com';
 const TOKEN_KEY = 'mps.token';
@@ -33,6 +38,7 @@ const el = (tag, cls, text) => {
   if (text != null) n.textContent = text;
   return n;
 };
+const fmtWon = (n) => Number(n || 0).toLocaleString('ko-KR') + '원';
 
 function templateName(id) {
   const t = allTemplates().find((x) => x.id === id);
@@ -42,6 +48,257 @@ function stickerName(id) {
   return (STICKER_MAP[id] && STICKER_MAP[id].name) || id;
 }
 
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.5 · 한 줄 자연어 가격 입력 파서 (프런트 100% · 0원)
+ *   "삼겹살100g 2990원>1980원" → { item:'삼겹살', spec:'100g', orig:2990, sale:1980, pct:34 }
+ * ==================================================================== */
+const PROMO_NUM = /\d\s*\+\s*\d/g;                 /* 1+1 · 2+1 같은 행사 문구 */
+const PROMO_WORDS = ['초특가', '특가', '세일', '할인', '행사', '한정수량', '한정', '오늘만', '단하루', '마감임박', '마감', '덤', '급처', '떨이', '제철', '신상'];
+const SPEC_RE = /(\d+(?:\.\d+)?)\s*(kg|g|ml|l|리터|봉지|봉|단|입|개|팩|박스|통|송이|포기|포|묶음|줄|컵|장|판|층)/i;
+const ARROW_RE = /(?:->|=>|→|➔|➡|⟶|▶|에서|~|∼|>)/;
+
+/* 품목 이름을 내장 카탈로그(ITEMS) 이름에 맞춘다 — "한우등심" → "한우 등심" */
+function canonicalItem(name) {
+  const raw = String(name || '').trim();
+  const c = raw.replace(/\s+/g, '');
+  if (!c) return '';
+  const exact = ITEMS.find((it) => it.ko.replace(/\s+/g, '') === c);
+  if (exact) return exact.ko;
+  const inc = ITEMS.find((it) => { const k = it.ko.replace(/\s+/g, ''); return c.includes(k) || (c.length >= 2 && k.includes(c)); });
+  if (inc) return inc.ko;
+  return raw.slice(0, 18);
+}
+
+export function parseSmartLine(raw) {
+  const src = String(raw == null ? '' : raw)
+    .replace(/[０-９]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xFEE0))
+    .replace(/\u00A0/g, ' ')
+    .trim();
+  if (!src || src.length > 160) return null;
+
+  let work = src;
+  /* ① 1+1 같은 행사 문구 */
+  const plus = work.match(PROMO_NUM);
+  const plusPromo = plus ? plus[0].replace(/\s/g, '') : '';
+  work = work.replace(PROMO_NUM, ' ');
+  /* ② 특가·세일 같은 낱말 (가격 계산에는 쓰지 않는다) */
+  for (const w of PROMO_WORDS) {
+    if (work.includes(w)) work = work.split(w).join(' ');
+  }
+  /* ③ 규격/단위 — "100g" "1봉" "500g" "1L" "2단" … */
+  let spec = '';
+  const sm = work.match(SPEC_RE);
+  if (sm) {
+    spec = sm[0].replace(/\s+/g, '');
+    work = work.replace(sm[0], ' ');
+  }
+  /* ④ 가격 숫자 — '원'이 붙었거나 3자리 이상(콤마 포함)만 가격으로 본다 */
+  const prices = [];
+  const pr = /(\d{1,3}(?:,\d{3})+|\d+)\s*원?/g;
+  let m;
+  while ((m = pr.exec(work))) {
+    const numStr = m[1];
+    const won = /원/.test(m[0]);
+    const after = work.slice(m.index + m[0].length);
+    if (/^\s*%/.test(after)) continue;               /* 10% 같은 할인율은 가격이 아니다 */
+    if (!won && numStr.replace(/\D/g, '').length < 3) continue;   /* 원 없는 한·두자리 숫자는 가격이 아니다 */
+    const val = Number(numStr.replace(/,/g, ''));
+    if (!isFinite(val) || val <= 0 || val > 99999999) continue;
+    prices.push({ val, index: m.index, end: m.index + m[0].length, won });
+  }
+  if (!prices.length) return null;
+
+  /* ⑤ 품목명 = 첫 가격 앞의 글자 (규격·행사문구는 이미 빠진 상태) */
+  const prefix = work.slice(0, prices[0].index);
+  const itemRaw = prefix.replace(/^[\s,·\/\-–—:;]+/, '').replace(/[\s,·\/\-–—:;>→]+$/, '').replace(/\s+/g, ' ').trim();
+  if (!itemRaw) return null;
+
+  /* ⑥ 정상가 / 판매가 — 화살표(>, ->, →, 에서)가 있으면 왼쪽=정상가, 오른쪽=판매가. 없으면 큰 수가 정상가 */
+  let orig = 0, sale = 0;
+  if (prices.length >= 2) {
+    const between = work.slice(prices[0].end, prices[1].index);
+    if (ARROW_RE.test(between)) { orig = prices[0].val; sale = prices[1].val; }
+    else if (prices[0].val >= prices[1].val) { orig = prices[0].val; sale = prices[1].val; }
+    else { orig = prices[1].val; sale = prices[0].val; }
+  } else {
+    sale = prices[0].val; orig = 0;
+  }
+  if (orig === sale) orig = 0;   /* 같은 값이면 할인 아님 */
+  const pct = (orig > sale && sale > 0) ? Math.max(1, Math.min(100, Math.round(((orig - sale) / orig) * 100))) : 0;
+
+  const item = canonicalItem(itemRaw);
+  if (!item) return null;
+  return { item, spec, orig, sale, pct, note: plusPromo || '' };
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.5 · 추천 후보 사진 (내장 실사 → 위키미디어 → 부족하면 AI 생성)
+ * ==================================================================== */
+let candSeq = 0;
+let candList = [];
+const SRC_TXT = { bundled: '내장 실사', wikimedia: '위키미디어', ai: 'AI 생성' };
+
+function bundledCandidate(itemKo) {
+  const c = String(itemKo || '').replace(/\s+/g, '');
+  if (!c) return null;
+  const it = ITEMS.find((x) => x.ko.replace(/\s+/g, '') === c)
+    || ITEMS.find((x) => { const k = x.ko.replace(/\s+/g, ''); return c.includes(k) || (c.length >= 2 && k.includes(c)); });
+  if (!it) return null;
+  const url = `photos/${it.id}.jpg`;
+  return { title: it.ko, url, thumb: url, source: 'bundled' };
+}
+
+function aiCandidate(itemKo) {
+  try {
+    const url = vividImageUrl(itemKo, { seed: Math.floor(Math.random() * 900000) + 1000 });
+    return { title: `AI 생성 · ${itemKo}`, url, thumb: url, source: 'ai' };
+  } catch (e) { return null; }
+}
+
+function markCandOn(index) {
+  const grid = $('aiPhotoCandsGrid');
+  if (!grid) return;
+  grid.querySelectorAll('.apc-card').forEach((b) => b.classList.toggle('on', b.dataset.idx === String(index)));
+}
+
+async function applyCand(c, btn) {
+  const api = window.__mpstudio;
+  if (!api || typeof api.applyCandidate !== 'function') return false;
+  const ok = await api.applyCandidate(c);
+  if (ok) {
+    const i = candList.indexOf(c);
+    if (i >= 0) markCandOn(i);
+    if (api.toast) api.toast(`사진 적용 · ${c.title || '추천 사진'}`);
+  }
+  return ok;
+}
+
+function renderCandCard(c, idx) {
+  const grid = $('aiPhotoCandsGrid');
+  if (!grid) return null;
+  const b = el('button', 'apc-card');
+  b.type = 'button';
+  b.dataset.idx = String(idx);
+  b.dataset.src = c.source || '';
+  b.title = `${c.title || '사진'} — 눌러서 POP 사진으로`;
+  const im = document.createElement('img');
+  im.src = c.thumb || c.url;
+  im.alt = c.title || '추천 사진';
+  im.loading = 'eager';   /* 후보는 4~6장뿐 — 화면 밖이어도 미리 받아 두어 누를 때 바로 적용 */
+  im.referrerPolicy = 'no-referrer';
+  im.addEventListener('error', () => {
+    if (!im.parentNode) return;
+    const ph = el('div', 'apc-ph', '⚠ 불러오기 실패');
+    im.parentNode.replaceChild(ph, im);
+  });
+  b.appendChild(im);
+  b.appendChild(el('span', 'src ' + (c.source || ''), SRC_TXT[c.source] || '사진'));
+  b.appendChild(el('b', '', c.title || '사진'));
+  b.addEventListener('click', () => { applyCand(c, b); });
+  grid.appendChild(b);
+  return b;
+}
+
+/* [품목] 추천 사진 4~6장 — auto:true 면 1순위를 POP 사진으로 자동 반영 */
+async function refreshCandidates(itemKo, opts = {}) {
+  const seq = ++candSeq;
+  const box = $('aiPhotoCands');
+  const grid = $('aiPhotoCandsGrid');
+  const title = $('aiPhotoCandsTitle');
+  const hint = $('aiPhotoCandsHint');
+  if (!box || !grid) return [];
+  candList = [];
+  grid.innerHTML = '';
+  box.hidden = false;
+  if (title) title.textContent = `[${itemKo}] 추천 사진`;
+  if (hint) hint.textContent = '사진을 찾는 중…';
+
+  const add = (c) => {
+    if (!c || seq !== candSeq) return;
+    const i = candList.length;
+    candList.push(c);
+    renderCandCard(c, i);
+    if (hint) hint.textContent = `${candList.length}장 · 눌러서 바로 POP 사진으로 교체`;
+  };
+
+  /* ① 내장 실사(있으면) 바로 */
+  const b = bundledCandidate(itemKo);
+  if (b) add(b);
+
+  /* ② 위키미디어 실사 (실제 네트워크 · CORS 통과) */
+  let wiki = [];
+  try { wiki = await searchCommonsCandidates(itemKo, Math.max(2, 6 - candList.length)); } catch (e) { wiki = []; }
+  if (seq !== candSeq) return candList;
+  wiki.forEach(add);
+
+  /* ③ 자동 적용 — 1순위(내장 실사 우선, 없으면 위키 첫 장) */
+  if (opts.auto && candList.length) {
+    const first = candList[0];
+    const api = window.__mpstudio;
+    const cur = (api && api.photoInfo) ? api.photoInfo() : null;
+    const sameUrl = cur && (String(cur.url || '') === String(first.url || '') || String(cur.url || '').endsWith('photos/' + (first.url || '').split('/').pop()));
+    const sameLabel = cur && cur.label === (first.title || '');
+    if (!sameUrl && !sameLabel) await applyCand(first, null);
+    else markCandOn(0);
+  }
+
+  /* ④ 4장이 안 되면 Pollinations AI(무료 · 키 0)로 채운다 */
+  if (seq === candSeq && candList.length < 4) {
+    const need = Math.min(2, 4 - candList.length);
+    for (let k = 0; k < need; k++) add(aiCandidate(itemKo));
+  }
+  if (hint && seq === candSeq) {
+    hint.textContent = candList.length >= 4
+      ? `${candList.length}장 · 눌러서 바로 POP 사진으로 교체`
+      : (candList.length ? `${candList.length}장 찾음 · 눌러서 바로 POP 사진으로 교체` : '사진을 찾지 못했습니다. 아래 🔍 실시간 상품 찾기 · 📎 사진 업로드 · Ctrl+V 를 써 보세요.');
+  }
+  return candList;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.5 · 캡틴 AI 통합 탭 3개
+ *   line  = 💬 한 줄 제작 · 사진 찾기 (기본)
+ *   blank = 🎨 무지틀 AI 배경 (commercial/blank-ai.js — 무지틀 고르면 자동으로 이 탭)
+ *   parse = 📋 AI 일괄 정리 (commercial/ai-studio.js)
+ * ==================================================================== */
+const AI_TABS = ['line', 'blank', 'parse'];
+const BLANK_IDS = ['blankwhite', 'blankcream', 'blankyellow', 'blankboard', 'blankgrid'];
+let aiTab = 'line';
+
+function isBlankTemplateNow() {
+  try {
+    const p = window.__mpstudio && window.__mpstudio.getPop ? window.__mpstudio.getPop() : null;
+    return !!(p && BLANK_IDS.includes(p.templateId));
+  } catch (e) { return false; }
+}
+
+export function setAiTab(tab) {
+  aiTab = AI_TABS.includes(tab) ? tab : 'line';
+  const host = $('aiAgentPanel');
+  if (host) host.dataset.aiTab = aiTab;
+  document.querySelectorAll('#aiTabs .ai-tab').forEach((b) => {
+    const on = b.dataset.aitab === aiTab;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-selected', String(on));
+  });
+  const line = $('aiPaneLine');
+  const parse = $('aiParsePanel');
+  const hint = $('aiBlankHint');
+  if (line) line.hidden = aiTab !== 'line';
+  if (parse) parse.hidden = aiTab !== 'parse';
+  if (hint) hint.hidden = !(aiTab === 'blank' && !isBlankTemplateNow());
+  try { syncBlankAiPanel(); } catch (e) { /* 무시 */ }
+  return aiTab;
+}
+
+/* 무지틀 템플릿을 고르면 「무지틀 AI 배경」 탭을 저절로 열고, 일반 틀을 고르면 「한 줄 제작」으로 돌아온다 */
+function syncTabToTemplate() {
+  if (!wired) return;
+  const blank = isBlankTemplateNow();
+  if (blank && aiTab !== 'blank') setAiTab('blank');
+  else if (!blank && aiTab === 'blank') setAiTab('line');
+}
+
 /* ── 로그인 상태 ─────────────────────────────────────────── */
 function syncGate() {
   const has = !!token();
@@ -49,9 +306,10 @@ function syncGate() {
   const body = $('aiAgentBody');
   const who = $('aiAgentWho');
   if (gate) gate.hidden = has;
-  if (body) body.hidden = !has;
+  /* v3.7.5 — 한 줄 가격 입력·추천 사진은 로그인 없이도 0원 로컬 동작하므로 입력칸은 항상 보인다 */
+  if (body) body.hidden = false;
   if (who) {
-    if (!has) who.textContent = '로그인 필요';
+    if (!has) who.textContent = '한 줄 입력 · 무료';
     else {
       const s = (window.__mpstudio && window.__mpstudio.snapshot) ? window.__mpstudio.snapshot() : null;
       const g = (window.__mpsGate && window.__mpsGate.state) ? window.__mpsGate.state() : null;
@@ -91,8 +349,9 @@ function appendBot({ reply, engine, model, provider, chips, snapshot, note }) {
   const col = el('div', 'ai-agent-col');
   const meta = el('div', 'ai-agent-meta');
   const isAi = engine === 'ai';
-  const badge = el('span', 'ai-agent-engine ' + (isAi ? 'ai' : 'rule'),
-    isAi ? ('AI · ' + (model || provider || 'AI')) : '규칙 엔진');
+  const isLocal = engine === 'local';
+  const badge = el('span', 'ai-agent-engine ' + (isAi ? 'ai' : (isLocal ? 'local' : 'rule')),
+    isAi ? ('AI · ' + (model || provider || 'AI')) : (isLocal ? '⚡ 한 줄 파싱' : '규칙 엔진'));
   meta.appendChild(badge);
   col.appendChild(meta);
 
@@ -247,12 +506,65 @@ function buildContext() {
   };
 }
 
+/* v3.7.5 · 한 줄 입력 로컬 실행 — 품목·규격·가격 반영 + 추천 사진 자동 매칭 (서버 0 · 로그인 0) */
+async function runLocalLine(message, parsed) {
+  const api = window.__mpstudio;
+  const input = $('aiAgentInput');
+  const btn = $('aiAgentSend');
+  sending = true;
+  if (btn) btn.disabled = true;
+  if (input) input.value = '';
+  appendUser(message);
+  let snap = null;
+  try { snap = api && api.agentSnapshot ? api.agentSnapshot() : null; } catch (e) { snap = null; }
+  try {
+    const preset = ITEMS.find((x) => x.ko === parsed.item);
+    const spec = parsed.spec || (preset ? preset.spec : '');
+    const patch = { item: parsed.item, spec, orig: parsed.orig, sale: parsed.sale };
+    if (parsed.note) patch.note = parsed.note;
+    if (snap && api.agentPushUndo) api.agentPushUndo(snap);
+    const ok = await api.agent.patchPop(patch);
+    const chips = [
+      { label: '품목 · ' + parsed.item, ok: true },
+      { label: '규격 · ' + (spec || '—'), ok: true },
+      { label: '정상가 · ' + (parsed.orig ? fmtWon(parsed.orig) : '—'), ok: !!parsed.orig },
+      { label: '판매가 · ' + fmtWon(parsed.sale), ok: true },
+      { label: '할인율 · ' + (parsed.pct ? parsed.pct + '%' : '—'), ok: !!parsed.pct },
+    ];
+    if (parsed.note) chips.push({ label: '한 줄 문구 · ' + parsed.note, ok: true });
+    appendBot({
+      reply: `“${message}” → 품목·규격·가격을 POP에 바로 넣었습니다. 아래 [${parsed.item}] 추천 사진에서 눌러 사진을 바꿀 수 있어요.`,
+      engine: 'local', chips, snapshot: ok ? snap : null,
+    });
+    await refreshCandidates(parsed.item, { auto: true });
+  } catch (e) {
+    appendBot({ reply: '한 줄 입력을 반영하지 못했습니다. 잠시 후 다시 시도해 주세요.', engine: 'rule', model: '', provider: '' });
+  } finally {
+    sending = false;
+    if (btn) btn.disabled = false;
+  }
+}
+
 async function send(raw) {
   const message = String(raw == null ? ($('aiAgentInput') ? $('aiAgentInput').value : '') : raw).trim().slice(0, 500);
   if (!message || sending) return;
-  if (!token()) {
+  const has = !!token();
+  const parsed = parseSmartLine(message);
+  /* 틀·배지·스티커 같은 말 명령은 로그인 후 서버 AI 로. 그 밖의 한 줄 가격 입력은 로그인 없이 로컬로 바로 */
+  const agentVerb = /(틀|배지|스티커|분할|뽑아|지워|지우|삭제|초특가|추가\s*할인|할인율|바꿔|변경|글자|폰트|배경|리셋|처음부터|되돌|취소|늘려|줄여)/.test(message);
+  if (parsed && !(has && agentVerb)) {
+    await runLocalLine(message, parsed);
+    return;
+  }
+  if (!has) {
+    const input = $('aiAgentInput');
+    if (input) input.value = '';
+    appendUser(message);
+    appendBot({
+      reply: '한 줄 가격 입력은 지금도 됩니다. 예: “삼겹살100g 2990원>1980원” · “사과 1봉 8900원 -> 5900원”. 틀 변경·스티커·할인 같은 말 명령은 로그인 후에 쓸 수 있어요.',
+      engine: 'rule', model: '', provider: '',
+    });
     syncGate();
-    if (typeof window.__mpOpenAuth === 'function') window.__mpOpenAuth('login');
     return;
   }
   const input = $('aiAgentInput');
@@ -336,12 +648,24 @@ function wire() {
     const b = e.target && e.target.closest ? e.target.closest('[data-q]') : null;
     if (!b) return;
     const input = $('aiAgentInput');
-    if (input && token()) { input.value = b.dataset.q || ''; send(); }
-    else { input.value = b.dataset.q || ''; send(); }
+    if (input) input.value = b.dataset.q || '';
+    send();
   });
   $('aiAgentLoginBtn')?.addEventListener('click', () => {
     if (typeof window.__mpOpenAuth === 'function') window.__mpOpenAuth('signup');
   });
+  /* v3.7.5 — 통합 탭 3개 전환 */
+  $('aiTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-aitab]') : null;
+    if (b) setAiTab(b.dataset.aitab);
+  });
+  $('aiBlankPickBtn')?.addEventListener('click', () => {
+    const api = window.__mpstudio;
+    if (api && api.setTemplate) api.setTemplate('blankwhite');
+    setAiTab('blank');
+  });
+  window.addEventListener('mps:pop-changed', syncTabToTemplate);
+  window.__mpAiTabs = { set: setAiTab, get: () => aiTab };
   ['mps:booted', 'mps:auth', 'mps:account-entered'].forEach((ev) => window.addEventListener(ev, () => setTimeout(syncGate, 60)));
   window.addEventListener('mps:signout', () => {
     history = [];
@@ -355,5 +679,9 @@ function wire() {
 export function initAiAgent() {
   wire();
   syncGate();
+  setAiTab('line');
   setTimeout(syncGate, 1200);
 }
+
+/* 검수·자동화용 (E2E 에서 파서 단독 확인) */
+export const __smartLine = { parse: parseSmartLine, candidates: refreshCandidates };

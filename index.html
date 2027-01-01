@@ -8,14 +8,19 @@
 <meta name="theme-color" content="#E11D2E">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org; connect-src 'self' https://donjul-api.onrender.com https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://formsubmit.co; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; font-src 'self' https://cdn.jsdelivr.net data:; img-src 'self' data: blob: https://image.pollinations.ai https://upload.wikimedia.org https://thumb.wikimedia.org https://images.openfoodfacts.org https://world.openfoodfacts.org https://commons.wikimedia.org https://wsrv.nl https://images.weserv.nl; connect-src 'self' https://donjul-api.onrender.com https://image.pollinations.ai https://text.pollinations.ai https://commons.wikimedia.org https://thumb.wikimedia.org https://world.openfoodfacts.org https://images.openfoodfacts.org https://wsrv.nl https://images.weserv.nl https://formsubmit.co; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<!-- v3.7.5 · 속도 최적화 — 백엔드(donjul-api) 연결을 미리 열어 첫 저장·AI 호출을 빠르게 -->
+<link rel="preconnect" href="https://donjul-api.onrender.com" crossorigin>
+<link rel="dns-prefetch" href="https://donjul-api.onrender.com">
+<link rel="dns-prefetch" href="https://commons.wikimedia.org">
+<link rel="dns-prefetch" href="https://image.pollinations.ai">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icons/favicon-32.png?v=20261214" type="image/png">
 <link rel="icon" href="icons/favicon-32.png?v=20261212c" sizes="32x32">
 <link rel="icon" href="icons/icon-192.png?v=20261212c" sizes="192x192">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon-180.png?v=20261212c">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
-<link rel="stylesheet" href="styles.css?v=20270101e">
+<link rel="stylesheet" href="styles.css?v=20270101f">
 </head>
 <body>
 
@@ -134,34 +139,6 @@
       <button class="track-tab on" type="button" data-track="pop" role="tab" aria-selected="true"><b>트랙 1</b><span>매장 POP 제작</span></button>
       <button class="track-tab" type="button" data-track="flyer" role="tab" aria-selected="false"><b>트랙 2</b><span>📱 카톡 전단지</span></button>
     </div>
-    <!-- ══ v3.3 · 🤖 AI 에이전트 (말로 시키면 바로 실행) — commercial/ai-agent.js ══ -->
-    <section class="panel ai-agent-panel" id="aiAgentPanel" aria-label="AI 에이전트">
-      <div class="ai-agent-head">
-        <h3><span class="n">🤖</span> AI 에이전트 <small class="hint">말로 시키면 바로 실행</small></h3>
-        <span class="ai-agent-who" id="aiAgentWho"></span>
-      </div>
-      <p class="save-note" id="aiAgentNote">예: “삼겹살 600g 18000→11900 정육 틀” · “배지 오늘면 초특가로” · “전체 10% 추가 할인” · “A4 4분할로 뽑아줘”</p>
-      <div class="ai-agent-gate" id="aiAgentGate" hidden>
-        <b>🔒 AI 에이전트는 로그인 후 사용할 수 있습니다</b>
-        <p class="hint">간편가입(3개월 무료)이나 승인 마트 로그인으로 작업실에 들어오면, 말로 시켜서 틀·가격·스티커·대량 목록까지 바로 바꿀 수 있습니다.</p>
-        <div class="photo-row">
-          <button class="btn btn-sm btn-primary" id="aiAgentLoginBtn" type="button">로그인 / 가입</button>
-        </div>
-      </div>
-      <div id="aiAgentBody">
-        <div class="ai-agent-row">
-          <input id="aiAgentInput" type="text" maxlength="300" placeholder="말로 시키세요. 예: 삼겹살 600g 18000→11900 정육 틀" autocomplete="off" enterkeyhint="send" aria-label="AI 에이전트 명령 입력">
-          <button class="btn btn-primary" id="aiAgentSend" type="button">실행</button>
-        </div>
-        <div class="chips ai-agent-quick" id="aiAgentQuick" role="group" aria-label="빠른 명령">
-          <button class="chip-item" type="button" data-q="삼겹살 600g 18000→11900 정육 틀">삼겹살 600g 18000→11900 정육 틀</button>
-          <button class="chip-item" type="button" data-q="배지 오늘면 초특가로">배지 오늘면 초특가로</button>
-          <button class="chip-item" type="button" data-q="전체 10% 추가 할인">전체 10% 추가 할인</button>
-          <button class="chip-item" type="button" data-q="A4 4분할로 뽑아줘">A4 4분할로 뽑아줘</button>
-        </div>
-        <div class="ai-agent-log" id="aiAgentLog" aria-live="polite"></div>
-      </div>
-    </section>
     <!-- ══ v3.4 · 📊 엑셀 일괄 넣기 — 별도 화면 없이 이 작업실 안에서 엑셀만 올리면 지금 고른 틀·설정 그대로 전체 POP ══ -->
     <section class="panel excel-bar" id="excelBar" aria-label="엑셀 일괄 넣기">
       <div class="excel-bar-head">
@@ -187,6 +164,20 @@
         </div>
       </div>
       <p class="save-note" id="bulkNote">행 수 제한 없음 · 파일은 브라우저 안에서만 처리됩니다(서버 전송 0) · 이 곳으로 파일을 끌어다 놓아도 됩니다</p>
+      <!-- ══ v3.7.5 · 엑셀 → POP 변환 예시 그림 (자체 제작 HTML/CSS · 저작권 0건) — 데스크톱 오른쪽 빈 공간에 배치 ══ -->
+      <div class="excel-example" id="excelExample" aria-hidden="true">
+        <div class="xex-sheet">
+          <div class="xex-cap"><span class="xex-ic">📄</span> 엑셀 파일</div>
+          <div class="xex-row xex-head"><span>상품명</span><span>정상가</span><span>판매가</span></div>
+          <div class="xex-row"><span>사과</span><span>12,900</span><span>8,900</span></div>
+          <div class="xex-row"><span>삼겹살 100g</span><span>2,990</span><span>1,980</span></div>
+        </div>
+        <div class="xex-arrow"><span>⚡</span><i>한 번에 변환</i></div>
+        <div class="xex-pops">
+          <div class="xex-pop xex-pop-a"><em>31%</em><b>사과</b><span>8,900<small>원</small></span><i>정상가 12,900원</i></div>
+          <div class="xex-pop xex-pop-b"><em>34%</em><b>삼겹살</b><span>1,980<small>원</small></span><i>100g · 정상가 2,990원</i></div>
+        </div>
+      </div>
     </section>
 
     <!-- ══ v3.4 · 실시간 큐 네비게이터 — 엑셀을 올리면 미리보기 바로 위에 등장 ══ -->
@@ -296,8 +287,177 @@
           <h3>A4 페이지 미리보기 <span id="bulkA4Count" class="count"></span></h3>
           <div class="a4-preview" id="bulkA4Preview"></div>
         </div>
+        <!-- ══ v3.7.5 · 💾 저장 (상단 퀵 액션으로 이동 — 원본 패널 그대로, 번호 대신 ★) ══ -->
+        <div class="panel" id="savePanel">
+          <h3><span class="n">★</span> 저장 <small class="hint">1MB 이하 JPEG · 내 틀 · 팩스</small></h3>
+          <div class="save-bar">
+            <button class="btn btn-primary btn-block" id="btnSave" type="button">1MB 이하 JPEG 저장</button>
+            <button class="btn btn-dark btn-block" id="btnMyTplSave2" type="button" style="margin-top:8px">📁 현재 POP를 내 틀 저장함에 저장</button>
+            <button class="btn btn-dark btn-block" id="btnFax" type="button" style="margin-top:8px">📠 팩스 전송용 변환 &amp; 공유 (고대비 흑백 A4)</button>
+            <p class="save-note" style="margin:6px 0 0">변환·공유는 <b>무료</b>입니다. 실제 팩스 발송은 폰의 모바일팩스 앱 등 <b>외부 서비스</b>에서 이뤄지며 그 서비스 요금이 붙을 수 있습니다(본인 판단·명의). 팩스 수신 출력은 흑백이 표준이고, 컬러 그대로는 이미지·PDF 공유로 보내세요.</p>
+            <div class="row">
+              <button class="btn btn-ghost" id="btnReset" type="button">처음부터</button>
+              <button class="btn btn-ghost" id="btnLogout" type="button">로그아웃</button>
+            </div>
+          </div>
+          <p class="save-note">저장 파일은 휴대폰 사진첩·PC 다운로드 폴더에 들어갑니다. 인쇄는 A4 세로에 꽉 차게 나옵니다.</p>
+        </div>
+
+        <div class="panel" id="a4Panel">
+          <h3><span class="n">🖨️</span> A4 출력 · 분할 인쇄 <small class="hint">1·2·4·6·8칸</small></h3>
+          <p class="save-note" style="margin:0 0 10px">A4 한 장에 POP를 <b>1·2·4·6·8칸</b>으로 배치해 <b>바로 인쇄</b>하거나 JPEG로 저장합니다. 한 장에 여러 개를 뽑아 점선으로 잘라 쓰세요.</p>
+          <div class="cell-row a4-split" id="a4SplitRow"></div>
+          <div class="a4-opts">
+            <button class="seg-btn on" type="button" data-a4fill="current">현재 상품으로 N칸 채우기</button>
+            <button class="seg-btn" type="button" data-a4fill="list">목록 순서대로 여러 장</button>
+          </div>
+          <div id="a4ListWrap" hidden>
+            <textarea id="a4List" class="bulk-area" rows="4" placeholder="사과, 12900, 8900&#10;대추방울토마토, 8900, 5900"></textarea>
+            <p class="save-note" id="a4ListNote">한 줄에 <b>상품명, 정상가, 판매가</b> · 최대 200줄. 줄 수만큼 A4 장이 자동으로 늘어납니다.</p>
+          </div>
+          <div class="disc-row" style="margin-bottom:10px">
+            <div><b>점선 재단선</b><span>분할 칸 사이에 점선을 넣어 가위로 자르기 쉽게 합니다(2칸 이상).</span></div>
+            <button class="switch on" id="btnA4Cut" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
+          <div class="save-bar">
+            <button class="btn btn-dark btn-block" id="btnA4Build" type="button">🧾 A4 미리보기 만들기</button>
+            <div class="row">
+              <button class="btn btn-primary" id="btnA4Print" type="button">🖨️ A4 바로 인쇄</button>
+              <button class="btn btn-ghost" id="btnA4Save" type="button">⬇ 저장 (JPEG·ZIP)</button>
+            </div>
+          </div>
+          <p class="save-note" id="a4Progress"></p>
+          <div class="a4-preview" id="a4Preview"></div>
+          <p class="save-note" id="a4Note">인쇄 창에서 <b>용지 A4 · 여백 없음</b>을 고르면 칸이 종이에 꽉 차게 나옵니다. 저장은 장당 1MB 이하 JPEG이고, 2장 이상이면 ZIP 한 파일로 내려갑니다.</p>
+        </div>
+
+        <!-- ══ v3.7.5 · 1번 🤖 AI 에이전트 · 상품 사진 — v3.3 AI 에이전트 + 옛 2번 상품 사진 패널을 하나로 통합 ══ -->
+        <section class="panel ai-agent-panel ai-photo-panel" id="aiAgentPanel" data-ai-tab="line" aria-label="캡틴 AI 통합 — 한 줄 제작 · 무지틀 AI 배경 · AI 일괄 정리">
+          <div class="ai-agent-head">
+            <h3><span class="n">1</span> 🤖 캡틴 AI 통합 <small class="hint">한 줄 제작 · 무지틀 배경 · 일괄 정리</small></h3>
+            <span class="ai-agent-who" id="aiAgentWho"></span>
+          </div>
+          <!-- v3.7.5 · 캡틴 AI 통합 탭 3개 — 한 줄 제작·사진 / 무지틀 AI 배경 / 일괄 정리 -->
+          <div class="ai-tabs" id="aiTabs" role="tablist" aria-label="캡틴 AI 기능 전환">
+            <button class="ai-tab on" type="button" role="tab" id="aiTabLine" data-aitab="line" aria-selected="true" aria-controls="aiPaneLine">💬 한 줄 제작 · 사진 찾기</button>
+            <button class="ai-tab" type="button" role="tab" id="aiTabBlank" data-aitab="blank" aria-selected="false" aria-controls="blankAiPanel">🎨 무지틀 AI 배경</button>
+            <button class="ai-tab" type="button" role="tab" id="aiTabParse" data-aitab="parse" aria-selected="false" aria-controls="aiParsePanel">📋 AI 일괄 정리</button>
+          </div>
+          <div class="ai-pane" id="aiPaneLine" role="tabpanel" aria-labelledby="aiTabLine">
+          <p class="save-note" id="aiAgentNote">예: <b>삼겹살100g 2990원&gt;1980원</b> · <b>사과 1봉 8900원 -&gt; 5900원</b> · <b>딸기 500g 6900원 특가</b> · <b>우유 1L 2980원 1+1</b> — 로그인 후에는 “배지 오늘만 초특가로” · “A4 4분할로 뽑아줘” 같은 말 명령도 됩니다.</p>
+          <div id="aiAgentBody">
+            <div class="ai-agent-row">
+              <input id="aiAgentInput" type="text" maxlength="300" placeholder="한 줄로 적어 보세요. 예: 삼겹살100g 2990원&gt;1980원" autocomplete="off" enterkeyhint="send" aria-label="AI 에이전트 명령 입력">
+              <button class="btn btn-primary" id="aiAgentSend" type="button">실행</button>
+            </div>
+            <div class="chips ai-agent-quick" id="aiAgentQuick" role="group" aria-label="빠른 명령">
+              <button class="chip-item" type="button" data-q="삼겹살100g 2990원>1980원">삼겹살100g 2990원&gt;1980원</button>
+              <button class="chip-item" type="button" data-q="사과 1봉 8900원 -> 5900원">사과 1봉 8900원 -&gt; 5900원</button>
+              <button class="chip-item" type="button" data-q="딸기 500g 6900원 특가">딸기 500g 6900원 특가</button>
+              <button class="chip-item" type="button" data-q="우유 1L 2980원 1+1">우유 1L 2980원 1+1</button>
+            </div>
+            <!-- v3.7.5 · 자체 우선 후보 사진 4~6장 — 구글로 나가기 전에 1클릭 교체 -->
+            <div class="ai-photo-cands" id="aiPhotoCands" hidden>
+              <div class="apc-head"><b id="aiPhotoCandsTitle">추천 사진</b><span class="hint" id="aiPhotoCandsHint">눌러서 바로 POP 사진으로 교체</span></div>
+              <div class="apc-grid" id="aiPhotoCandsGrid"></div>
+            </div>
+            <div class="ai-agent-log" id="aiAgentLog" aria-live="polite"></div>
+          </div>
+          <div class="ai-agent-gate" id="aiAgentGate" hidden>
+            <b>💬 말로 시키는 AI 명령(틀 변경 · 스티커 · 할인 조정)은 로그인 후 사용할 수 있어요</b>
+            <p class="hint">위 <b>한 줄 가격 입력·추천 사진</b>은 로그인 없이도 지금 바로 됩니다. 간편가입(3개월 무료)이나 승인 마트 로그인 후에는 “배지 …로” · “전체 10% 추가 할인” · “A4 4분할로 뽑아줘” 같은 명령까지 됩니다.</p>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-primary" id="aiAgentLoginBtn" type="button">로그인 / 가입</button>
+            </div>
+          </div>
+
+          <div class="ai-photo-tools" id="aiPhotoTools">
+            <h4 class="ap-h4"><span>📷</span> 상품 사진 — 찾기 · 업로드 · Ctrl+V · 드래그 · URL</h4>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-dark" id="btnCaptainAuto" type="button">🤖 캡틴 AI 자동 제작</button>
+              <input id="captainItem" type="text" placeholder="예: 딸기 500g · 한우 등심 100g · 삼겹살 1kg" maxlength="40">
+            </div>
+            <p class="save-note" id="captainNote">품목명만 적으면 무료 AI가 실사 사진과 문구, 배치까지 한 번에 만듭니다. 45초에 1장까지이고, 그 사이에는 내장 사진·검색 결과를 쓰시면 됩니다.</p>
+            <div class="chips" id="itemChips"></div>
+            <div class="photo-row">
+              <input id="photoPrompt" type="text" placeholder="상품명으로 실시간 검색 (예: 딸기, 서울우유 1L, 8801111111111)" maxlength="80">
+              <button class="btn btn-sm btn-primary" id="btnSearch" type="button">🔍 실시간 상품 찾기</button>
+            </div>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-ghost" id="btnGoogle" type="button">🌐 구글 이미지에서 동일제품</button>
+              <label class="btn btn-sm btn-ghost file-btn" for="photoFile">📎 사진 업로드</label>
+              <input id="photoFile" type="file" accept="image/*" hidden>
+              <button class="btn btn-sm btn-ghost" id="btnPasteHelp" type="button">📋 Ctrl+V 붙여넣기</button>
+            </div>
+            <!-- v3.7.5 · 이미지 URL 한 줄 붙여넣기 → 바로 적용 -->
+            <div class="photo-row ai-url-row">
+              <input id="photoUrlInput" type="url" inputmode="url" placeholder="이미지 주소(URL)를 붙여넣으세요. 예: https://…/pork.jpg" maxlength="600" autocomplete="off" aria-label="이미지 주소(URL)">
+              <button class="btn btn-sm btn-dark" id="photoUrlApply" type="button">🔗 이미지 URL 적용</button>
+            </div>
+            <!-- v3.7.5 · 드래그 앤 드롭 존 (사진 파일 · 이미지 주소 모두) -->
+            <div class="photo-drop" id="photoDrop" role="button" tabindex="0" aria-label="사진 파일이나 이미지 주소를 여기에 끌어다 놓으세요">
+              <b>🖼️ 여기로 사진을 끌어다 놓으세요</b>
+              <span class="hint">사진 파일(JPG·PNG·WEBP) 또는 이미지 주소(URL)를 떨어뜨리면 POP 사진으로 바로 들어갑니다. 클릭하면 파일 선택 창이 열립니다.</span>
+            </div>
+            <div class="photo-row" id="stockLinks">
+              <a class="btn btn-sm btn-ghost" id="linkUnsplash" href="https://unsplash.com/s/photos/fresh-food" target="_blank" rel="noopener">📷 Unsplash 실사</a>
+              <a class="btn btn-sm btn-ghost" id="linkPexels" href="https://www.pexels.com/search/fresh%20food/" target="_blank" rel="noopener">📷 Pexels 실사</a>
+              <a class="btn btn-sm btn-ghost" id="linkPixabay" href="https://pixabay.com/images/search/fresh%20food/" target="_blank" rel="noopener">📷 Pixabay 실사</a>
+            </div>
+            <div class="photo-row">
+              <button class="btn btn-sm btn-dark btn-block" id="btnCaptainEnhance" type="button">✨ 올린 사진 캡틴 보강 적용</button>
+            </div>
+            <p class="save-note">위 링크는 지금 적은 품목명으로 새 탭이 바로 열립니다. 받은 사진을 <b>📎 사진 업로드</b>로 올린 뒤 <b>✨ 올린 사진 캡틴 보강 적용</b>을 누르면 밝기·대비·선명도·프레임 크롭까지 자동으로 다듬어 POP에 넣습니다.</p>
+            <div class="search-grid" id="searchGrid"></div>
+            <p class="save-note" id="photoNote">검색 결과를 누르면 바로 POP 사진이 되고, AI 스튜디오 보정이 자동으로 적용됩니다. 내장 사진 16종은 즉시 사용할 수 있습니다.</p>
+            <div class="disc-row" style="margin-bottom:0">
+              <div><b>AI 스튜디오 보정</b><span>고화질 확대 · 선명화 · 밝기·대비·채도 자동 · 스튜디오 그림자까지 한 번에</span></div>
+              <button class="switch on" id="btnEnhance" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+            </div>
+          </div>
+          </div>
+          <section class="ai-pane ai-pane-blank" id="blankAiPanel" hidden aria-label="무지틀 맞춤 AI 이미지 생성">
+          <h3><span class="n">🎨</span> 무지틀 맞춤 AI 이미지 생성 <small class="hint">무지틀 배경을 무료 AI로 만듭니다</small></h3>
+          <p class="save-note" style="margin:0 0 8px">무지틀에 어울리는 장면을 한글로 적어 보세요. 예: <b>따뜻한 나무 도마 위 신선한 사과</b> · <b>봄 벚꽃 파스텔 배경</b>. 글자·가격·할인율 위에 반투명 오버레이가 올라가 항상 선명하게 읽힙니다.</p>
+          <div class="mini" style="margin-bottom:8px"><label for="blankAiPrompt">장면 설명 (한글)</label><input id="blankAiPrompt" type="text" maxlength="120" placeholder="예: 따뜻한 나무 도마 위 신선한 사과" autocomplete="off"></div>
+          <div class="chips" id="blankAiStyles" role="tablist" aria-label="스타일 4종">
+            <button class="chip-item on" type="button" data-bstyle="photo" role="tab" aria-selected="true">📷 실사</button>
+            <button class="chip-item" type="button" data-bstyle="illustration" role="tab" aria-selected="false">🖌️ 일러스트</button>
+            <button class="chip-item" type="button" data-bstyle="background" role="tab" aria-selected="false">🌄 배경만</button>
+            <button class="chip-item" type="button" data-bstyle="minimal" role="tab" aria-selected="false">⬜ 미니멀</button>
+          </div>
+          <div class="grid2" id="blankAiOpacityRow" style="margin:10px 0 6px">
+            <div class="mini"><label for="blankAiOpacity">배경 밝기 · 가독성 <b id="blankAiOpacityVal">70%</b></label><input id="blankAiOpacity" type="range" min="0" max="100" step="5" value="70"></div>
+            <div class="mini"><span class="hint">0% = 사진 그대로 · 100% = 흰 바탕에 가깝게(가격·할인율 글씨가 가장 선명). 기본 70%.</span></div>
+          </div>
+          <div class="photo-row" style="margin-bottom:6px">
+            <button class="btn btn-primary" id="blankAiGenBtn" type="button">🎨 무지틀 AI 배경 만들기</button>
+            <button class="btn btn-ghost" id="blankAiReplaceBtn" type="button" disabled>🔄 배경 교체</button>
+            <button class="btn btn-ghost" id="blankAiClearBtn" type="button" disabled>🧽 배경 지우기</button>
+            <span class="hint">무료 AI · 45초에 1장</span>
+          </div>
+          <div class="msg" id="blankAiNotice" role="status"></div>
+          <div id="blankAiRate"></div>
+          <div class="blank-ai-thumb" id="blankAiThumbWrap" hidden><img id="blankAiThumb" alt="무지틀 AI 배경 미리보기"></div>
+          </section>
+          <div class="ai-blank-hint" id="aiBlankHint" hidden>
+            <b>🪧 무지틀을 먼저 골라 주세요</b>
+            <span class="hint">무지틀(무지 화이트·크림·연노랑·블랙보드·모눈)을 고르면 이 탭에서 무료 AI 배경을 만들 수 있습니다.</span>
+            <button class="btn btn-sm btn-dark" id="aiBlankPickBtn" type="button">🪧 무지 화이트 틀 고르기</button>
+          </div>
+          <div class="ai-pane" id="aiParsePanel" role="tabpanel" aria-labelledby="aiTabParse" hidden>
+          <h3><span class="n">🤖</span> AI 품목·가격 일괄 정리</h3>
+          <p class="save-note" style="margin:0 0 8px">카톡·메모장에 대충 적은 내용을 그대로 붙여넣으세요. <b>품목·규격·정상가·할인가·분류</b>로 쪼개 POP에 바로 꽂아 줍니다. (예: <b>사과 5900 삼겹살 1980 대파 2단 3500</b>)</p>
+          <textarea id="aiParseText" class="in" rows="4" maxlength="1500" placeholder="사과 5900 삼겹살 1980&#10;대파 2단 3500&#10;우유 1L 2450"></textarea>
+          <div class="photo-row" style="margin-top:8px">
+            <button class="btn btn-sm btn-primary" id="btnAiParse" type="button">🤖 AI로 품목 쪼개기</button>
+            <span class="hint">계정별 한도 안에서 무료로 씁니다.</span>
+          </div>
+          <div id="aiParseResult"></div>
+          </div>
+        </section>
         <div class="panel" id="tplPanel">
-          <h3><span class="n">1</span> POP 틀 고르기 <small id="tplCatCount" class="hint" style="font-weight:600"></small></h3>
+          <h3><span class="n">2</span> POP 틀 고르기 <small id="tplCatCount" class="hint" style="font-weight:600"></small></h3>
           <!-- ══ v3.7 · 📁 내 틀 저장함 띠 (commercial/my-templates.js 가 그림) — 로그인 계정별 서버 저장 ══ -->
           <div class="myTpl-strip" id="myTplStrip" aria-label="내 틀 저장함"></div>
           <div class="chips tpl-cats" id="tplCatChips" role="tablist" aria-label="POP 틀 분류">
@@ -359,31 +519,6 @@
           <p class="save-note" id="tplNote">틀마다 분위기가 다릅니다. <b>글자 중심</b>은 마트 이름·제품 이름·판매가가 가장 크게 나오고, <b>이미지+제품</b>은 실사 사진 위에 같은 정보를 크게 얹습니다. 할인율 배지는 어느 틀에서도 품목명을 가리지 않습니다.</p>
         </div>
 
-        <!-- ══ v3.3 · 🎨 무지틀 맞춤 AI 이미지 생성 — 무지틀 5종 선택 시 표시 (commercial/blank-ai.js) ══ -->
-        <section class="panel blank-ai-panel" id="blankAiPanel" hidden aria-label="무지틀 맞춤 AI 이미지 생성">
-          <h3><span class="n">🎨</span> 무지틀 맞춤 AI 이미지 생성 <small class="hint">무지틀 배경을 무료 AI로 만듭니다</small></h3>
-          <p class="save-note" style="margin:0 0 8px">무지틀에 어울리는 장면을 한글로 적어 보세요. 예: <b>따뜻한 나무 도마 위 신선한 사과</b> · <b>봄 벚꽃 파스텔 배경</b>. 글자·가격·할인율 위에 반투명 오버레이가 올라가 항상 선명하게 읽힙니다.</p>
-          <div class="mini" style="margin-bottom:8px"><label for="blankAiPrompt">장면 설명 (한글)</label><input id="blankAiPrompt" type="text" maxlength="120" placeholder="예: 따뜻한 나무 도마 위 신선한 사과" autocomplete="off"></div>
-          <div class="chips" id="blankAiStyles" role="tablist" aria-label="스타일 4종">
-            <button class="chip-item on" type="button" data-bstyle="photo" role="tab" aria-selected="true">📷 실사</button>
-            <button class="chip-item" type="button" data-bstyle="illustration" role="tab" aria-selected="false">🖌️ 일러스트</button>
-            <button class="chip-item" type="button" data-bstyle="background" role="tab" aria-selected="false">🌄 배경만</button>
-            <button class="chip-item" type="button" data-bstyle="minimal" role="tab" aria-selected="false">⬜ 미니멀</button>
-          </div>
-          <div class="grid2" id="blankAiOpacityRow" style="margin:10px 0 6px">
-            <div class="mini"><label for="blankAiOpacity">배경 밝기 · 가독성 <b id="blankAiOpacityVal">70%</b></label><input id="blankAiOpacity" type="range" min="0" max="100" step="5" value="70"></div>
-            <div class="mini"><span class="hint">0% = 사진 그대로 · 100% = 흰 바탕에 가깝게(가격·할인율 글씨가 가장 선명). 기본 70%.</span></div>
-          </div>
-          <div class="photo-row" style="margin-bottom:6px">
-            <button class="btn btn-primary" id="blankAiGenBtn" type="button">🎨 무지틀 AI 배경 만들기</button>
-            <button class="btn btn-ghost" id="blankAiReplaceBtn" type="button" disabled>🔄 배경 교체</button>
-            <button class="btn btn-ghost" id="blankAiClearBtn" type="button" disabled>🧽 배경 지우기</button>
-            <span class="hint">무료 AI · 45초에 1장</span>
-          </div>
-          <div class="msg" id="blankAiNotice" role="status"></div>
-          <div id="blankAiRate"></div>
-          <div class="blank-ai-thumb" id="blankAiThumbWrap" hidden><img id="blankAiThumb" alt="무지틀 AI 배경 미리보기"></div>
-        </section>
 
         <div class="panel" id="stickerPanel">
           <h3><span class="n">🎨</span> 꾸미기 스티커 · 아이콘 <small id="stickerCountHint" class="hint" style="font-weight:600"></small></h3>
@@ -401,7 +536,7 @@
             </div>
             <div class="grid2">
               <div class="mini"><label for="stkSize">크기 <b id="stkSizeVal">220</b></label><input id="stkSize" type="range" min="80" max="520" step="10" value="220"></div>
-              <div class="mini"><label for="stkRot">회전 <b id="stkRotVal">0°</b></label><input id="stkRot" type="range" min="-180" max="180" step="5" value="0"></div>
+              <div class="mini"><label for="stkRot">회전 <b id="stkRotVal">0°</b></label><div class="stk-rot-row"><input id="stkRot" type="range" min="-180" max="180" step="1" value="0"><button class="btn btn-sm btn-ghost stk-rot0" id="stkRot0" type="button" title="회전을 0° 로 되돌립니다" aria-label="회전 0도로 되돌리기">↺ 0°</button></div></div>
             </div>
             <div class="stk-colors" id="stkColors" hidden><span class="hint">색</span></div>
             <div class="photo-row stk-actions">
@@ -423,47 +558,6 @@
           <p class="save-note" style="margin:0 0 8px">잘 만든 샘플을 <b>한 번 누르면 내 작업실로</b> 들어옵니다. 그 뒤 마트명·품목·가격만 바꿔 저장·인쇄하세요. 샘플 마트명은 가상 예시(<b>행복마트</b>)입니다.</p>
           <div class="chips" id="sampleCatChips" style="margin-bottom:8px"></div>
           <div class="sample-grid" id="sampleGrid"></div>
-        </div>
-
-        <div class="panel">
-          <h3><span class="n">2</span> 상품 사진 · 🤖 캡틴 AI 자동 제작</h3>
-          <div class="ai-row" style="align-items:flex-start">
-            <div style="flex:1">
-              <b>🤖 캡틴 AI 자동 POP 제작</b>
-              <span>품목명만 적으면 <b>초신선 실사 사진</b> + 홍보 문구 + 마트명·품목명·판매가 배치까지 한 번에 만듭니다.</span>
-            </div>
-          </div>
-          <div class="photo-row">
-            <input id="captainItem" type="text" placeholder="예: 딸기 500g · 한우 등심 100g · 삼겹살 1kg" maxlength="40">
-            <button class="btn btn-sm btn-dark" id="btnCaptainAuto" type="button">🤖 캡틴 AI 자동 제작</button>
-          </div>
-          <p class="save-note" id="captainNote">무료 AI가 실사 사진과 문구를 만듭니다. 45초에 1장까지이고, 그 사이에는 내장 사진·검색 결과를 쓰시면 됩니다.</p>
-          <div class="chips" id="itemChips"></div>
-          <div class="photo-row">
-            <input id="photoPrompt" type="text" placeholder="상품명으로 실시간 검색 (예: 딸기, 서울우유 1L, 8801111111111)" maxlength="80">
-            <button class="btn btn-sm btn-primary" id="btnSearch" type="button">🔍 실시간 상품 찾기</button>
-          </div>
-          <div class="photo-row">
-            <button class="btn btn-sm btn-ghost" id="btnGoogle" type="button">🌐 구글 이미지에서 동일제품</button>
-            <label class="btn btn-sm btn-ghost file-btn" for="photoFile">📎 사진 업로드</label>
-            <input id="photoFile" type="file" accept="image/*" hidden>
-            <button class="btn btn-sm btn-ghost" id="btnPasteHelp" type="button">📋 붙여넣기</button>
-          </div>
-          <div class="photo-row" id="stockLinks">
-            <a class="btn btn-sm btn-ghost" id="linkUnsplash" href="https://unsplash.com/s/photos/fresh-food" target="_blank" rel="noopener">📷 Unsplash 실사</a>
-            <a class="btn btn-sm btn-ghost" id="linkPexels" href="https://www.pexels.com/search/fresh%20food/" target="_blank" rel="noopener">📷 Pexels 실사</a>
-            <a class="btn btn-sm btn-ghost" id="linkPixabay" href="https://pixabay.com/images/search/fresh%20food/" target="_blank" rel="noopener">📷 Pixabay 실사</a>
-          </div>
-          <div class="photo-row">
-            <button class="btn btn-sm btn-dark btn-block" id="btnCaptainEnhance" type="button">✨ 올린 사진 캡틴 보강 적용</button>
-          </div>
-          <p class="save-note">위 링크는 지금 적은 품목명으로 새 탭이 바로 열립니다. 받은 사진을 <b>📎 사진 업로드</b>로 올린 뒤 <b>✨ 올린 사진 캡틴 보강 적용</b>을 누르면 밝기·대비·선명도·프레임 크롭까지 자동으로 다듬어 POP에 넣습니다.</p>
-          <div class="search-grid" id="searchGrid"></div>
-          <p class="save-note" id="photoNote">검색 결과를 누르면 바로 POP 사진이 되고, AI 스튜디오 보정이 자동으로 적용됩니다. 내장 사진 16종은 즉시 사용할 수 있습니다.</p>
-          <div class="disc-row" style="margin-bottom:0">
-            <div><b>AI 스튜디오 보정</b><span>고화질 확대 · 선명화 · 밝기·대비·채도 자동 · 스튜디오 그림자까지 한 번에</span></div>
-            <button class="switch on" id="btnEnhance" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
-          </div>
         </div>
 
         <div class="panel">
@@ -516,17 +610,6 @@
           </div>
         </div>
 
-        <div class="panel" id="aiParsePanel">
-          <h3><span class="n">🤖</span> AI 품목·가격 일괄 정리</h3>
-          <p class="save-note" style="margin:0 0 8px">카톡·메모장에 대충 적은 내용을 그대로 붙여넣으세요. <b>품목·규격·정상가·할인가·분류</b>로 쪼개 POP에 바로 꽂아 줍니다. (예: <b>사과 5900 삼겹살 1980 대파 2단 3500</b>)</p>
-          <textarea id="aiParseText" class="in" rows="4" maxlength="1500" placeholder="사과 5900 삼겹살 1980&#10;대파 2단 3500&#10;우유 1L 2450"></textarea>
-          <div class="photo-row" style="margin-top:8px">
-            <button class="btn btn-sm btn-primary" id="btnAiParse" type="button">🤖 AI로 품목 쪼개기</button>
-            <span class="hint">계정별 한도 안에서 무료로 씁니다.</span>
-          </div>
-          <div id="aiParseResult"></div>
-        </div>
-
         <div class="panel">
           <h3><span class="n">5</span> 글자 · 폰트 · 위치</h3>
           <div class="mini" style="margin-bottom:10px">
@@ -572,20 +655,6 @@
           <p class="save-note" id="seasonNote">이미지를 누르면 POP 사진으로 들어가고, 행사명이 비어 있으면 함께 채워집니다.</p>
         </div>
 
-        <div class="panel">
-          <h3><span class="n">7</span> 저장</h3>
-          <div class="save-bar">
-            <button class="btn btn-primary btn-block" id="btnSave" type="button">1MB 이하 JPEG 저장</button>
-            <button class="btn btn-dark btn-block" id="btnMyTplSave2" type="button" style="margin-top:8px">📁 현재 POP를 내 틀 저장함에 저장</button>
-            <button class="btn btn-dark btn-block" id="btnFax" type="button" style="margin-top:8px">📠 팩스 전송용 변환 &amp; 공유 (고대비 흑백 A4)</button>
-            <p class="save-note" style="margin:6px 0 0">변환·공유는 <b>무료</b>입니다. 실제 팩스 발송은 폰의 모바일팩스 앱 등 <b>외부 서비스</b>에서 이뤄지며 그 서비스 요금이 붙을 수 있습니다(본인 판단·명의). 팩스 수신 출력은 흑백이 표준이고, 컬러 그대로는 이미지·PDF 공유로 보내세요.</p>
-            <div class="row">
-              <button class="btn btn-ghost" id="btnReset" type="button">처음부터</button>
-              <button class="btn btn-ghost" id="btnLogout" type="button">로그아웃</button>
-            </div>
-          </div>
-          <p class="save-note">저장 파일은 휴대폰 사진첩·PC 다운로드 폴더에 들어갑니다. 인쇄는 A4 세로에 꽉 차게 나옵니다.</p>
-        </div>
 
         <div class="panel" id="mpWorkspace">
           <h3><span class="n">☁️</span> 내 작업실 서버 저장 <small id="mpWsWho" class="hint" style="font-weight:600"></small></h3>
@@ -603,33 +672,6 @@
           <div class="mp-recents" id="mpRecents"></div>
         </div>
 
-        <div class="panel" id="a4Panel">
-          <h3><span class="n">8</span> 🖨️ A4 출력 · 분할 인쇄</h3>
-          <p class="save-note" style="margin:0 0 10px">A4 한 장에 POP를 <b>1·2·4·6·8칸</b>으로 배치해 <b>바로 인쇄</b>하거나 JPEG로 저장합니다. 한 장에 여러 개를 뽑아 점선으로 잘라 쓰세요.</p>
-          <div class="cell-row a4-split" id="a4SplitRow"></div>
-          <div class="a4-opts">
-            <button class="seg-btn on" type="button" data-a4fill="current">현재 상품으로 N칸 채우기</button>
-            <button class="seg-btn" type="button" data-a4fill="list">목록 순서대로 여러 장</button>
-          </div>
-          <div id="a4ListWrap" hidden>
-            <textarea id="a4List" class="bulk-area" rows="4" placeholder="사과, 12900, 8900&#10;대추방울토마토, 8900, 5900"></textarea>
-            <p class="save-note" id="a4ListNote">한 줄에 <b>상품명, 정상가, 판매가</b> · 최대 200줄. 줄 수만큼 A4 장이 자동으로 늘어납니다.</p>
-          </div>
-          <div class="disc-row" style="margin-bottom:10px">
-            <div><b>점선 재단선</b><span>분할 칸 사이에 점선을 넣어 가위로 자르기 쉽게 합니다(2칸 이상).</span></div>
-            <button class="switch on" id="btnA4Cut" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
-          </div>
-          <div class="save-bar">
-            <button class="btn btn-dark btn-block" id="btnA4Build" type="button">🧾 A4 미리보기 만들기</button>
-            <div class="row">
-              <button class="btn btn-primary" id="btnA4Print" type="button">🖨️ A4 바로 인쇄</button>
-              <button class="btn btn-ghost" id="btnA4Save" type="button">⬇ 저장 (JPEG·ZIP)</button>
-            </div>
-          </div>
-          <p class="save-note" id="a4Progress"></p>
-          <div class="a4-preview" id="a4Preview"></div>
-          <p class="save-note" id="a4Note">인쇄 창에서 <b>용지 A4 · 여백 없음</b>을 고르면 칸이 종이에 꽉 차게 나옵니다. 저장은 장당 1MB 이하 JPEG이고, 2장 이상이면 ZIP 한 파일로 내려갑니다.</p>
-        </div>
       </section>
     </div>
   </div>
@@ -1456,7 +1498,7 @@
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.7.4</span>
+    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.7.5</span>
     <span>신규 가입 3개월(90일) 무료 체험 · 이후 월 9,900원(연 108,900원) · 유료 결제는 법인 설립 후</span>
     <span data-captain-core style="display:inline-block;margin-top:6px"></span>
     <button class="foot-intro" id="btnReplayIntro" type="button">🎬 인트로 다시 보기</button>
@@ -1489,21 +1531,21 @@
   </div>
 </div>
 
-<script type="module" src="commercial/intro.js?v=20270101e"></script>
-<script type="module" src="app.js?v=3.7.4"></script>
-<script src="funnel-beacon.js?v=20270101e" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20270101e"></script>
-<script type="module" src="commercial/workspace.js?v=20270101e"></script>
-<script type="module" src="commercial/samples.js?v=20270101e"></script>
-<script type="module" src="commercial/my-templates.js?v=20270101e"></script>
-<script type="module" src="commercial/ai-studio.js?v=20270101e"></script>
-<script type="module" src="commercial/fax.js?v=20270101e"></script>
-<script type="module" src="commercial/entry.js?v=20270101e"></script>
-<script type="module" src="commercial/kakao-studio.js?v=20270101e"></script>
-<script src="js/admin-hdr.js?v=20270101e"></script>
-<script src="captain-sdk.js?v=20270101e" data-app="mart-pop-studio" defer></script>
-<script src="icon-install.js?v=20270101e" defer></script>
-<script src="pwa-update.js?v=20270101e" defer></script>
-<script src="js/admin-entry.js?v=20270101e"></script>
+<script type="module" src="commercial/intro.js?v=20270101f"></script>
+<script type="module" src="app.js?v=3.7.5"></script>
+<script src="funnel-beacon.js?v=20270101f" data-service="martpop" data-landing="1"></script>
+<script type="module" src="commercial/account.js?v=20270101f"></script>
+<script type="module" src="commercial/workspace.js?v=20270101f"></script>
+<script type="module" src="commercial/samples.js?v=20270101f"></script>
+<script type="module" src="commercial/my-templates.js?v=20270101f"></script>
+<script type="module" src="commercial/ai-studio.js?v=20270101f"></script>
+<script type="module" src="commercial/fax.js?v=20270101f"></script>
+<script type="module" src="commercial/entry.js?v=20270101f"></script>
+<script type="module" src="commercial/kakao-studio.js?v=20270101f"></script>
+<script src="js/admin-hdr.js?v=20270101f"></script>
+<script src="captain-sdk.js?v=20270101f" data-app="mart-pop-studio" defer></script>
+<script src="icon-install.js?v=20270101f" defer></script>
+<script src="pwa-update.js?v=20270101f" defer></script>
+<script src="js/admin-entry.js?v=20270101f"></script>
 </body>
 </html>

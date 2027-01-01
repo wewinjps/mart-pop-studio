@@ -345,6 +345,50 @@ function bindOnce() {
     if (f) applyBlob(f, f.name.replace(/\.[a-z]+$/i, ''));
     e.target.value = '';
   });
+  /* v3.7.5 — 이미지 URL 1줄 붙여넣기 → 적용 / 드래그 앤 드롭 존 */
+  $('photoUrlApply')?.addEventListener('click', () => {
+    const inp = $('photoUrlInput');
+    applyPhotoUrl(inp ? inp.value : '').then((ok) => { if (ok && inp) inp.value = ''; });
+  });
+  $('photoUrlInput')?.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); $('photoUrlApply')?.click(); }
+  });
+  const dropZone = $('photoDrop');
+  if (dropZone) {
+    dropZone.addEventListener('click', () => { const pf = $('photoFile'); if (pf) pf.click(); });
+    dropZone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); const pf = $('photoFile'); if (pf) pf.click(); } });
+  }
+  /* 작업실 아무 곳이나 사진 파일·이미지 주소를 끌어다 놓으면 POP 사진으로 (엑셀 바는 엑셀 전용으로 그대로 둔다) */
+  document.addEventListener('dragover', (e) => {
+    if (state.screen !== 'studio' || !state.pop) return;
+    if (e.target && e.target.closest && e.target.closest('#excelBar')) return;
+    const dt = e.dataTransfer; if (!dt) return;
+    const types = [...(dt.types || [])];
+    if (!(types.includes('Files') || types.includes('text/uri-list') || types.includes('text/plain'))) return;
+    e.preventDefault();
+    if (e.target && e.target.closest && e.target.closest('#photoDrop')) dropZone && dropZone.classList.add('over');
+  });
+  document.addEventListener('dragleave', (e) => {
+    if (dropZone && e.target && e.target.closest && e.target.closest('#photoDrop')) dropZone.classList.remove('over');
+  });
+  document.addEventListener('drop', (e) => {
+    if (dropZone) dropZone.classList.remove('over');
+    if (e.defaultPrevented) return;                    /* excelBar 등 다른 처리 우선 */
+    if (state.screen !== 'studio' || !state.pop) return;
+    if (e.target && e.target.closest && e.target.closest('#excelBar')) return;
+    const dt = e.dataTransfer; if (!dt) return;
+    const f = dt.files && dt.files[0];
+    if (f) {
+      if (/^image\//.test(f.type)) { e.preventDefault(); applyBlob(f, f.name.replace(/\.[a-z]+$/i, '')); }
+      return;                                           /* 엑셀 파일은 엑셀 바로만 */
+    }
+    const rawTxt = String(dt.getData('text/uri-list') || dt.getData('text/plain') || '');
+    const txt = (rawTxt.split(/\r?\n/).find((x) => x && !x.startsWith('#')) || '').trim();
+    if (txt && /^(https?:\/\/|data:image\/)/i.test(txt) && txt.length <= 700) {
+      e.preventDefault();
+      applyPhotoUrl(txt);
+    }
+  });
   $('btnPct').addEventListener('click', togglePct);
   $('btnBgBase')?.addEventListener('click', toggleBgBase);
   document.querySelectorAll('#bgStyleChips .chip-item').forEach((c) => {
@@ -443,6 +487,15 @@ function bindOnce() {
     if (img) {
       e.preventDefault();
       applyBlob(img.getAsFile(), '붙여넣은 사진');
+      return;
+    }
+    /* v3.7.5 — 이미지 주소를 복사해 작업실 아무 데서나 Ctrl+V → 그 주소로 바로 적용 (글자 입력 중이면 가만히) */
+    const ae = document.activeElement;
+    const typing = ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA' || ae.isContentEditable);
+    const txt = String(e.clipboardData ? e.clipboardData.getData('text/plain') : '').trim();
+    if (!typing && txt && txt.length <= 700 && /^(https?:\/\/\S+|data:image\/\S+)$/i.test(txt)) {
+      e.preventDefault();
+      applyPhotoUrl(txt);
     }
   });
 }
@@ -670,17 +723,56 @@ function selectTemplate(id) {
   window.dispatchEvent(new CustomEvent('mps:pop-changed'));
 }
 
-let thumbRaf = 0;
+/* v3.7.5 — 첫 화면(보이는 카드·앞 16종)은 즉시, 나머지 103종 썸네일은 requestAnimationFrame 청크로 나눠 그린다.
+   (한 프레임에 103장을 그려 작업실 첫 진입이 버벅이던 문제 완화 — 전부 렌더되는 것은 그대로) */
+let thumbRaf = 0, thumbSeq = 0;
 function refreshThumbs() {
   cancelAnimationFrame(thumbRaf);
+  const seq = ++thumbSeq;
   thumbRaf = requestAnimationFrame(() => {
-    const cards = [...document.querySelectorAll('#templateRow .tpl-card')];
-    cards.forEach((card) => {
+    const box = $('templateRow');
+    const cards = box ? [...box.querySelectorAll('.tpl-card')] : [];
+    if (!cards.length) return;
+    const drawn = new Set();
+    const drawOne = (card) => {
+      if (drawn.has(card)) return;
+      drawn.add(card);
       const t = templateById(card.dataset.tpl);
       const cv = card.querySelector('canvas');
       if (!cv) return;
-      drawThumb(cv, { ...popData(), template: t }, state.photo.img, 132);
-    });
+      try { drawThumb(cv, { ...popData(), template: t }, state.photo.img, 132); } catch (e) { /* 무시 */ }
+      if (box) box.dataset.thumbs = `${drawn.size}/${cards.length}`;
+    };
+    /* ① 지금 화면에 보이는 카드 우선 → 최소 앞 16종은 첫 프레임에 바로 */
+    const vh = window.innerHeight || 900;
+    const visible = cards.filter((c) => { const r = c.getBoundingClientRect(); return r.width > 0 && r.bottom > -160 && r.top < vh + 200; });
+    const order = visible.length >= 12 ? [...visible, ...cards.filter((c) => !visible.includes(c))]
+      : [...cards.slice(0, Math.min(16, cards.length)), ...cards.slice(Math.min(16, cards.length))];
+    const head = order.slice(0, 16);
+    const tail = order.slice(16);
+    head.forEach(drawOne);
+    if (!tail.length) {
+      if (box) box.dataset.thumbsDone = '1';
+      window.dispatchEvent(new CustomEvent('mps:thumbs-ready', { detail: { total: cards.length } }));
+      return;
+    }
+    let idx = 0;
+    const nowMs = () => (window.performance && performance.now) ? performance.now() : Date.now();
+    const step = () => {
+      if (seq !== thumbSeq) return;
+      const t0 = nowMs();
+      let n = 0;
+      while (idx < tail.length && n < 6) {
+        drawOne(tail[idx++]); n++;
+        if (nowMs() - t0 > 12) break;   /* 프레임 예산 12ms — 화면을 막지 않고 다음 프레임에 이어서 */
+      }
+      if (idx < tail.length) thumbRaf = requestAnimationFrame(step);
+      else {
+        if (box) box.dataset.thumbsDone = '1';
+        window.dispatchEvent(new CustomEvent('mps:thumbs-ready', { detail: { total: cards.length } }));
+      }
+    };
+    thumbRaf = requestAnimationFrame(step);
   });
 }
 
@@ -785,14 +877,48 @@ function applyBlob(file, label) {
     .catch(() => toast('이미지를 읽지 못했습니다. 다른 파일로 시도해 주세요.'));
 }
 
+/* v3.7.5 — 외부 사진을 캔버스에 올릴 수 있게 CORS 안전 프록시(wsrv.nl, 무료·키 0)까지 한 번 더 시도.
+   직접 로드가 막힌 주소(구글 이미지 주소 등)도 프록시로 통과하면 그대로 POP 사진이 된다. */
+const PHOTO_PROXY = (u) => 'https://wsrv.nl/?url=' + encodeURIComponent(u) + '&w=1200&output=jpg&q=88';
+async function loadRemoteSmart(url) {
+  const tries = [url];
+  if (/^https?:\/\//i.test(url)) tries.push(PHOTO_PROXY(url));
+  let lastErr = null;
+  for (const u of tries) {
+    try { const img = await loadRemote(u); return { img, url: u }; } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('cors');
+}
+
 async function applyRemote(url, label, opts = {}) {
   try {
-    const img = opts.img || await loadRemote(url);
-    await applySource(img, url, label || '검색 사진', opts.kind || 'remote');
+    let img = opts.img || null;
+    let usedUrl = url;
+    if (!img) { const got = await loadRemoteSmart(url); img = got.img; usedUrl = got.url; }
+    await applySource(img, usedUrl, label || '검색 사진', opts.kind || 'remote');
+    return true;
   } catch (e) {
     $('photoNote').innerHTML = '이 사진은 사이트 보안(CORS) 설정 때문에 바로 넣을 수 없습니다. 사진을 길게 눌러 저장한 뒤 <b>📎 사진 업로드</b>로 올리거나, 이미지를 복사해 <b>Ctrl+V</b>로 붙여넣어 주세요.';
     toast('이 사진은 붙여넣기·업로드로 넣어 주세요.');
+    return false;
   }
+}
+
+/* v3.7.5 — 이미지 URL 한 줄 → POP 사진 적용 (직접 로드 실패 시 프록시) */
+async function applyPhotoUrl(urlRaw) {
+  const url = String(urlRaw || '').trim();
+  if (!url) { toast('이미지 주소(URL)를 붙여넣어 주세요.'); return false; }
+  if (!/^(https?:\/\/|data:image\/)/i.test(url)) { toast('http(s):// 로 시작하는 이미지 주소를 넣어 주세요.'); return false; }
+  const note = $('photoNote');
+  if (note) note.textContent = '이미지 주소에서 사진을 불러오는 중…';
+  return applyRemote(url, 'URL 사진', { kind: 'remote' });
+}
+
+/* v3.7.5 — 추천 사진 후보 카드 1클릭 적용 (ai-agent.js 가 넘긴 {url, title, source}) */
+async function applyCandidate(c) {
+  if (!c || !c.url) return false;
+  const kind = c.source === 'bundled' ? 'bundled' : (c.source === 'ai' ? 'ai' : 'remote');
+  return applyRemote(c.url, c.title || '추천 사진', { kind });
 }
 
 const SRC_LABEL = { off: '제품DB', wikimedia: '위키', ai: 'AI' };
@@ -2665,6 +2791,8 @@ const admin = initAdmin({
 
 /* ───────── 부트 ───────── */
 async function boot() {
+  /* v3.7.5 · 속도 — 백엔드(donjul-api) 연결 예열: 첫 저장·AI 호출 전에 조용히 health 1회 핑 (실패는 무시) */
+  try { fetch('https://donjul-api.onrender.com/api/martpop/health', { mode: 'cors', cache: 'no-store' }).catch(() => {}); } catch (e) { /* 무시 */ }
   /* v3.3 — 승인 마트 전용 화면(?vip=1 · ?legacy_union=1)만 commercial/vip.js 를 주입한다. 기본 앞페이지 DOM 에는 아무것도 넣지 않는다 */
   if (VIP_ENTRY) {
     try { const vip = await import('./commercial/vip.js'); vip.injectVipEntry(); } catch (e) { /* 무시 */ }
@@ -2961,6 +3089,16 @@ function initStickerUi() {
     if ($('stkRotVal')) $('stkRotVal').textContent = `${st.rot}°`;
     renderPreview();
   });
+  /* v3.7.5 — ↺ 0°: 선택한 스티커를 즉시 정위치(회전 0°)로 */
+  $('stkRot0')?.addEventListener('click', () => {
+    const st = selectedSticker(); if (!st) { toast('먼저 POP 위의 스티커를 눌러 선택해 주세요.'); return; }
+    st.rot = 0;
+    if ($('stkRot')) $('stkRot').value = '0';
+    if ($('stkRotVal')) $('stkRotVal').textContent = '0°';
+    syncStickerUi(); renderPreview(); refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast('스티커 회전을 0° 정위치로 되돌렸습니다.');
+  });
   $('stkCopy')?.addEventListener('click', () => {
     const st = selectedSticker(); if (!st) return;
     const cp = { ...st, iid: newStickerIid(), x: Math.max(0.04, Math.min(0.96, st.x + 0.05)), y: Math.max(0.04, Math.min(0.96, st.y + 0.05)) };
@@ -3044,7 +3182,7 @@ function addSticker(id, opts = {}) {
     x: opts.x != null ? opts.x : Math.max(0.14, Math.min(0.86, 0.5 + off)),
     y: opts.y != null ? opts.y : Math.max(0.10, Math.min(0.90, 0.24 + (n % 6) * 0.10)),
     size: opts.size != null ? opts.size : (def.tab === 'deco' && def.box && def.box[0] > 1.2 ? 320 : 220),
-    rot: opts.rot != null ? opts.rot : (n % 2 ? 7 : -7),
+    rot: opts.rot != null ? opts.rot : 0,   /* v3.7.5 — 새 스티커 기본 회전은 항상 0° (기울임 없음) */
     color: opts.color != null ? opts.color : ''
   };
   popStickers().push(st);
@@ -3521,6 +3659,10 @@ window.__mpstudio = {
   agentRestore,
   agentPushUndo,
   agentUndo,
+  /* v3.7.5 — AI 에이전트·상품 사진 통합: 후보 사진 1클릭 적용 · URL 적용 · 현재 사진 정보 */
+  applyPhotoUrl,
+  applyCandidate,
+  photoInfo: () => ({ url: state.photo.url || '', label: state.photo.label || '', kind: state.photo.kind || '' }),
   isVip: () => !!state.vip,
   agent: {
     patchPop: agentPatchPop,
