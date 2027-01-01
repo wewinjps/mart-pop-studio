@@ -425,8 +425,9 @@ function bindOnce() {
   $('btnPhotoOff')?.addEventListener('click', togglePhotoOff);
   $('btnHandwrite')?.addEventListener('click', toggleHandwrite);
   $('btnJumpSticker')?.addEventListener('click', () => {
-    const p = $('stickerPanel');
-    if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    /* v3.7.7 — 스티커 카드를 집중 모드로 펼쳐 바로 보여 준다 */
+    if (typeof fcFocusCard === 'function') fcFocusCard('stickerPanel', 'sticker');
+    else { const p = $('stickerPanel'); if (p && p.scrollIntoView) p.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   });
   $('captainItem')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); captainAuto(); } });
   $('fItem')?.addEventListener('input', syncStockLinks);
@@ -2060,9 +2061,10 @@ function openBulk() {
   if (!state.pop) return false;
   if (!commercialGate('엑셀 대량 POP 뽑기')) return false;
   if (state.screen !== 'studio') showScreen('studio');
+  /* v3.7.7 — 상단 통합 카드의 📊 엑셀 드로어를 펼쳐 집중 모드로 보여 준다 */
+  if (typeof fcOpenDock === 'function') fcOpenDock('excel');
   const bar = $('excelBar');
   if (bar) {
-    try { bar.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { try { bar.scrollIntoView(); } catch (e2) { /* 무시 */ } }
     bar.classList.remove('flash');
     void bar.offsetWidth;
     bar.classList.add('flash');
@@ -2827,6 +2829,184 @@ const admin = initAdmin({
   },
 });
 
+/* ═══════════════════════════════════════════════════════════════════════
+ * v3.7.7 · 초압축 원스크린 포커스 아코디언 + 내부 탭
+ *   · 상단 통합 카드(#topDock) = ★ 저장 | 🖨️ A4 | 📊 엑셀 (드로어 탭)
+ *   · POP 틀 고르기(#tplPanel) = 틀 | 샘플 POP 갤러리 | 시즌·명절·기념일 이미지
+ *   · 4·5 통합 편집(#editPanel) = 내용·가격·행사 | 글자·위치·색상
+ *   · 어떤 기능이든 펼치면(클릭) 그 카드만 크게 확장 + 데이터 집중 테두리,
+ *     다른 카드는 자동으로 헤더만 남기고 접힌다(단일 포커스).
+ *   · ✕ 접기(현재 카드만 접기) / 전체 보기(모든 카드 기본 크기로 복귀)
+ * ═══════════════════════════════════════════════════════════════════════ */
+let fcFocus = null;        /* { card, sub } | null */
+let fcWired = false;
+let dockTab = 'save';
+let tplTab = 'templates';
+let editTab = 'content';
+
+function fcCards() { return ['topDock', 'aiAgentPanel', 'tplPanel', 'editPanel', 'stickerPanel', 'mpWorkspace'].map((id) => $(id)).filter(Boolean); }
+
+function fcSetCollapsed(el, collapsed) {
+  if (!el) return;
+  if (collapsed) el.dataset.collapsed = 'true'; else delete el.dataset.collapsed;
+  const t = el.querySelector('[data-fc-toggle]');
+  if (t) t.setAttribute('aria-expanded', String(!collapsed));
+}
+
+function fcSyncGlobal() {
+  const btn = $('fcAllBtn');
+  const any = !!fcFocus || fcCards().some((c) => c.id !== 'mpWorkspace' && c.dataset.collapsed === 'true');
+  if (btn) btn.hidden = !any;
+  document.body.classList.toggle('fc-has-focus', !!fcFocus);
+}
+
+function dockSelect(tab) {
+  const t = ['save', 'a4', 'excel'].includes(tab) ? tab : 'save';
+  dockTab = t;
+  const panes = { save: 'savePanel', a4: 'a4Panel', excel: 'excelBar' };
+  Object.keys(panes).forEach((k) => { const p = $(panes[k]); if (p) p.hidden = k !== t; });
+  document.querySelectorAll('#dockTabs [data-docktab]').forEach((b) => {
+    const on = b.dataset.docktab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  });
+  const host = $('topDock'); if (host) host.dataset.dock = t;
+}
+
+function tplSelect(tab) {
+  const t = ['templates', 'samples', 'seasons'].includes(tab) ? tab : 'templates';
+  tplTab = t;
+  const panes = { templates: 'tplPaneTemplates', samples: 'samplePanel', seasons: 'tplPaneSeasons' };
+  Object.keys(panes).forEach((k) => { const p = $(panes[k]); if (p) p.hidden = k !== t; });
+  document.querySelectorAll('#tplTabs [data-tplt]').forEach((b) => {
+    const on = b.dataset.tplt === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  });
+  const host = $('tplPanel'); if (host) host.dataset.tplTab = t;
+}
+
+function editSelect(tab) {
+  const t = ['content', 'style'].includes(tab) ? tab : 'content';
+  editTab = t;
+  const panes = { content: 'editPaneContent', style: 'editPaneStyle' };
+  Object.keys(panes).forEach((k) => { const p = $(panes[k]); if (p) p.hidden = k !== t; });
+  document.querySelectorAll('#editTabs [data-edittab]').forEach((b) => {
+    const on = b.dataset.edittab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
+  });
+  const host = $('editPanel'); if (host) host.dataset.editTab = t;
+}
+
+function aiSelect(tab) {
+  try { if (window.__mpAiTabs && window.__mpAiTabs.set) window.__mpAiTabs.set(tab); } catch (e) { /* 무시 */ }
+  const host = $('aiAgentPanel'); if (host) host.dataset.aiTab = tab;
+}
+
+function fcSubOf(cardId) {
+  if (cardId === 'topDock') return dockTab;
+  if (cardId === 'tplPanel') return tplTab;
+  if (cardId === 'editPanel') return editTab;
+  if (cardId === 'aiAgentPanel') return ($('aiAgentPanel') && $('aiAgentPanel').dataset.aiTab) || 'line';
+  return null;
+}
+
+function fcFocusCard(cardId, sub) {
+  const target = $(cardId); if (!target) return null;
+  const already = !!(fcFocus && fcFocus.card === cardId);
+  if (cardId === 'topDock' && sub) dockSelect(sub);
+  if (cardId === 'tplPanel' && sub) tplSelect(sub);
+  if (cardId === 'editPanel' && sub) editSelect(sub);
+  if (cardId === 'aiAgentPanel' && sub) aiSelect(sub);
+  const subNow = sub || fcSubOf(cardId);
+  fcFocus = { card: cardId, sub: subNow || null };
+  fcCards().forEach((c) => {
+    const on = c === target;
+    fcSetCollapsed(c, !on);
+    c.dataset.focused = on ? 'true' : 'false';
+  });
+  fcSyncGlobal();
+  if (!already) {
+    try {
+      const off = window.innerWidth >= 1200 ? 78 : 8;
+      const y = target.getBoundingClientRect().top + window.scrollY - off;
+      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
+    } catch (e) { try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e2) { /* 무시 */ } }
+  }
+  window.dispatchEvent(new CustomEvent('mps:focus-changed', { detail: fcFocus }));
+  return fcFocus;
+}
+function fcOpenDock(tab) { return fcFocusCard('topDock', tab || 'save'); }
+
+function fcCloseFocused() {
+  const cur = fcFocus;
+  if (!cur) { fcSyncGlobal(); return; }
+  const el = $(cur.card);
+  if (el) { fcSetCollapsed(el, true); el.dataset.focused = 'false'; }
+  fcFocus = null;
+  fcSyncGlobal();
+}
+
+function fcShowAll() {
+  fcFocus = null;
+  fcCards().forEach((c) => {
+    c.dataset.focused = 'false';
+    if (c.id === 'mpWorkspace') fcSetCollapsed(c, true); else fcSetCollapsed(c, false);
+  });
+  fcSyncGlobal();
+}
+
+function fcToggleCard(cardId) {
+  const el = $(cardId); if (!el) return;
+  if (fcFocus && fcFocus.card === cardId && el.dataset.collapsed !== 'true') return;
+  fcFocusCard(cardId, fcSubOf(cardId));
+}
+
+function initFocusUi() {
+  if (fcWired) return;
+  fcWired = true;
+  dockSelect(dockTab); tplSelect(tplTab); editSelect(editTab);
+  fcCards().forEach((c) => {
+    fcSetCollapsed(c, c.id === 'mpWorkspace');
+    c.dataset.focused = 'false';
+  });
+  fcFocus = null;
+  fcSyncGlobal();
+
+  fcCards().forEach((c) => {
+    const cardId = c.id;
+    const head = c.querySelector('.fc-head');
+    if (head) head.addEventListener('click', (e) => {
+      if (e.target && e.target.closest && e.target.closest('button')) return;
+      fcFocusCard(cardId, fcSubOf(cardId));
+    });
+    c.querySelectorAll('[data-fc-toggle]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcToggleCard(cardId); }));
+    c.querySelectorAll('[data-fc-close]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcCloseFocused(); }));
+    c.querySelectorAll('[data-fc-all]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcShowAll(); }));
+  });
+  $('fcAllBtn')?.addEventListener('click', () => fcShowAll());
+  $('dockTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-docktab]') : null;
+    if (b) fcFocusCard('topDock', b.dataset.docktab);
+  });
+  $('tplTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-tplt]') : null;
+    if (b) fcFocusCard('tplPanel', b.dataset.tplt);
+  });
+  $('editTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-edittab]') : null;
+    if (b) fcFocusCard('editPanel', b.dataset.edittab);
+  });
+  $('aiTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-aitab]') : null;
+    if (b) fcFocusCard('aiAgentPanel', b.dataset.aitab);
+  });
+  $('stkTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-stktab]') : null;
+    if (b) fcFocusCard('stickerPanel', 'sticker');
+  });
+  window.__mpFocus = {
+    card: fcFocusCard, openDock: fcOpenDock, close: fcCloseFocused, showAll: fcShowAll,
+    dock: dockSelect, tpl: tplSelect, edit: editSelect,
+    state: () => (fcFocus ? { card: fcFocus.card, sub: fcFocus.sub } : null),
+  };
+}
+
 /* ───────── 부트 ───────── */
 async function boot() {
   /* v3.7.5 · 속도 — 백엔드(donjul-api) 연결 예열: 첫 저장·AI 호출 전에 조용히 health 1회 핑 (실패는 무시) */
@@ -2843,6 +3023,10 @@ async function boot() {
   window.addEventListener('mps:works', () => { if (!$('donateHub').hidden) renderDonateHub(); });
   renderDonateHub();
   $('btnTrial').addEventListener('click', startPreview);
+  /* v3.7.7 — 푸터의 조용한 「📲 앱 설치 안내」 링크: 설치 배너 없이도 필요할 때만 안내 모달 */
+  $('installGuideLink')?.addEventListener('click', () => {
+    try { if (window.__newIcon && typeof window.__newIcon.guide === 'function') window.__newIcon.guide(); } catch (e) { /* 무시 */ }
+  });
   $('btnBackLogin').addEventListener('click', () => showScreen('login'));
   $('btnBackStudio').addEventListener('click', () => {
     if (state.pop) { showScreen('studio'); renderPreview(); } else showScreen('login');
@@ -2854,6 +3038,7 @@ async function boot() {
   bindLayoutTools();
   initCanvasEdit();   /* v3.7.6 — 캔버스 직접 편집(선택·이동·크기·회전·인라인 수정·사진 팝오버). 스티커 핸들러보다 먼저 등록 */
   initStickerUi();
+  initFocusUi();      /* v3.7.7 — 포커스 아코디언 + 저장/A4/엑셀 · 틀/샘플/시즌 · 내용/글자 탭 */
   buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
   initContacts({ toast, log, getMart: () => state.name || '우리마트' });
@@ -3098,7 +3283,7 @@ function studioSnapshot() {
  *   · 크기·회전 슬라이더 · 색(지원 도형) · 복제 · 가운데 · 맨 앞 · 삭제 · 전체 지우기
  *   · 저장 JPEG · A4 인쇄에도 drawPop 이 스티커를 합성한다
  * ═══════════════════════════════════════════════════════════════════════ */
-let stkTab = 'badge';
+let stkTab = 'all';
 let stkSel = null;
 
 function popStickers() { return (state.pop && Array.isArray(state.pop.stickers)) ? state.pop.stickers : []; }
@@ -3179,8 +3364,8 @@ function initStickerUi() {
   syncStickerUi();
 }
 
-function buildStickerGrid(tab = 'badge') {
-  stkTab = STICKER_TABS.some((x) => x.id === tab) ? tab : 'badge';
+function buildStickerGrid(tab = 'all') {
+  stkTab = STICKER_TABS.some((x) => x.id === tab) ? tab : 'all';
   document.querySelectorAll('#stkTabs .chip-item').forEach((b) => {
     const on = b.dataset.stktab === stkTab;
     b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
@@ -3188,7 +3373,7 @@ function buildStickerGrid(tab = 'badge') {
   const grid = $('stkGrid');
   if (!grid) return;
   grid.innerHTML = '';
-  const list = STICKERS.filter((x) => x.tab === stkTab);
+  const list = stkTab === 'all' ? STICKERS.slice() : STICKERS.filter((x) => x.tab === stkTab);
   list.forEach((def) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'stk-card'; b.dataset.stk = def.id;
@@ -3205,7 +3390,10 @@ function buildStickerGrid(tab = 'badge') {
     try { drawStickerPreview(cv, def.id, 64); } catch (e) { /* 무시 */ }
   });
   const cnt = $('stickerCountHint');
-  if (cnt) cnt.textContent = `${STICKERS.length}종 자체 벡터 · 3분류`;
+  if (cnt) cnt.textContent = `${STICKERS.length}종 자체 벡터 · ${list.length}종 보기`;
+  grid.dataset.stkTab = stkTab;
+  grid.dataset.stkVisible = String(list.length);
+  grid.dataset.stkTotal = String(STICKERS.length);
 }
 
 function addSticker(id, opts = {}) {
@@ -3468,11 +3656,27 @@ function syncEditOverlay() {
   box.hidden = false;
   box.classList.toggle('role', editSel.kind === 'role');
   box.classList.toggle('sticker', editSel.kind === 'sticker');
+  box.classList.remove('narrow', 'rot-bottom');
   box.style.left = `${(l / W) * 100}%`;
   box.style.top = `${(t / H) * 100}%`;
   box.style.width = `${(w / W) * 100}%`;
   box.style.height = `${(h / H) * 100}%`;
   box.style.transform = rotDeg ? `rotate(${rotDeg}deg)` : '';
+  /* v3.7.7 — 좁은 글자('사과' 2글자 등) 선택 시 ↻ 회전 손잡이와 ✏️ 수정 배지가 겹치지 않게 배치 */
+  if (editSel.kind === 'role') {
+    try {
+      const cw = canvas.clientWidth || 1;
+      const boxPxW = (w / W) * cw;
+      const eb = $('peEditBtn');
+      const ebw = eb ? (eb.offsetWidth || 92) : 92;
+      if (boxPxW < ebw * 2 + 36) {
+        box.classList.add('narrow');
+        const cr = canvas.getBoundingClientRect();
+        const boxBottomPx = cr.top + ((t + h) / H) * cr.height;
+        if (cr.bottom - boxBottomPx < 34) box.classList.add('rot-bottom');
+      }
+    } catch (e) { /* 무시 */ }
+  }
 }
 
 function roleValue(r) {
@@ -4256,6 +4460,14 @@ window.__mpstudio = {
   clearBlankBg,
   setBlankBgOpacity,
   hasBlankBg,
+  /* v3.7.7 — 포커스 아코디언·내부 탭·스티커 분류 검수용 */
+  focus: (card, sub) => (typeof fcFocusCard === 'function' ? fcFocusCard(card, sub || fcSubOf(card)) : null),
+  showAllCards: () => { if (typeof fcShowAll === 'function') fcShowAll(); return true; },
+  setDockTab: (t) => { if (typeof dockSelect === 'function') dockSelect(t); return dockTab; },
+  setTplTab: (t) => { if (typeof tplSelect === 'function') tplSelect(t); return tplTab; },
+  setEditTab: (t) => { if (typeof editSelect === 'function') editSelect(t); return editTab; },
+  stickerUi: () => ({ tab: stkTab, visible: document.querySelectorAll('#stkGrid .stk-card').length, total: STICKERS.length, tabs: STICKER_TABS.map((x) => x.id) }),
+  stickerTabs: () => STICKER_TABS.map((x) => ({ id: x.id, name: x.name })),
 };
 
 document.addEventListener('DOMContentLoaded', boot);

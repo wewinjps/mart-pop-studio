@@ -2,12 +2,19 @@
  * 마트팝 프로 — POP 꾸미기 스티커 · 아이콘 팔레트 (100% 자체 Canvas 벡터)
  * 2026-12-27 · v3
  *
- * 43종 · 3탭
- *   badge (16) : 폭탄특가 · 초특가 · 오늘만 · 한정수량 · 1+1 · 2+1 · 3+1 · 마감임박 ·
- *                BEST · NEW · 인기폭주 · 즉시할인 · 반값 · 타임세일 · 품절임박 · 균일가
- *   fresh (10) : 국내산 · 산지직송 · 당일입고 · 유기농 · 무농약 · 냉장 · 냉동 · 신선보장 · 1등급 · 제주산
- *   deco  (17) : 폭발선 · 별 · 번개 · 불꽃 · 왕관 · 엄지척 · 하트 · 아래화살표 · 오른쪽화살표 ·
- *                쇼핑카트 · 장바구니 · 리본 띠 · 마스킹 테이프 · 말풍선 · 가격 태그 · 시계 · 가위·절취선
+ * v3.7.7 — 97종 · 4분류(+전체)
+ *   sale   (26) : 할인·특가 — 폭탄특가 · 초특가 · 오늘만 · 한정수량 · 1+1 · 2+1 · 3+1 · 마감임박 ·
+ *                 BEST · NEW · 인기폭주 · 즉시할인 · 반값 · 타임세일 · 품절임박 · 균일가 +
+ *                 추천 · 최저가 · 파격세일 · 덤증정 · 1인한정 · 주말특가 · SALE · 카운트다운 · 특가 · 재고정리
+ *   fresh  (20) : 신선·산지 — 국내산 · 산지직송 · 당일입고 · 유기농 · 무농약 · 냉장 · 냉동 · 신선보장 · 1등급 · 제주산 +
+ *                 당일수확 · 당도보장 · 저온보관 · 자연산 · 농장직거래 · 깨끗한 · 안전검사 · 프리미엄 · 산지수확 · 싱싱아삭
+ *   market (20) : 업종·코너 — 정육 · 한우 · 돼지고기 · 닭고기 · 수산·활어 · 청과 · 채소 · 쌀·잡곡 · 빵·베이커리 ·
+ *                 음료·유제품 · 델리·반찬 · 간편식 · 과자·간식 · 생활용품 · 커피 · 카드결제 · 지역화폐 · 쿠폰 · 반려동물 · 유아·아동
+ *   deco   (31) : 장식·화살표 — 폭발선 · 별 · 번개 · 불꽃 · 왕관 · 엄지척 · 하트 · 아래/오른쪽/위/왼쪽 화살표 ·
+ *                 쇼핑카트 · 장바구니 · 리본 띠 · 마스킹 테이프 · 말풍선 · 가격 태그 · 시계 · 가위·절취선 +
+ *                 체크 · 스마일 · 해 · 눈꽃 · 단풍잎 · 꽃 · 반짝이 · 메달 · 선물 · 집 · 물방울 · 잎사귀
+ *   ※ 기존 id(bomb·super·today …)는 그대로 보존해 저장된 POP의 stickers 배열이 100% 호환된다.
+ *   ※ v3.7.7 이전 3탭(badge/fresh/deco)은 전체(all)·할인·특가(sale)·신선·산지(fresh)·업종·코너(market)·장식·화살표(deco) 5칩으로 확장.
  *
  * 저작권 0건: 외부 이미지·아이콘 폰트·타사 로고를 쓰지 않고 모든 도형과 글자를
  * 이 파일의 코드로 직접 그립니다. 실존 브랜드·상표·캐릭터를 닮은 요소는 없습니다.
@@ -18,9 +25,11 @@
  * ============================================================ */
 
 export const STICKER_TABS = [
-  { id: 'badge', name: '🔥 강조·할인 배지', hint: '폭탄특가 · 초특가 · 1+1 · 타임세일' },
-  { id: 'fresh', name: '🥬 신선·원산지', hint: '국내산 · 산지직송 · 당일입고 · 1등급' },
-  { id: 'deco', name: '✨ 꾸미기 도형', hint: '폭발선 · 별 · 번개 · 화살표 · 리본 · 절취선' }
+  { id: 'all', name: '전체', hint: '모든 마트 스티커·아이콘' },
+  { id: 'sale', name: '할인·특가', hint: '폭탄특가 · 초특가 · 1+1 · 타임세일 · 최저가' },
+  { id: 'fresh', name: '신선·산지', hint: '국내산 · 산지직송 · 당일수확 · 1등급' },
+  { id: 'market', name: '업종·코너', hint: '정육 · 수산 · 청과 · 베이커리 · 카드결제' },
+  { id: 'deco', name: '장식·화살표', hint: '폭발선 · 별 · 화살표 · 리본 · 계절 아이콘' }
 ];
 
 export const STICKER_COLORS = ['#E11D2E', '#FFD400', '#FF7A00', '#14161C', '#FFFFFF', '#1D4ED8', '#0E7C4A', '#EC4899'];
@@ -995,28 +1004,422 @@ function d_cut(ctx, s, c) {
 }
 
 /* ════════════════════════════════════════════════════════
+ * 4. v3.7.7 추가 — 마트 현장 배지 · 업종 · 계절 아이콘 (자체 벡터 54종)
+ *    · 모든 도형·글자를 코드로 직접 그림(외부 이미지·아이콘 폰트 0)
+ * ════════════════════════════════════════════════════════ */
+
+/* 공용: 둥근 리본 배지 (한 줄/두 줄) */
+function badgePill(ctx, s, c, text, o = {}) {
+  const w = s * (o.w || 1.24), h = s * (o.h || 0.5);
+  ctx.save();
+  softShadow(ctx, s, 0.65);
+  ctx.fillStyle = c;
+  rr(ctx, -w / 2, -h / 2, w, h, h * 0.30); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = o.border || 'rgba(255,255,255,.62)';
+  ctx.lineWidth = Math.max(1, s * 0.028);
+  rr(ctx, -w / 2 + s * 0.038, -h / 2 + s * 0.038, w - s * 0.076, h - s * 0.076, h * 0.22); ctx.stroke();
+  ctext(ctx, text, 0, o.sub ? -h * 0.11 : 0, h * 0.54, 900, inkOn(c), w - s * 0.16, -h * 0.02);
+  if (o.sub) ctext(ctx, o.sub, 0, h * 0.26, h * 0.21, 800, inkOn(c), w - s * 0.2, 0);
+  ctx.restore();
+}
+
+/* 공용: 원형 스탬프 배지 (위/아래 두 줄) */
+function badgeCircle(ctx, s, c, top, bottom) {
+  ctx.save();
+  softShadow(ctx, s, 0.7);
+  ctx.fillStyle = c;
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.46, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  const ink = inkOn(c);
+  ctx.strokeStyle = ink; ctx.globalAlpha = 0.45; ctx.lineWidth = s * 0.025;
+  ctx.beginPath(); ctx.arc(0, 0, s * 0.395, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
+  if (bottom) {
+    ctext(ctx, top, 0, -s * 0.11, s * 0.27, 900, ink, s * 0.66, -s * 0.01);
+    ctext(ctx, bottom, 0, s * 0.16, s * 0.165, 800, ink, s * 0.60, 0);
+  } else {
+    ctext(ctx, top, 0, 0, s * 0.30, 900, ink, s * 0.68, -s * 0.01);
+  }
+  ctx.restore();
+}
+
+/* 공용: 모서리표 배지 (왼쪽 색띠 + 두 줄 글자) */
+function badgeTag(ctx, s, c, text, sub, o = {}) {
+  const w = s * (o.w || 1.20), h = s * (o.h || 0.52);
+  ctx.save();
+  softShadow(ctx, s, 0.6);
+  ctx.fillStyle = '#FFFFFF';
+  rr(ctx, -w / 2, -h / 2, w, h, s * 0.11); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = c; ctx.lineWidth = Math.max(1.2, s * 0.035);
+  rr(ctx, -w / 2, -h / 2, w, h, s * 0.11); ctx.stroke();
+  ctx.fillStyle = c;
+  rr(ctx, -w / 2, -h / 2, s * 0.115, h, s * 0.08); ctx.fill();
+  ctext(ctx, text, s * 0.07, sub ? -h * 0.13 : 0, h * 0.43, 900, '#14161C', w - s * 0.25, -s * 0.01);
+  if (sub) ctext(ctx, sub, s * 0.07, h * 0.21, h * 0.175, 800, c, w - s * 0.28, 0);
+  ctx.restore();
+}
+
+/* ── 할인·특가 추가 10종 ─────────────────────────────── */
+function d_recommend(ctx, s, c) {
+  ctx.save();
+  softShadow(ctx, s, 0.6);
+  ctx.fillStyle = '#FFD400'; starPath(ctx, 0, -s * 0.12, s * 0.35, s * 0.15, 5); ctx.fill();
+  clearShadow(ctx);
+  ctext(ctx, 'MD', 0, -s * 0.13, s * 0.16, 900, '#14161C', s * 0.36, 0);
+  ctx.fillStyle = c || '#E11D2E';
+  rr(ctx, -s * 0.42, s * 0.14, s * 0.84, s * 0.28, s * 0.09); ctx.fill();
+  ctext(ctx, '추천', 0, s * 0.285, s * 0.20, 900, '#FFFFFF', s * 0.72, 0);
+  ctx.restore();
+}
+function d_lowest(ctx, s, c) {
+  badgePill(ctx, s, c || '#14161C', '최저가', { w: 1.30, h: 0.50 });
+  ctx.save(); ctx.strokeStyle = '#FFD400'; ctx.lineWidth = s * 0.055; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-s * 0.34, s * 0.42); ctx.lineTo(s * 0.34, s * 0.42); ctx.stroke();
+  ctx.restore();
+}
+function d_shock(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = '#FFD400'; burstPath(ctx, 0, 0, s * 0.50, s * 0.40, 14); ctx.fill();
+  ctx.fillStyle = c || '#E11D2E'; burstPath(ctx, 0, 0, s * 0.43, s * 0.34, 14); ctx.fill();
+  clearShadow(ctx);
+  ctext(ctx, '파격', 0, -s * 0.11, s * 0.26, 900, '#FFFFFF', s * 0.56, 0);
+  ctext(ctx, '세일', 0, s * 0.13, s * 0.26, 900, '#FFD400', s * 0.56, 0);
+  ctx.restore();
+}
+function d_bonus(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = c || '#FF7A00';
+  rr(ctx, -s * 0.30, -s * 0.20, s * 0.60, s * 0.36, s * 0.07); ctx.fill();
+  rr(ctx, -s * 0.34, -s * 0.31, s * 0.68, s * 0.15, s * 0.05); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, -s * 0.055, -s * 0.31, s * 0.11, s * 0.47, s * 0.02); ctx.fill();
+  ctx.fillStyle = '#FFD400'; rr(ctx, -s * 0.10, -s * 0.42, s * 0.20, s * 0.13, s * 0.05); ctx.fill();
+  ctext(ctx, '덤증정', 0, s * 0.36, s * 0.21, 900, inkOn(c || '#FF7A00'), s * 0.80, 0);
+  ctx.restore();
+}
+function d_perlimit(ctx, s, c) { badgeCircle(ctx, s, c || '#1D4ED8', '1인', '한정'); }
+function d_weekend(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, -s * 0.40, -s * 0.36, s * 0.80, s * 0.72, s * 0.10); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = c || '#E11D2E'; rr(ctx, -s * 0.40, -s * 0.36, s * 0.80, s * 0.23, s * 0.10); ctx.fill();
+  ctx.fillStyle = '#FFFFFF';
+  [-s * 0.22, 0, s * 0.22].forEach((x) => { rr(ctx, x - s * 0.025, -s * 0.43, s * 0.05, s * 0.13, s * 0.025); ctx.fill(); });
+  ctext(ctx, '주말특가', 0, s * 0.15, s * 0.185, 900, '#14161C', s * 0.70, 0);
+  ctx.restore();
+}
+function d_sale(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6); ctx.rotate(-0.12);
+  ctx.fillStyle = '#14161C'; burstPath(ctx, 0, 0, s * 0.48, s * 0.37, 16); ctx.fill();
+  ctx.fillStyle = c || '#FFD400'; burstPath(ctx, 0, 0, s * 0.40, s * 0.31, 16); ctx.fill();
+  clearShadow(ctx);
+  ctext(ctx, 'SALE', 0, 0, s * 0.26, 900, '#14161C', s * 0.62, 0);
+  ctx.restore();
+}
+function d_countdown(ctx, s, c) {
+  const col = c || '#E11D2E';
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = col; ctx.beginPath(); ctx.arc(0, 0, s * 0.46, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = s * 0.052; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -s * 0.25); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(s * 0.19, s * 0.10); ctx.stroke();
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, s * 0.042, 0, Math.PI * 2); ctx.fill();
+  ctext(ctx, '카운트다운', 0, s * 0.32, s * 0.125, 900, '#FFFFFF', s * 0.72, 0);
+  ctx.restore();
+}
+function d_special(ctx, s, c) { badgeCircle(ctx, s, c || '#FFD400', '특가', ''); }
+function d_clearance(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = '#14161C'; rr(ctx, -s * 0.46, -s * 0.30, s * 0.92, s * 0.60, s * 0.08); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = c || '#FFD400';
+  for (let i = -3; i <= 3; i++) {
+    poly(ctx, [[i * s * 0.13 - s * 0.05, -s * 0.30], [i * s * 0.13 + s * 0.05, -s * 0.30], [i * s * 0.13 + s * 0.19, s * 0.30], [i * s * 0.13 + s * 0.09, s * 0.30]]); ctx.fill();
+  }
+  ctx.fillStyle = '#14161C'; rr(ctx, -s * 0.35, -s * 0.19, s * 0.70, s * 0.38, s * 0.05); ctx.fill();
+  ctext(ctx, '재고정리', 0, 0, s * 0.20, 900, c || '#FFD400', s * 0.64, 0);
+  ctx.restore();
+}
+
+/* ── 신선·산지 추가 10종 ─────────────────────────────── */
+function d_harvest(ctx, s, c) { badgeTag(ctx, s, c || '#15803D', '당일수확', '싱싱 그대로', { w: 1.28 }); }
+function d_sweet(ctx, s, c) { badgeCircle(ctx, s, c || '#F97316', '당도', '보장'); }
+function d_coldchain(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#0891B2'; ctx.beginPath(); ctx.arc(0, 0, s * 0.45, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = s * 0.048; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * s * 0.24, Math.sin(a) * s * 0.24); ctx.stroke(); }
+  ctext(ctx, '저온보관', 0, s * 0.33, s * 0.135, 900, '#FFFFFF', s * 0.74, 0);
+  ctx.restore();
+}
+function d_natural(ctx, s, c) { badgeTag(ctx, s, c || '#0F766E', '자연산', '바다 그대로', { w: 1.20 }); }
+function d_farmdirect(ctx, s, c) { badgePill(ctx, s, c || '#0E7C4A', '농장직거래', { w: 1.36, h: 0.5 }); }
+function d_clean(ctx, s, c) { badgeCircle(ctx, s, c || '#0EA5E9', '깨끗한', '세척 완료'); }
+function d_safecheck(ctx, s, c) { badgePill(ctx, s, c || '#1D4ED8', '안전검사', { w: 1.32, h: 0.52, sub: '통과' }); }
+function d_premium(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  poly(ctx, [[0, -s * 0.43], [s * 0.40, -s * 0.02], [0, s * 0.43], [-s * 0.40, -s * 0.02]]);
+  ctx.fillStyle = c || '#9A6B00'; ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = '#FFF3C4'; ctx.lineWidth = s * 0.03; ctx.stroke();
+  ctext(ctx, '프리미엄', 0, 0, s * 0.16, 900, '#FFF8E1', s * 0.56, 0);
+  ctx.restore();
+}
+function d_localfarm(ctx, s, c) { badgeTag(ctx, s, c || '#16A34A', '산지수확', '오늘 아침', { w: 1.24 }); }
+function d_crispy(ctx, s, c) { badgePill(ctx, s, c || '#65A30D', '싱싱아삭', { w: 1.30, h: 0.5 }); }
+
+/* ── 업종·코너 20종 ──────────────────────────────────── */
+function d_meat(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#B91C1C'; ctx.beginPath(); ctx.ellipse(0, -s * 0.10, s * 0.40, s * 0.26, -0.15, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#FCA5A5'; ctx.lineWidth = s * 0.045;
+  ctx.beginPath(); ctx.ellipse(0, -s * 0.10, s * 0.30, s * 0.18, -0.15, 0.2, Math.PI * 1.5); ctx.stroke();
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, -s * 0.36, s * 0.15, s * 0.72, s * 0.25, s * 0.08); ctx.fill();
+  ctext(ctx, '정육', 0, s * 0.28, s * 0.19, 900, c || '#B91C1C', s * 0.60, 0);
+  ctx.restore();
+}
+function d_hanwoo(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = '#14161C'; rr(ctx, -s * 0.42, -s * 0.36, s * 0.84, s * 0.72, s * 0.10); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#D4AF37'; ctx.lineWidth = s * 0.03; rr(ctx, -s * 0.37, -s * 0.31, s * 0.74, s * 0.62, s * 0.07); ctx.stroke();
+  ctext(ctx, '한우', 0, -s * 0.07, s * 0.28, 900, '#F5D67B', s * 0.60, 0);
+  ctext(ctx, '1++ · 국내산', 0, s * 0.22, s * 0.105, 800, '#E5E7EB', s * 0.66, 0);
+  ctx.restore();
+}
+function d_pork(ctx, s, c) { badgeTag(ctx, s, c || '#DB2777', '돼지고기', '삼겹 · 목살', { w: 1.32 }); }
+function d_chicken(ctx, s, c) { badgeTag(ctx, s, c || '#D97706', '닭고기', '국내산 · 신선', { w: 1.30 }); }
+function d_fish(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#1D4ED8'; rr(ctx, -s * 0.46, -s * 0.30, s * 0.92, s * 0.62, s * 0.12); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.ellipse(-s * 0.06, -s * 0.07, s * 0.24, s * 0.13, 0, 0, Math.PI * 2); ctx.fill();
+  poly(ctx, [[s * 0.15, -s * 0.07], [s * 0.36, -s * 0.21], [s * 0.36, s * 0.07]]); ctx.fill();
+  ctx.fillStyle = c || '#1D4ED8'; ctx.beginPath(); ctx.arc(-s * 0.20, -s * 0.09, s * 0.032, 0, Math.PI * 2); ctx.fill();
+  ctext(ctx, '수산·활어', 0, s * 0.21, s * 0.155, 900, '#FFFFFF', s * 0.80, 0);
+  ctx.restore();
+}
+function d_fruit(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#16A34A'; rr(ctx, -s * 0.44, -s * 0.26, s * 0.88, s * 0.64, s * 0.14); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#F87171'; ctx.beginPath(); ctx.arc(-s * 0.13, -s * 0.10, s * 0.15, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#FBBF24'; ctx.beginPath(); ctx.arc(s * 0.13, -s * 0.08, s * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#15803D'; ctx.beginPath(); ctx.ellipse(-s * 0.02, -s * 0.25, s * 0.09, s * 0.045, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctext(ctx, '청과', 0, s * 0.22, s * 0.19, 900, '#FFFFFF', s * 0.70, 0);
+  ctx.restore();
+}
+function d_veggie(ctx, s, c) { badgeTag(ctx, s, c || '#15803D', '채소', '국내산 · 산지', { w: 1.28 }); }
+function d_rice(ctx, s, c) { badgeTag(ctx, s, c || '#A16207', '쌀·잡곡', '국내산', { w: 1.30 }); }
+function d_bakery(ctx, s, c) { badgeTag(ctx, s, c || '#92400E', '빵·베이커리', '오늘 구운', { w: 1.42 }); }
+function d_dairy(ctx, s, c) { badgeTag(ctx, s, c || '#0284C7', '음료·유제품', '냉장 신선', { w: 1.44 }); }
+function d_deli(ctx, s, c) { badgeTag(ctx, s, c || '#EA580C', '델리·반찬', '오늘 만든', { w: 1.36 }); }
+function d_easy(ctx, s, c) { badgeTag(ctx, s, c || '#7C3AED', '간편식', '데우면 끝', { w: 1.24 }); }
+function d_snack(ctx, s, c) { badgeTag(ctx, s, c || '#DB2777', '과자·간식', '인기 간식', { w: 1.32 }); }
+function d_living(ctx, s, c) { badgeTag(ctx, s, c || '#0D9488', '생활용품', '매일 쓰는', { w: 1.36 }); }
+function d_coffee(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#6B3F1D'; rr(ctx, -s * 0.42, -s * 0.34, s * 0.84, s * 0.70, s * 0.14); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFFFFF';
+  rr(ctx, -s * 0.16, -s * 0.20, s * 0.30, s * 0.28, s * 0.05); ctx.fill();
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = s * 0.045; ctx.beginPath(); ctx.arc(s * 0.17, -s * 0.06, s * 0.08, -Math.PI / 2, Math.PI / 2); ctx.stroke();
+  ctext(ctx, '커피', 0, s * 0.24, s * 0.18, 900, '#FFF7ED', s * 0.66, 0);
+  ctx.restore();
+}
+function d_card(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#1E3A8A'; rr(ctx, -s * 0.46, -s * 0.28, s * 0.92, s * 0.66, s * 0.10); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFFFFF'; rr(ctx, -s * 0.46, -s * 0.16, s * 0.92, s * 0.12, 0); ctx.fill();
+  ctx.fillStyle = '#FBBF24'; rr(ctx, -s * 0.34, -s * 0.02, s * 0.16, s * 0.11, s * 0.02); ctx.fill();
+  ctext(ctx, '카드결제', 0, s * 0.15, s * 0.155, 900, '#FFFFFF', s * 0.78, 0);
+  ctx.restore();
+}
+function d_localpay(ctx, s, c) { badgeTag(ctx, s, c || '#15803D', '지역화폐', '사랑상품권', { w: 1.38 }); }
+function d_coupon(ctx, s, c) { badgeTag(ctx, s, c || '#DC2626', '쿠폰', '지금 쓰세요', { w: 1.28 }); }
+function d_pet(ctx, s, c) { badgeTag(ctx, s, c || '#F97316', '반려동물', '용품 · 간식', { w: 1.34 }); }
+function d_baby(ctx, s, c) { badgeTag(ctx, s, c || '#3B82F6', '유아·아동', '용품 · 완구', { w: 1.32 }); }
+
+/* ── 장식·화살표 추가 14종 ───────────────────────────── */
+function d_arrowup(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55); ctx.fillStyle = c || '#E11D2E';
+  poly(ctx, [[0, -s * 0.42], [s * 0.34, -s * 0.06], [s * 0.14, -s * 0.06], [s * 0.14, s * 0.40], [-s * 0.14, s * 0.40], [-s * 0.14, -s * 0.06], [-s * 0.34, -s * 0.06]]);
+  ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = s * 0.035; poly(ctx, [[0, -s * 0.34], [s * 0.25, -s * 0.08], [s * 0.09, -s * 0.08], [s * 0.09, s * 0.33], [-s * 0.09, s * 0.33], [-s * 0.09, -s * 0.08], [-s * 0.25, -s * 0.08]]); ctx.stroke();
+  ctx.restore();
+}
+function d_arrowleft(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55); ctx.fillStyle = c || '#1D4ED8'; ctx.translate(s * 0.04, 0);
+  poly(ctx, [[-s * 0.34, 0], [s * 0.06, -s * 0.34], [s * 0.06, -s * 0.14], [s * 0.36, -s * 0.14], [s * 0.36, s * 0.14], [s * 0.06, s * 0.14], [s * 0.06, s * 0.34]]);
+  ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.lineWidth = s * 0.035; ctx.stroke();
+  ctx.restore();
+}
+function d_check(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.6);
+  ctx.fillStyle = c || '#16A34A'; ctx.beginPath(); ctx.arc(0, 0, s * 0.44, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#FFFFFF'; ctx.lineWidth = s * 0.11; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+  ctx.beginPath(); ctx.moveTo(-s * 0.22, s * 0.01); ctx.lineTo(-s * 0.05, s * 0.18); ctx.lineTo(s * 0.24, -s * 0.16); ctx.stroke();
+  ctx.restore();
+}
+function d_smile(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = c || '#FFD400'; ctx.beginPath(); ctx.arc(0, 0, s * 0.45, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#14161C';
+  ctx.beginPath(); ctx.arc(-s * 0.15, -s * 0.10, s * 0.055, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.15, -s * 0.10, s * 0.055, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#14161C'; ctx.lineWidth = s * 0.055; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, s * 0.02, s * 0.24, 0.22 * Math.PI, 0.78 * Math.PI); ctx.stroke();
+  ctx.fillStyle = 'rgba(255,120,120,.55)';
+  ctx.beginPath(); ctx.arc(-s * 0.28, s * 0.06, s * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.28, s * 0.06, s * 0.07, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function d_sun(ctx, s, c) {
+  const col = c || '#FB923C';
+  ctx.save(); softShadow(ctx, s, 0.5);
+  ctx.fillStyle = col;
+  for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; ctx.save(); ctx.rotate(a); rr(ctx, -s * 0.035, -s * 0.46, s * 0.07, s * 0.17, s * 0.035); ctx.fill(); ctx.restore(); }
+  ctx.fillStyle = '#FACC15'; ctx.beginPath(); ctx.arc(0, 0, s * 0.26, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#14161C';
+  ctx.beginPath(); ctx.arc(-s * 0.09, -s * 0.04, s * 0.035, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(s * 0.09, -s * 0.04, s * 0.035, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = '#14161C'; ctx.lineWidth = s * 0.032; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(0, s * 0.01, s * 0.13, 0.2 * Math.PI, 0.8 * Math.PI); ctx.stroke();
+  ctx.restore();
+}
+function d_snow(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.45);
+  ctx.strokeStyle = c || '#0284C7'; ctx.lineWidth = s * 0.065; ctx.lineCap = 'round';
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3; ctx.save(); ctx.rotate(a);
+    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -s * 0.42); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, -s * 0.26); ctx.lineTo(-s * 0.10, -s * 0.35); ctx.moveTo(0, -s * 0.26); ctx.lineTo(s * 0.10, -s * 0.35); ctx.stroke();
+    ctx.restore();
+  }
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFFFFF'; ctx.beginPath(); ctx.arc(0, 0, s * 0.075, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function d_maple(ctx, s, c) {
+  const col = c || '#EA580C';
+  ctx.save(); softShadow(ctx, s, 0.5);
+  ctx.fillStyle = col;
+  ctx.beginPath();
+  const pts = [[0, -0.44], [0.09, -0.24], [0.20, -0.30], [0.18, -0.10], [0.40, -0.12], [0.30, 0.06], [0.42, 0.20], [0.18, 0.22], [0.16, 0.36], [0, 0.28], [-0.16, 0.36], [-0.18, 0.22], [-0.42, 0.20], [-0.30, 0.06], [-0.40, -0.12], [-0.18, -0.10], [-0.20, -0.30], [-0.09, -0.24]];
+  pts.forEach(([x, y], i) => { const fn = i ? 'lineTo' : 'moveTo'; ctx[fn](x * s, y * s); });
+  ctx.closePath(); ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = s * 0.03; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, s * 0.26); ctx.lineTo(0, -s * 0.28); ctx.moveTo(0, s * 0.08); ctx.lineTo(s * 0.18, -s * 0.02); ctx.moveTo(0, s * 0.08); ctx.lineTo(-s * 0.18, -s * 0.02); ctx.stroke();
+  ctx.restore();
+}
+function d_flower(ctx, s, c) {
+  const col = c || '#F472B6';
+  ctx.save(); softShadow(ctx, s, 0.45);
+  ctx.fillStyle = col;
+  for (let i = 0; i < 5; i++) { const a = i * Math.PI * 2 / 5 - Math.PI / 2; ctx.beginPath(); ctx.ellipse(Math.cos(a) * s * 0.24, Math.sin(a) * s * 0.24, s * 0.19, s * 0.12, a, 0, Math.PI * 2); ctx.fill(); }
+  clearShadow(ctx);
+  ctx.fillStyle = '#FDE047'; ctx.beginPath(); ctx.arc(0, 0, s * 0.13, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#F59E0B'; ctx.beginPath(); ctx.arc(0, 0, s * 0.065, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function d_sparkle(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.4);
+  const col = c || '#FFD400';
+  ctx.fillStyle = col; starPath(ctx, -s * 0.08, -s * 0.06, s * 0.38, s * 0.09, 4); ctx.fill();
+  ctx.fillStyle = '#FFFFFF'; starPath(ctx, s * 0.27, -s * 0.27, s * 0.20, s * 0.05, 4); ctx.fill();
+  ctx.fillStyle = col; starPath(ctx, s * 0.26, s * 0.24, s * 0.16, s * 0.04, 4); ctx.fill();
+  clearShadow(ctx);
+  ctx.restore();
+}
+function d_medal(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.5);
+  ctx.fillStyle = '#1D4ED8'; poly(ctx, [[-s * 0.20, -s * 0.46], [-s * 0.04, -s * 0.46], [s * 0.06, -s * 0.08], [-s * 0.08, -s * 0.08]]); ctx.fill();
+  ctx.fillStyle = '#DC2626'; poly(ctx, [[s * 0.20, -s * 0.46], [s * 0.04, -s * 0.46], [-s * 0.06, -s * 0.08], [s * 0.08, -s * 0.08]]); ctx.fill();
+  ctx.fillStyle = c || '#FBBF24'; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.27, 0, Math.PI * 2); ctx.fill();
+  clearShadow(ctx);
+  ctx.strokeStyle = '#B45309'; ctx.lineWidth = s * 0.03; ctx.beginPath(); ctx.arc(0, s * 0.12, s * 0.21, 0, Math.PI * 2); ctx.stroke();
+  ctx.fillStyle = '#FFFBEB'; starPath(ctx, 0, s * 0.12, s * 0.13, s * 0.055, 5); ctx.fill();
+  ctx.restore();
+}
+function d_gift(ctx, s, c) {
+  const col = c || '#E11D2E';
+  ctx.save(); softShadow(ctx, s, 0.55);
+  ctx.fillStyle = col; rr(ctx, -s * 0.34, -s * 0.06, s * 0.68, s * 0.46, s * 0.07); ctx.fill();
+  rr(ctx, -s * 0.40, -s * 0.20, s * 0.80, s * 0.17, s * 0.06); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#FFD400'; rr(ctx, -s * 0.065, -s * 0.20, s * 0.13, s * 0.60, s * 0.02); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-s * 0.16, -s * 0.30, s * 0.14, s * 0.085, 0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(s * 0.16, -s * 0.30, s * 0.14, s * 0.085, -0.5, 0, Math.PI * 2); ctx.fill();
+  ctx.restore();
+}
+function d_house(ctx, s, c) {
+  ctx.save(); softShadow(ctx, s, 0.5);
+  ctx.fillStyle = c || '#E11D2E'; poly(ctx, [[0, -s * 0.42], [s * 0.46, -s * 0.02], [-s * 0.46, -s * 0.02]]); ctx.fill();
+  ctx.fillStyle = '#FFF7ED'; rr(ctx, -s * 0.34, -s * 0.02, s * 0.68, s * 0.42, s * 0.04); ctx.fill();
+  clearShadow(ctx);
+  ctx.fillStyle = '#B45309'; rr(ctx, -s * 0.09, s * 0.12, s * 0.18, s * 0.28, s * 0.02); ctx.fill();
+  ctx.fillStyle = '#60A5FA'; rr(ctx, -s * 0.26, s * 0.08, s * 0.13, s * 0.13, s * 0.02); ctx.fill();
+  rr(ctx, s * 0.13, s * 0.08, s * 0.13, s * 0.13, s * 0.02); ctx.fill();
+  ctx.restore();
+}
+function d_drop(ctx, s, c) {
+  const col = c || '#0EA5E9';
+  ctx.save(); softShadow(ctx, s, 0.45);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(0, -s * 0.44);
+  ctx.bezierCurveTo(s * 0.34, -s * 0.06, s * 0.38, s * 0.14, s * 0.32, s * 0.26);
+  ctx.arc(0, s * 0.20, s * 0.32, 0.24 * Math.PI, 0.76 * Math.PI, false);
+  ctx.bezierCurveTo(-s * 0.38, s * 0.14, -s * 0.34, -s * 0.06, 0, -s * 0.44);
+  ctx.closePath(); ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = s * 0.05; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.arc(-s * 0.04, s * 0.16, s * 0.17, Math.PI * 0.9, Math.PI * 1.35); ctx.stroke();
+  ctx.restore();
+}
+function d_leaf(ctx, s, c) {
+  const col = c || '#16A34A';
+  ctx.save(); softShadow(ctx, s, 0.45); ctx.rotate(-0.35);
+  ctx.fillStyle = col;
+  ctx.beginPath(); ctx.moveTo(-s * 0.36, s * 0.30);
+  ctx.bezierCurveTo(-s * 0.42, -s * 0.20, -s * 0.05, -s * 0.42, s * 0.38, -s * 0.36);
+  ctx.bezierCurveTo(s * 0.36, s * 0.06, s * 0.12, s * 0.38, -s * 0.36, s * 0.30);
+  ctx.closePath(); ctx.fill(); clearShadow(ctx);
+  ctx.strokeStyle = 'rgba(255,255,255,.7)'; ctx.lineWidth = s * 0.035; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-s * 0.34, s * 0.28); ctx.lineTo(s * 0.28, -s * 0.26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-s * 0.10, s * 0.04); ctx.lineTo(-s * 0.06, -s * 0.14); ctx.moveTo(s * 0.06, -s * 0.05); ctx.lineTo(s * 0.22, -s * 0.06); ctx.stroke();
+  ctx.restore();
+}
+
+/* ════════════════════════════════════════════════════════
  * 카탈로그
  * ════════════════════════════════════════════════════════ */
 export const STICKERS = [
-  /* badge 16 */
-  { id: 'bomb', name: '폭탄특가', tab: 'badge', colorable: true, color: '#E11D2E', box: [0.98, 0.96], draw: d_bomb, preview: 0.70 },
-  { id: 'super', name: '초특가', tab: 'badge', colorable: true, color: '#FFD400', box: [0.98, 0.98], draw: d_super, preview: 0.80 },
-  { id: 'today', name: '오늘만', tab: 'badge', colorable: true, color: '#E11D2E', box: [1.0, 0.48], draw: d_today, preview: 0.88 },
-  { id: 'limited', name: '한정수량', tab: 'badge', colorable: true, color: '#14161C', box: [1.04, 0.50], draw: d_limited, preview: 0.90 },
-  { id: 'plus1', name: '1+1', tab: 'badge', colorable: true, color: '#E11D2E', box: [0.95, 0.95], draw: d_plus1, preview: 0.80 },
-  { id: 'plus2', name: '2+1', tab: 'badge', colorable: true, color: '#0E7C4A', box: [0.95, 0.95], draw: d_plus2, preview: 0.80 },
-  { id: 'plus3', name: '3+1', tab: 'badge', colorable: true, color: '#1D4ED8', box: [0.95, 0.95], draw: d_plus3, preview: 0.80 },
-  { id: 'closing', name: '마감임박', tab: 'badge', colorable: true, color: '#E11D2E', box: [1.10, 0.46], draw: d_closing, preview: 0.92 },
-  { id: 'best', name: 'BEST', tab: 'badge', colorable: false, color: '#FFD700', box: [0.95, 1.08], draw: d_best, preview: 0.72 },
-  { id: 'new', name: 'NEW', tab: 'badge', colorable: true, color: '#0E7C4A', box: [0.98, 0.98], draw: d_new, preview: 0.78 },
-  { id: 'hot', name: '인기폭주', tab: 'badge', colorable: true, color: '#E11D2E', box: [1.0, 0.60], draw: d_hot, preview: 0.80 },
-  { id: 'instant', name: '즉시할인', tab: 'badge', colorable: true, color: '#C8102E', box: [1.05, 0.50], draw: d_instant, preview: 0.86 },
-  { id: 'half', name: '반값', tab: 'badge', colorable: true, color: '#FFD400', box: [0.92, 0.92], draw: d_half, preview: 0.80 },
-  { id: 'timesale', name: '타임세일', tab: 'badge', colorable: true, color: '#FFD400', box: [1.08, 0.46], draw: d_timesale, preview: 0.86 },
-  { id: 'soldout', name: '품절임박', tab: 'badge', colorable: false, color: '#FFD400', box: [0.94, 1.06], draw: d_soldout, preview: 0.70 },
-  { id: 'uniform', name: '균일가', tab: 'badge', colorable: true, color: '#1D4ED8', box: [1.0, 0.50], draw: d_uniform, preview: 0.84 },
+  /* sale 16 (기존) */
+  { id: 'bomb', name: '폭탄특가', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.98, 0.96], draw: d_bomb, preview: 0.70 },
+  { id: 'super', name: '초특가', tab: 'sale', colorable: true, color: '#FFD400', box: [0.98, 0.98], draw: d_super, preview: 0.80 },
+  { id: 'today', name: '오늘만', tab: 'sale', colorable: true, color: '#E11D2E', box: [1.0, 0.48], draw: d_today, preview: 0.88 },
+  { id: 'limited', name: '한정수량', tab: 'sale', colorable: true, color: '#14161C', box: [1.04, 0.50], draw: d_limited, preview: 0.90 },
+  { id: 'plus1', name: '1+1', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.95, 0.95], draw: d_plus1, preview: 0.80 },
+  { id: 'plus2', name: '2+1', tab: 'sale', colorable: true, color: '#0E7C4A', box: [0.95, 0.95], draw: d_plus2, preview: 0.80 },
+  { id: 'plus3', name: '3+1', tab: 'sale', colorable: true, color: '#1D4ED8', box: [0.95, 0.95], draw: d_plus3, preview: 0.80 },
+  { id: 'closing', name: '마감임박', tab: 'sale', colorable: true, color: '#E11D2E', box: [1.10, 0.46], draw: d_closing, preview: 0.92 },
+  { id: 'best', name: 'BEST', tab: 'sale', colorable: false, color: '#FFD700', box: [0.95, 1.08], draw: d_best, preview: 0.72 },
+  { id: 'new', name: 'NEW', tab: 'sale', colorable: true, color: '#0E7C4A', box: [0.98, 0.98], draw: d_new, preview: 0.78 },
+  { id: 'hot', name: '인기폭주', tab: 'sale', colorable: true, color: '#E11D2E', box: [1.0, 0.60], draw: d_hot, preview: 0.80 },
+  { id: 'instant', name: '즉시할인', tab: 'sale', colorable: true, color: '#C8102E', box: [1.05, 0.50], draw: d_instant, preview: 0.86 },
+  { id: 'half', name: '반값', tab: 'sale', colorable: true, color: '#FFD400', box: [0.92, 0.92], draw: d_half, preview: 0.80 },
+  { id: 'timesale', name: '타임세일', tab: 'sale', colorable: true, color: '#FFD400', box: [1.08, 0.46], draw: d_timesale, preview: 0.86 },
+  { id: 'soldout', name: '품절임박', tab: 'sale', colorable: false, color: '#FFD400', box: [0.94, 1.06], draw: d_soldout, preview: 0.70 },
+  { id: 'uniform', name: '균일가', tab: 'sale', colorable: true, color: '#1D4ED8', box: [1.0, 0.50], draw: d_uniform, preview: 0.84 },
 
-  /* fresh 10 */
+  /* fresh 10 (기존) */
   { id: 'kr', name: '국내산', tab: 'fresh', colorable: false, color: '#0B6B40', box: [0.98, 0.46], draw: d_kr, preview: 0.88 },
   { id: 'direct', name: '산지직송', tab: 'fresh', colorable: false, color: '#0B5D3B', box: [1.06, 0.46], draw: d_direct, preview: 0.86 },
   { id: 'todayin', name: '당일입고', tab: 'fresh', colorable: false, color: '#FF7A00', box: [1.0, 0.46], draw: d_todayin, preview: 0.86 },
@@ -1028,7 +1431,7 @@ export const STICKERS = [
   { id: 'grade1', name: '1등급', tab: 'fresh', colorable: false, color: '#FFD700', box: [0.84, 0.96], draw: d_grade1, preview: 0.72 },
   { id: 'jeju', name: '제주산', tab: 'fresh', colorable: false, color: '#F97316', box: [0.92, 0.92], draw: d_jeju, preview: 0.76 },
 
-  /* deco 17 */
+  /* deco 17 (기존) */
   { id: 'burst', name: '폭발선', tab: 'deco', colorable: true, color: '#FFD400', box: [0.98, 0.98], draw: d_burst, preview: 0.86 },
   { id: 'star', name: '별', tab: 'deco', colorable: true, color: '#FFD400', box: [0.96, 0.96], draw: d_star, preview: 0.84 },
   { id: 'bolt', name: '번개', tab: 'deco', colorable: true, color: '#FFD400', box: [0.72, 0.98], draw: d_bolt, preview: 0.76 },
@@ -1045,7 +1448,68 @@ export const STICKERS = [
   { id: 'bubble', name: '말풍선', tab: 'deco', colorable: true, color: '#FFFFFF', box: [0.98, 0.96], draw: d_bubble, preview: 0.76 },
   { id: 'pricetag', name: '가격 태그', tab: 'deco', colorable: true, color: '#FFD400', box: [0.90, 0.94], draw: d_pricetag, preview: 0.72 },
   { id: 'clock', name: '시계', tab: 'deco', colorable: true, color: '#14161C', box: [0.90, 0.90], draw: d_clock, preview: 0.76 },
-  { id: 'cut', name: '가위·절취선', tab: 'deco', colorable: true, color: '#14161C', box: [1.40, 0.50], draw: d_cut, preview: 0.54 }
+  { id: 'cut', name: '가위·절취선', tab: 'deco', colorable: true, color: '#14161C', box: [1.40, 0.50], draw: d_cut, preview: 0.54 },
+  /* ── v3.7.7 추가: sale 10 ── */
+  { id: 'recommend', name: '추천', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.92, 0.98], draw: d_recommend, preview: 0.78 },
+  { id: 'lowest', name: '최저가', tab: 'sale', colorable: true, color: '#14161C', box: [1.30, 0.62], draw: d_lowest, preview: 0.70 },
+  { id: 'shock', name: '파격세일', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.98, 0.98], draw: d_shock, preview: 0.78 },
+  { id: 'bonus', name: '덤증정', tab: 'sale', colorable: true, color: '#FF7A00', box: [0.98, 0.98], draw: d_bonus, preview: 0.80 },
+  { id: 'perlimit', name: '1인한정', tab: 'sale', colorable: true, color: '#1D4ED8', box: [0.95, 0.95], draw: d_perlimit, preview: 0.80 },
+  { id: 'weekend', name: '주말특가', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.92, 0.98], draw: d_weekend, preview: 0.78 },
+  { id: 'sale', name: 'SALE', tab: 'sale', colorable: true, color: '#FFD400', box: [0.98, 0.98], draw: d_sale, preview: 0.80 },
+  { id: 'countdown', name: '카운트다운', tab: 'sale', colorable: true, color: '#E11D2E', box: [0.95, 0.95], draw: d_countdown, preview: 0.80 },
+  { id: 'special', name: '특가', tab: 'sale', colorable: true, color: '#FFD400', box: [0.95, 0.95], draw: d_special, preview: 0.80 },
+  { id: 'clearance', name: '재고정리', tab: 'sale', colorable: true, color: '#FFD400', box: [1.0, 0.72], draw: d_clearance, preview: 0.76 },
+
+  /* ── v3.7.7 추가: fresh 10 ── */
+  { id: 'harvest', name: '당일수확', tab: 'fresh', colorable: true, color: '#15803D', box: [1.28, 0.56], draw: d_harvest, preview: 0.66 },
+  { id: 'sweet', name: '당도보장', tab: 'fresh', colorable: true, color: '#F97316', box: [0.95, 0.95], draw: d_sweet, preview: 0.80 },
+  { id: 'coldchain', name: '저온보관', tab: 'fresh', colorable: true, color: '#0891B2', box: [0.95, 0.95], draw: d_coldchain, preview: 0.80 },
+  { id: 'natural', name: '자연산', tab: 'fresh', colorable: true, color: '#0F766E', box: [1.20, 0.56], draw: d_natural, preview: 0.68 },
+  { id: 'farmdirect', name: '농장직거래', tab: 'fresh', colorable: true, color: '#0E7C4A', box: [1.36, 0.52], draw: d_farmdirect, preview: 0.64 },
+  { id: 'clean', name: '깨끗한', tab: 'fresh', colorable: true, color: '#0EA5E9', box: [0.95, 0.95], draw: d_clean, preview: 0.80 },
+  { id: 'safecheck', name: '안전검사', tab: 'fresh', colorable: true, color: '#1D4ED8', box: [1.32, 0.56], draw: d_safecheck, preview: 0.66 },
+  { id: 'premium', name: '프리미엄', tab: 'fresh', colorable: true, color: '#9A6B00', box: [0.86, 0.90], draw: d_premium, preview: 0.82 },
+  { id: 'localfarm', name: '산지수확', tab: 'fresh', colorable: true, color: '#16A34A', box: [1.24, 0.56], draw: d_localfarm, preview: 0.68 },
+  { id: 'crispy', name: '싱싱아삭', tab: 'fresh', colorable: true, color: '#65A30D', box: [1.30, 0.52], draw: d_crispy, preview: 0.66 },
+
+  /* ── v3.7.7 추가: market 20 ── */
+  { id: 'meat', name: '정육', tab: 'market', colorable: true, color: '#B91C1C', box: [0.95, 0.86], draw: d_meat, preview: 0.78 },
+  { id: 'hanwoo', name: '한우', tab: 'market', colorable: false, color: '#14161C', box: [0.95, 0.90], draw: d_hanwoo, preview: 0.80 },
+  { id: 'pork', name: '돼지고기', tab: 'market', colorable: true, color: '#DB2777', box: [1.32, 0.56], draw: d_pork, preview: 0.66 },
+  { id: 'chicken', name: '닭고기', tab: 'market', colorable: true, color: '#D97706', box: [1.30, 0.56], draw: d_chicken, preview: 0.66 },
+  { id: 'fish', name: '수산·활어', tab: 'market', colorable: true, color: '#1D4ED8', box: [0.96, 0.70], draw: d_fish, preview: 0.80 },
+  { id: 'fruit', name: '청과', tab: 'market', colorable: false, color: '#16A34A', box: [0.94, 0.86], draw: d_fruit, preview: 0.78 },
+  { id: 'veggie', name: '채소', tab: 'market', colorable: true, color: '#15803D', box: [1.28, 0.56], draw: d_veggie, preview: 0.66 },
+  { id: 'rice', name: '쌀·잡곡', tab: 'market', colorable: true, color: '#A16207', box: [1.30, 0.56], draw: d_rice, preview: 0.66 },
+  { id: 'bakery', name: '빵·베이커리', tab: 'market', colorable: true, color: '#92400E', box: [1.42, 0.56], draw: d_bakery, preview: 0.62 },
+  { id: 'dairy', name: '음료·유제품', tab: 'market', colorable: true, color: '#0284C7', box: [1.44, 0.56], draw: d_dairy, preview: 0.62 },
+  { id: 'deli', name: '델리·반찬', tab: 'market', colorable: true, color: '#EA580C', box: [1.36, 0.56], draw: d_deli, preview: 0.64 },
+  { id: 'easy', name: '간편식', tab: 'market', colorable: true, color: '#7C3AED', box: [1.24, 0.56], draw: d_easy, preview: 0.68 },
+  { id: 'snack', name: '과자·간식', tab: 'market', colorable: true, color: '#DB2777', box: [1.32, 0.56], draw: d_snack, preview: 0.66 },
+  { id: 'living', name: '생활용품', tab: 'market', colorable: true, color: '#0D9488', box: [1.36, 0.56], draw: d_living, preview: 0.64 },
+  { id: 'coffee', name: '커피', tab: 'market', colorable: true, color: '#6B3F1D', box: [0.94, 0.88], draw: d_coffee, preview: 0.78 },
+  { id: 'card', name: '카드결제', tab: 'market', colorable: true, color: '#1E3A8A', box: [0.96, 0.72], draw: d_card, preview: 0.80 },
+  { id: 'localpay', name: '지역화폐', tab: 'market', colorable: true, color: '#15803D', box: [1.38, 0.56], draw: d_localpay, preview: 0.64 },
+  { id: 'coupon', name: '쿠폰', tab: 'market', colorable: true, color: '#DC2626', box: [1.28, 0.56], draw: d_coupon, preview: 0.66 },
+  { id: 'pet', name: '반려동물', tab: 'market', colorable: true, color: '#F97316', box: [1.34, 0.56], draw: d_pet, preview: 0.64 },
+  { id: 'baby', name: '유아·아동', tab: 'market', colorable: true, color: '#3B82F6', box: [1.32, 0.56], draw: d_baby, preview: 0.66 },
+
+  /* ── v3.7.7 추가: deco 14 ── */
+  { id: 'arrowup', name: '위 화살표', tab: 'deco', colorable: true, color: '#E11D2E', box: [0.72, 0.98], draw: d_arrowup, preview: 0.76 },
+  { id: 'arrowleft', name: '왼쪽 화살표', tab: 'deco', colorable: true, color: '#1D4ED8', box: [0.98, 0.72], draw: d_arrowleft, preview: 0.80 },
+  { id: 'check', name: '체크', tab: 'deco', colorable: true, color: '#16A34A', box: [0.92, 0.92], draw: d_check, preview: 0.80 },
+  { id: 'smile', name: '스마일', tab: 'deco', colorable: true, color: '#FFD400', box: [0.92, 0.92], draw: d_smile, preview: 0.80 },
+  { id: 'sun', name: '해', tab: 'deco', colorable: true, color: '#FB923C', box: [0.98, 0.98], draw: d_sun, preview: 0.86 },
+  { id: 'snow', name: '눈꽃', tab: 'deco', colorable: true, color: '#0284C7', box: [0.96, 0.96], draw: d_snow, preview: 0.84 },
+  { id: 'maple', name: '단풍잎', tab: 'deco', colorable: true, color: '#EA580C', box: [0.94, 0.92], draw: d_maple, preview: 0.82 },
+  { id: 'flower', name: '꽃', tab: 'deco', colorable: true, color: '#F472B6', box: [0.94, 0.94], draw: d_flower, preview: 0.82 },
+  { id: 'sparkle', name: '반짝이', tab: 'deco', colorable: true, color: '#FFD400', box: [0.94, 0.92], draw: d_sparkle, preview: 0.82 },
+  { id: 'medal', name: '메달', tab: 'deco', colorable: true, color: '#FBBF24', box: [0.80, 1.0], draw: d_medal, preview: 0.78 },
+  { id: 'gift', name: '선물', tab: 'deco', colorable: true, color: '#E11D2E', box: [0.94, 0.90], draw: d_gift, preview: 0.80 },
+  { id: 'house', name: '집', tab: 'deco', colorable: true, color: '#E11D2E', box: [0.94, 0.90], draw: d_house, preview: 0.80 },
+  { id: 'drop', name: '물방울', tab: 'deco', colorable: true, color: '#0EA5E9', box: [0.80, 0.96], draw: d_drop, preview: 0.78 },
+  { id: 'leaf', name: '잎사귀', tab: 'deco', colorable: true, color: '#16A34A', box: [0.94, 0.90], draw: d_leaf, preview: 0.82 }
 ];
 
 export const STICKER_MAP = Object.fromEntries(STICKERS.map((x) => [x.id, x]));
