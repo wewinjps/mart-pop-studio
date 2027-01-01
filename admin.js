@@ -385,6 +385,51 @@ async function tryUnlock() {
   }
 }
 
+/* ── 2027-01-01 · 로그인·간편가입 모달의 비밀번호 칸에 관리자 PIN 을 넣었을 때 1회 입장 ──
+ *   ① 서버 통합 입장 코드(/api/auth/passcode)로 관리자 확인 — 통과하면 관리자 토큰을 받아 저장
+ *   ② 입장 코드가 잠겼거나(429)·서버오류·네트워크 끊김일 때만 서버 관리자 로그인(/api/admin/login)
+ *   ③ 서버를 전혀 닿을 수 없을 때만 이 기기의 PBKDF2 해시로 최후 확인
+ *   · PIN 원문은 코드·로그에 남기지 않는다.
+ *   · 서버 실패 횟수는 authState(관리자 잠금창 5회/15분)와 섞지 않는다 —
+ *     일반 로그인 오입력으로 관리자 잠금창이 잠기지 않게 하려는 것(서버가 따로 5회/15분으로 막는다). */
+async function tryPinUnlock(raw) {
+  const code = String(raw == null ? '' : raw).trim();
+  if (!code || busy) return false;
+  const a = authState();
+  if (a.lockUntil && a.lockUntil > Date.now()) return false;
+  busy = true;
+  try {
+    let serverOk = false, tok = '', ttl = 7200, passStatus = 0;
+    try {
+      const E = window.CPT_ADMIN_ENTRY;
+      if (E && typeof E.passcode === 'function') {
+        const r = await E.passcode(code, 'mart-pop-studio');
+        const j = (r && r.body) || {};
+        passStatus = (r && r.status) || 0;
+        if (passStatus === 200 && j.ok && j.mode === 'admin' && j.token) {
+          serverOk = true; tok = String(j.token); ttl = Number(j.expires_in) || 7200;
+        }
+      }
+    } catch (e) { passStatus = 0; }
+    if (serverOk) {
+      try { sessionStorage.setItem(TOK_KEY, JSON.stringify({ token: tok, exp: Date.now() + ttl * 1000 })); } catch (e) {}
+    } else if (passStatus === 0 || passStatus === 429 || passStatus >= 500) {
+      /* 통합 입장 코드가 막혔을 때만 다른 경로(서버 관리자 로그인)로 한 번 더 확인 */
+      try { if (await serverAdminLogin(code)) serverOk = true; } catch (e) {}
+    }
+    let localOk = false;
+    if (!serverOk) { try { localOk = await verifyPassword(code); } catch (e) { localOk = false; } }
+    if (!serverOk && !localOk) return false;
+    authReset();
+    closeGate();
+    if (!serverOk) { try { sessionStorage.removeItem(TOK_KEY); } catch (e) {} }
+    unlock();
+    return true;
+  } finally {
+    busy = false;
+  }
+}
+
 /* ── 세션 ── */
 function unlock(remember) {
   if (remember !== false) setAdminTrust(); // 이 기기를 30일 기억
@@ -1851,6 +1896,7 @@ export function initAdmin(o) {
     tapBrand() { /* 실제 탭 처리는 위 이벤트에서 */ },
     openGate: () => openGate(),
     isUnlocked: () => unlocked,
+    pinUnlock: (pw) => tryPinUnlock(pw),
     reopen() {
       if (!unlocked) return;
       $('adminPanel').classList.add('on');

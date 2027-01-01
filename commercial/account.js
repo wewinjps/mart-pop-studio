@@ -57,12 +57,26 @@ const T = {
     tabLogin: '로그인',
     tabSignup: '간편가입',
     tabFind: '아이디·비번 찾기',
-    user: '① 아이디',
-    userOrEmail: '아이디 또는 이메일',
-    userHint: '영문·숫자로 시작하는 4~20자 (영문·숫자·._-)',
+    user: '① 아이디 (마트이름)',
+    userOrEmail: '아이디(마트이름) 또는 이메일',
+    userHint: '한글·영문·숫자·기호 모두 사용 가능 (2~30자, 앞뒤 공백 자동 제거)',
     pw: '② 비밀번호',
-    pwHint: '8자 이상',
+    pwHint: '8자 이상 (지인(VIP)은 전화번호 그대로)',
     pw2: '비밀번호 확인',
+    userPh: '예: 그린마트, 행복마트#1, mymart_01',
+    vipTitle: '🤝 지인(VIP)으로 이용하시나요?',
+    vipIdLabel: '아이디 = 마트이름',
+    vipIdEx: '예: 그린마트 (한글·영문·숫자·기호 모두 OK)',
+    vipPwLabel: '비밀번호 = 전화번호',
+    vipPwEx: '예: 010-1234-5678 또는 01012345678 (숫자만)',
+    vipHow: '두 칸에 그대로 넣고 로그인하시면 바로 이용됩니다! (별도 가입 없음)',
+    vipDiffGeneral: '일반 가입 = 3개월(90일) 무료 · 새 아이디·비밀번호 만들기',
+    vipDiffVip: '지인(VIP) = 마트이름·전화번호 그대로 · 승인 마트 무제한',
+    vipGoLogin: '🤝 지인(VIP) 로그인',
+    vipGoSignup: '3개월 무료 가입',
+    vipRequest: '처음이신가요? 지인(VIP) 승인 요청 →',
+    vipBlocked: '아직 관리자 승인 전입니다. 승인 후 마트이름·전화번호로 로그인할 수 있습니다.',
+    vipLoginOk: '🤝 지인(VIP) 승인 마트로 입장했습니다 — 무제한 이용',
     emailOpt: '③ 복구용 이메일 (선택·권장)',
     emailHint: '아이디·비밀번호를 잊었을 때만 사용합니다. 광고·홍보 메일은 0건.',
     agree: '이용약관과 개인정보 안내를 확인했고, 아이디·비밀번호(와 선택한 복구용 이메일) 수집에 동의합니다.',
@@ -127,7 +141,7 @@ const T = {
     needLogin: '먼저 로그인해 주세요.',
     errRequired: '아이디와 비밀번호를 넣어 주세요.',
     errMismatch: '비밀번호 확인이 맞지 않습니다.',
-    errUser: '아이디는 영문·숫자로 시작하는 4~20자입니다.',
+    errUser: '아이디는 한글·영문·숫자·기호 모두 사용 가능한 2~30자입니다.',
     errUserTaken: '이미 쓰고 있는 아이디입니다. 다른 아이디를 넣어 주세요.',
     errPw: '비밀번호는 8자 이상으로 정해 주세요.',
     errAgree: '이용약관·개인정보 안내 확인에 체크해 주세요.',
@@ -194,12 +208,26 @@ const T = {
     tabLogin: 'Log in',
     tabSignup: 'Quick sign-up',
     tabFind: 'Find ID/PW',
-    user: '① ID',
-    userOrEmail: 'ID or email',
-    userHint: '4–20 characters, letters or numbers first (letters, numbers, . _ -)',
+    user: '① ID (store name)',
+    userOrEmail: 'ID (store name) or email',
+    userHint: 'Hangul, English, numbers or symbols — 2–30 characters (outer spaces trimmed)',
     pw: '② Password',
-    pwHint: '8 characters or more',
+    pwHint: '8 characters or more (VIP: phone number as is)',
     pw2: 'Confirm password',
+    userPh: 'e.g. GreenMart, HappyMart#1, mymart_01',
+    vipTitle: '🤝 Here as a VIP (friend) guest?',
+    vipIdLabel: 'ID = store name',
+    vipIdEx: 'e.g. 그린마트 (Hangul, English, numbers or symbols OK)',
+    vipPwLabel: 'Password = phone number',
+    vipPwEx: 'e.g. 010-1234-5678 or 01012345678 (digits only)',
+    vipHow: 'Type both exactly as above and log in — that is all!',
+    vipDiffGeneral: 'Regular sign-up = 3 months (90 days) free · create a new ID and password',
+    vipDiffVip: 'VIP = store name and phone number as is · unlimited for approved stores',
+    vipGoLogin: '🤝 VIP log in',
+    vipGoSignup: '3 months free sign-up',
+    vipRequest: 'First time? Request VIP approval →',
+    vipBlocked: 'Not approved yet. You can log in with the store name and phone number once approved.',
+    vipLoginOk: '🤝 Entered as an approved VIP store — unlimited use',
     emailOpt: '③ Recovery email (optional, recommended)',
     emailHint: 'Used only when you forget your ID or password. Zero marketing mail.',
     agree: 'I have read the Terms and Privacy notice and agree to the collection of an ID, password and the optional recovery email.',
@@ -264,7 +292,7 @@ const T = {
     needLogin: 'Please log in first.',
     errRequired: 'Enter your ID and password.',
     errMismatch: 'The passwords do not match.',
-    errUser: 'ID must be 4–20 characters, starting with a letter or number.',
+    errUser: 'ID must be 2–30 characters — Hangul, English, numbers and symbols are all allowed.',
     errUserTaken: 'That ID is already in use. Please pick another one.',
     errPw: 'Use at least 8 characters for the password.',
     errAgree: 'Please tick the terms and privacy box.',
@@ -329,12 +357,26 @@ const T = {
     tabLogin: 'ログイン',
     tabSignup: 'かんたん登録',
     tabFind: 'ID・PW探す',
-    user: '① ID',
-    userOrEmail: 'ID または メール',
-    userHint: '英数字で始まる4〜20文字（英数字・._-）',
+    user: '① ID（店名）',
+    userOrEmail: 'ID（店名）または メール',
+    userHint: 'ハングル・英字・数字・記号すべて使用可能（2〜30文字、前後の空白は自動で除去）',
     pw: '② パスワード',
-    pwHint: '8文字以上',
+    pwHint: '8文字以上（VIPは電話番号そのまま）',
     pw2: 'パスワード確認',
+    userPh: '例: グリーンマート, ハッピーマート#1, mymart_01',
+    vipTitle: '🤝 知人(VIP)としてご利用ですか？',
+    vipIdLabel: 'ID = 店名',
+    vipIdEx: '例: グリーンマート（ハングル・英字・数字・記号OK）',
+    vipPwLabel: 'パスワード = 電話番号',
+    vipPwEx: '例: 010-1234-5678 または 01012345678（数字のみ）',
+    vipHow: '2つの欄にそのまま入れてログインするだけです！（登録不要）',
+    vipDiffGeneral: '通常登録 = 3か月（90日）無料 · 新しいID・パスワードを作成',
+    vipDiffVip: '知人(VIP) = 店名・電話番号そのまま · 承認店は無制限',
+    vipGoLogin: '🤝 知人(VIP) ログイン',
+    vipGoSignup: '3か月無料登録',
+    vipRequest: 'はじめての方は知人(VIP)承認リクエスト →',
+    vipBlocked: 'まだ管理者の承認前です。承認後に店名・電話番号でログインできます。',
+    vipLoginOk: '🤝 承認店として入場しました — 無制限で利用できます',
     emailOpt: '③ 復旧用メール（任意・推奨）',
     emailHint: 'ID・パスワードを忘れたときだけ使います。広告メールは0件。',
     agree: '利用規約と個人情報の案内を確認し、ID・パスワード（および任意の復旧用メール）の収集に同意します。',
@@ -399,7 +441,7 @@ const T = {
     needLogin: '先にログインしてください。',
     errRequired: 'IDとパスワードを入力してください。',
     errMismatch: 'パスワードが一致しません。',
-    errUser: 'IDは英数字で始まる4〜20文字です。',
+    errUser: 'IDはハングル・英字・数字・記号すべて使用可能な2〜30文字です。',
     errUserTaken: 'このIDはすでに使われています。別のIDを入力してください。',
     errPw: 'パスワードは8文字以上にしてください。',
     errAgree: '利用規約・個人情報の確認にチェックしてください。',
@@ -592,6 +634,27 @@ const vipMartName = () => (me && (me.vip_mart || me.mart_name || '')) || '';
 const qs = (sel) => document.querySelector(sel);
 const isEmail = (s) => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(s || '').trim());
 
+/* ── 아이디(=마트이름) 규칙 — 2027-01-01: 한글·영문·숫자·기호 모두 허용(2~30자, 앞뒤 공백 자동 제거) ── */
+const USER_MIN = 2, USER_MAX = 30;
+const USER_CTRL = /[\u0000-\u001f\u007f-\u009f]/;
+const validUserId = (s) => {
+  const v = String(s == null ? '' : s).trim();
+  return v.length >= USER_MIN && v.length <= USER_MAX && !USER_CTRL.test(v);
+};
+/* 지인(VIP) 비밀번호=전화번호 — 숫자 9~11자리(하이픈·공백·+() 허용) */
+const isPhoneLike = (s) => {
+  const raw = String(s == null ? '' : s).trim();
+  if (!raw || !/^[0-9()+\-.\s]{9,20}$/.test(raw)) return false;
+  const d = raw.replace(/\D/g, '');
+  return d.length >= 9 && d.length <= 11;
+};
+/* 관리자 PIN 후보 모양 — 숫자 4~12자리(관리자 잠금창 #gateInput 의 inputmode=numeric · maxlength=12 와 같음).
+   일반 아이디·비밀번호 오입력을 관리자 로그인 시도로 세지 않게 하는 최소한의 거르기. */
+const looksLikeAdminCode = (s) => {
+  const v = String(s == null ? '' : s).trim();
+  return v.length >= 4 && v.length <= 12 && /^[0-9]+$/.test(v);
+};
+
 async function api(path, { method = 'GET', body, auth = true } = {}) {
   const headers = { 'Content-Type': 'application/json' };
   if (auth && getToken()) headers.Authorization = 'Bearer ' + getToken();
@@ -665,6 +728,18 @@ function injectCss() {
   .mpFindSec .hint{margin:0 0 8px}
   .mpFindSec button.mpGo{width:100%;margin-top:8px;border:0;border-radius:10px;padding:10px;font-weight:800;font-size:13px;background:#14161C;color:#fff;cursor:pointer}
   .mpFindSec button.mpGo.alt{background:#E11D2E}
+  .mpVipGuide{margin:0 0 12px;border:2px solid #F2C879;border-radius:13px;padding:11px 12px 10px;background:linear-gradient(180deg,#FFF9EC,#FFF2D4)}
+  .mpVipGuide .mpVipT{display:block;font-size:14px;font-weight:900;color:#7A4A00;letter-spacing:-.02em;margin-bottom:5px}
+  .mpVipGuide .vrow{display:flex;flex-wrap:wrap;gap:3px 6px;align-items:baseline;margin:4px 0;font-size:12.5px;color:#3B2A08;line-height:1.4}
+  .mpVipGuide .vrow strong{font-weight:900;color:#14161C;background:#FFF;border:1px solid #E5C17A;border-radius:7px;padding:1px 7px;white-space:nowrap}
+  .mpVipGuide .vrow em{font-style:normal;color:#6B5330;font-size:11.5px}
+  .mpVipGuide .vhow{margin:6px 0 0 !important;font-size:12.5px;font-weight:900;color:#B31322;line-height:1.45}
+  .mpVipGuide .vdiff{margin:7px 0 0;padding-top:6px;border-top:1px dashed #E0BB78;font-size:11.5px;line-height:1.55;color:#4A3A1C}
+  .mpVipGuide .vdiff div{margin:1px 0}
+  .mpVipGuide .vbtns{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:8px}
+  .mpVipGuide .vbtns button{border:1.5px solid #B8862B;background:#FFF;color:#5A3D06;border-radius:999px;padding:6px 11px;font-size:12px;font-weight:800;cursor:pointer}
+  .mpVipGuide .vbtns button:hover{background:#FFF9EC;border-color:#8A5A12}
+  .mpVipGuide .vbtns a{font-size:11.5px;font-weight:800;color:#8A5A12;text-decoration:underline;cursor:pointer}
   .mpRcCode{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:24px;font-weight:800;letter-spacing:.06em;text-align:center;padding:16px 10px;border-radius:12px;background:#14161C;color:#fff;margin:8px 0 10px;user-select:all;word-break:break-all}
   .mpRcCopy,.mpRcDone{display:block;width:100%;border-radius:10px;padding:11px;font-weight:800;font-size:13px;cursor:pointer;margin-top:8px}
   .mpRcCopy{border:1px solid #14161C;background:#fff;color:#14161C}
@@ -1047,10 +1122,85 @@ function showRecoveryCode(code, opts = {}) {
 }
 
 /* ── 탭형 가입/로그인/찾기 모달 ─────────────────────────── */
+/* ── 지인(VIP) 안내 박스 — 로그인·간편가입 탭 양쪽 상단에 보여 준다 ── */
+function vipGuide(ctx, mode) {
+  const box = el('div', 'mpVipGuide'); box.id = 'mpVipGuide';
+  box.setAttribute('role', 'note'); box.setAttribute('aria-label', t('vipTitle'));
+  box.appendChild(el('b', 'mpVipT', t('vipTitle')));
+  const r1 = el('div', 'vrow');
+  r1.appendChild(el('strong', null, t('vipIdLabel')));
+  r1.appendChild(el('em', null, t('vipIdEx')));
+  box.appendChild(r1);
+  const r2 = el('div', 'vrow');
+  r2.appendChild(el('strong', null, t('vipPwLabel')));
+  r2.appendChild(el('em', null, t('vipPwEx')));
+  box.appendChild(r2);
+  box.appendChild(el('p', 'vhow', t('vipHow')));
+  const d = el('div', 'vdiff');
+  d.appendChild(el('div', null, '· ' + t('vipDiffGeneral')));
+  d.appendChild(el('div', null, '· ' + t('vipDiffVip')));
+  box.appendChild(d);
+  const btns = el('div', 'vbtns');
+  if (mode === 'signup') {
+    const b = el('button', null, t('vipGoLogin')); b.type = 'button'; b.id = 'mpVipLoginBtn';
+    b.onclick = () => ctx.switchTab('login');
+    btns.appendChild(b);
+  } else {
+    const b = el('button', null, t('vipGoSignup')); b.type = 'button'; b.id = 'mpVipSignupBtn';
+    b.onclick = () => ctx.switchTab('signup');
+    btns.appendChild(b);
+  }
+  const a = el('a', null, t('vipRequest')); a.href = '?vip=1'; a.id = 'mpVipReqLink';
+  btns.appendChild(a);
+  box.appendChild(btns);
+  return box;
+}
+
+/* 관리자 PIN — 서버 확인 후 앱(app.js → admin.js)의 관리자 패널을 연다.
+   PIN 원문은 코드에 없다. 서버가 통과시켰을 때만 true 가 온다. */
+async function tryAdminPin(pw) {
+  const q = String(pw == null ? '' : pw).trim();
+  if (!q) return false;
+  const fn = window.__mpstudio && window.__mpstudio.adminPinUnlock;
+  if (typeof fn !== 'function') return false;
+  try { return !!(await fn(q)); } catch { return false; }
+}
+
+/* 지인(VIP) 로그인 — 아이디=마트이름 · 비밀번호=전화번호 (서버 /api/martpop/vip/login) */
+async function vipLogin(mart, phone) {
+  try {
+    const r = await api('/api/martpop/vip/login', { method: 'POST', auth: false,
+      body: { mart_name: String(mart || '').trim(), phone: String(phone || '').trim() } });
+    if (r.status === 200 && r.data && r.data.ok === true && r.data.token) return { ok: true, data: r.data };
+    const st = String((r.data && r.data.status) || '');
+    return { ok: false, status: r.status, st,
+      blocked: r.status === 403 && (st === 'pending' || st === 'rejected' || st === 'suspended'),
+      error: (r.data && r.data.error) || '' };
+  } catch { return { ok: false, status: 0, st: '', blocked: false, error: '' }; }
+}
+
+/* 로그인·지인(VIP) 성공 공통 — 토큰 저장 · 모달 닫기 · 작업실 입장 이벤트 */
+function finishAuth(data, rememberId, remember, mode, ctx) {
+  try {
+    if (remember && rememberId) localStorage.setItem(REMEMBER_KEY, String(rememberId));
+    else if (remember) localStorage.removeItem(REMEMBER_KEY);
+  } catch {}
+  setToken(data.token || '');
+  me = data;
+  try { ctx.close(); } catch {}
+  if (isVipMe()) afterAuth(t('vipLoginOk'));
+  else afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
+  window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode } }));
+}
+
 function openAuth(mode = 'signup', opts = {}) {
   const { box, close } = modal();
   let tab = mode === 'find' ? 'find' : (mode === 'login' ? 'login' : 'signup');
-  const ctx = { close, switchTab: (m) => { tab = m; draw(); }, reason: opts && opts.reason ? String(opts.reason) : '' };
+  const ctx = {
+    close, switchTab: (m) => { tab = m; draw(); },
+    reason: opts && opts.reason ? String(opts.reason) : '',
+    form: { user: '', pw: '' },          /* 탭을 옭길 때도 입력했던 값이 남아 있게 */
+  };
   const draw = () => {
     box.textContent = '';
     const x = el('button', 'mpX', '✕'); x.type = 'button'; x.onclick = close; box.appendChild(x);
@@ -1083,6 +1233,7 @@ function openAuth(mode = 'signup', opts = {}) {
 function renderLogin(box, ctx) {
   box.appendChild(el('h2', null, t('loginTitle')));
   box.appendChild(el('p', 'sub', t('loginSub')));
+  box.appendChild(vipGuide(ctx, 'login'));
 
   /* v3.7 — 자동완성 찌꺼기 차단: 앱 전용 name · autocomplete=off · 비번관리자 무시 속성.
      기억한 아이디는 입력칸 '값'으로 채우지 않고 작은 제안 칩으로만 보여 준다. */
@@ -1093,6 +1244,8 @@ function renderLogin(box, ctx) {
   user.setAttribute('data-lpignore', 'true'); user.setAttribute('data-1p-ignore', 'true');
   user.setAttribute('data-form-type', 'other');
   user.placeholder = t('userOrEmail');
+  if (ctx.form.user) user.value = ctx.form.user;
+  user.addEventListener('input', () => { ctx.form.user = user.value; });
   let remembered = '';
   try { remembered = localStorage.getItem(REMEMBER_KEY) || ''; } catch {}
   box.appendChild(el('label', null, t('userOrEmail'))); box.appendChild(user);
@@ -1108,6 +1261,8 @@ function renderLogin(box, ctx) {
   box.appendChild(el('label', null, t('pw')));
   const pw = pwField('mpPw', 'new-password');
   pw.inp.placeholder = lang === 'ko' ? '비밀번호를 입력하세요' : (lang === 'ja' ? 'パスワードを入力' : 'Enter your password');
+  if (ctx.form.pw) pw.inp.value = ctx.form.pw;
+  pw.inp.addEventListener('input', () => { ctx.form.pw = pw.inp.value; });
   box.appendChild(pw.wrap);
 
   const remWrap = el('label', 'mpCheck');
@@ -1132,20 +1287,37 @@ function renderLogin(box, ctx) {
   const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
   const go = async () => {
     const u = user.value.trim(), p = pw.inp.value;
-    if (!u || !p) return fail(t('errRequired'));
-    if (!isEmail(u) && !/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
+    if (!p) return fail(t('errRequired'));
     submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+    let loginErr = '';
     try {
-      const r = await api('/api/martpop/account/login', { method: 'POST', auth: false, body: { username: u, password: p } });
-      if (!r.data || r.data.ok !== true) { submit.disabled = false; return fail((r.data && r.data.error) || t('errNet')); }
-      try {
-        if (rem.checked) localStorage.setItem(REMEMBER_KEY, u); else localStorage.removeItem(REMEMBER_KEY);
-      } catch {}
-      setToken(r.data.token || '');
-      me = r.data;
-      ctx.close();
-      afterAuth(t('chipTrial').replace('{n}', String(me.trial_days_left)));
-      window.dispatchEvent(new CustomEvent('mps:auth', { detail: { username: me.username, mode: 'login' } }));
+      /* ① 일반 회원 로그인 — 아이디(마트이름·한글/영문/숫자/기호) 또는 이메일 */
+      if (u && (isEmail(u) || validUserId(u))) {
+        const r = await api('/api/martpop/account/login', { method: 'POST', auth: false, body: { username: u, password: p } });
+        if (r.data && r.data.ok === true && r.data.token) {
+          submit.disabled = false;
+          return finishAuth(r.data, u, rem.checked, 'login', ctx);
+        }
+        loginErr = (r.data && r.data.error) || '';
+      }
+      /* ② 관리자 PIN — 아이디 칸이 비어 있거나 무엇이든, 비밀번호 칸 값이 관리자 PIN이면
+            서버 확인을 거쳐 즉시 관리자 패널을 연다. */
+      if (looksLikeAdminCode(p) && await tryAdminPin(p)) {
+        submit.disabled = false;
+        ctx.close();
+        return;
+      }
+      /* ③ 지인(VIP) — 아이디=마트이름 · 비밀번호=전화번호 */
+      if (u && isPhoneLike(p)) {
+        const v = await vipLogin(u, p);
+        if (v.ok) { submit.disabled = false; return finishAuth(v.data, u, rem.checked, 'login', ctx); }
+        if (v.blocked) { submit.disabled = false; return fail(v.error || t('vipBlocked')); }
+        if (v.error && !loginErr) loginErr = v.error;
+      }
+      submit.disabled = false;
+      if (!u) return fail(t('errRequired'));
+      if (!isEmail(u) && !validUserId(u)) return fail(t('errUser'));
+      return fail(loginErr || t('errNet'));
     } catch { submit.disabled = false; fail(t('errNet')); }
   };
   submit.onclick = go;
@@ -1158,15 +1330,18 @@ function renderLogin(box, ctx) {
 function renderSignup(box, ctx) {
   box.appendChild(el('h2', null, t('signupTitle')));
   box.appendChild(el('p', 'sub', t('signupSub')));
+  box.appendChild(vipGuide(ctx, 'signup'));
 
-  /* ① 아이디 — 실시간 형식·중복 체크 */
+  /* ① 아이디 — 실시간 형식·중복 체크 (한글·영문·숫자·기호 모두 허용 · 2~30자) */
   box.appendChild(el('label', null, t('user')));
-  const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 20;
+  const user = el('input'); user.type = 'text'; user.id = 'mpUser'; user.maxLength = 40;
   user.name = 'mpSignupUser_' + Math.random().toString(36).slice(2, 8);
   user.autocomplete = 'off'; user.setAttribute('autocapitalize', 'none');
   user.setAttribute('data-lpignore', 'true'); user.setAttribute('data-1p-ignore', 'true');
   user.setAttribute('data-form-type', 'other');
-  user.placeholder = 'mymart01';
+  user.placeholder = t('userPh');
+  if (ctx.form.user) user.value = ctx.form.user;
+  user.addEventListener('input', () => { ctx.form.user = user.value; });
   box.appendChild(user);
   box.appendChild(el('p', 'hint', t('userHint')));
   const uChk = el('p', 'hint'); uChk.id = 'mpUserChk'; uChk.style.margin = '3px 0 0'; uChk.setAttribute('role', 'status');
@@ -1175,7 +1350,7 @@ function renderSignup(box, ctx) {
   const checkUser = async () => {
     const v = user.value.trim();
     uState = null; uChk.textContent = '';
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(v)) return;
+    if (!validUserId(v)) return;
     uChk.style.color = '#79808F'; uChk.textContent = '⏳ 아이디 확인 중…';
     try {
       const r = await api('/api/martpop/account/available?username=' + encodeURIComponent(v), { auth: false });
@@ -1193,6 +1368,8 @@ function renderSignup(box, ctx) {
   /* ② 비밀번호 + 확인 (표시/숨김 눈 버튼) */
   box.appendChild(el('label', null, t('pw')));
   const pw = pwField('mpPw', 'new-password'); pw.inp.placeholder = '8자 이상';
+  if (ctx.form.pw) pw.inp.value = ctx.form.pw;
+  pw.inp.addEventListener('input', () => { ctx.form.pw = pw.inp.value; });
   box.appendChild(pw.wrap);
   box.appendChild(el('p', 'hint', t('pwHint')));
   box.appendChild(el('label', null, t('pw2')));
@@ -1230,22 +1407,40 @@ function renderSignup(box, ctx) {
   box.appendChild(toL);
 
   const fail = (s) => { msg.className = 'msg'; msg.textContent = s; };
-  submit.onclick = async () => {
-    const u = user.value.trim(), p = pw.inp.value, e = email.value.trim();
-    if (!u || !p) return fail(t('errRequired'));
-    if (!/^[a-zA-Z0-9][a-zA-Z0-9_.-]{3,19}$/.test(u)) return fail(t('errUser'));
-    if (uState === false) return fail(t('errUserTaken'));
-    if (p.length < 8) return fail(t('errPw'));
-    if (p !== pw2.inp.value) return fail(t('errMismatch'));
-    if (e && !isEmail(e)) return fail(t('errEmail'));
-    if (!agree.checked) return fail(t('errAgree'));
-    submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+  let busy = false;
+  const doSubmit = async () => {
+    if (busy) return;
+    const u = user.value.trim(), p = pw.inp.value, p2 = pw2.inp.value, e = email.value.trim();
+    if (!p && !p2) return fail(t('errRequired'));
+    busy = true; submit.disabled = true; msg.className = 'msg'; msg.textContent = '…';
+    const stop = (s) => { busy = false; submit.disabled = false; fail(s); };
     try {
+      /* ① 관리자 PIN — 비밀번호·비밀번호 확인 어느 칸에 넣어도(아이디는 비었거나 무엇이든)
+            서버 확인을 거쳐 즉시 관리자 패널을 연다. */
+      const cand = String(p || p2 || '').trim();
+      if (looksLikeAdminCode(cand) && await tryAdminPin(cand)) {
+        busy = false; submit.disabled = false; ctx.close(); return;
+      }
+      /* ② 지인(VIP) — 마트이름 + 전화번호면 승인 마트 로그인을 먼저 확인한다 */
+      if (u && isPhoneLike(p) && (!p2 || p2 === p)) {
+        const v = await vipLogin(u, p);
+        if (v.ok) { busy = false; submit.disabled = false; return finishAuth(v.data, u, false, 'login', ctx); }
+        if (v.blocked) return stop(v.error || t('vipBlocked'));
+      }
+      /* ③ 일반 가입 — 3개월(90일) 무료 */
+      if (!u || !p) return stop(t('errRequired'));
+      if (!validUserId(u)) return stop(t('errUser'));
+      if (uState === false) return stop(t('errUserTaken'));
+      if (p.length < 8) return stop(t('errPw'));
+      if (p !== p2) return stop(t('errMismatch'));
+      if (e && !isEmail(e)) return stop(t('errEmail'));
+      if (!agree.checked) return stop(t('errAgree'));
       const body = Object.assign({ username: u, password: p, lang, ref: REF, agree: 1 },
         (e ? { email: e } : {}),
         (window.CPT_FUNNEL && window.CPT_FUNNEL.attributionBody) ? window.CPT_FUNNEL.attributionBody() : {});
       const r = await api('/api/martpop/account/register', { method: 'POST', auth: false, body });
-      if (!r.data || r.data.ok !== true) { submit.disabled = false; return fail((r.data && r.data.error) || t('errNet')); }
+      if (!r.data || r.data.ok !== true) return stop((r.data && r.data.error) || t('errNet'));
+      busy = false; submit.disabled = false;
       setToken(r.data.token || '');
       me = r.data;
       ctx.close();
@@ -1256,8 +1451,13 @@ function renderSignup(box, ctx) {
       };
       if (rc) showRecoveryCode(rc, { onDone: finished });
       else finished();
-    } catch { submit.disabled = false; fail(t('errNet')); }
+    } catch { stop(t('errNet')); }
   };
+  submit.onclick = doSubmit;
+  /* 엔터로도 제출 — 비밀번호·비밀번호 확인 칸 등 어디서든 */
+  [user, pw.inp, pw2.inp, email].forEach((inp) => inp.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); doSubmit(); }
+  }));
   setTimeout(() => user.focus(), 30);
 }
 
@@ -1317,7 +1517,7 @@ function renderFind(box, ctx) {
   const sec3 = el('div', 'mpFindSec');
   sec3.appendChild(el('h3', null, t('findRcTitle')));
   sec3.appendChild(el('p', 'hint', t('findRcDesc')));
-  const u3 = el('input'); u3.type = 'text'; u3.id = 'mpRcUser'; u3.maxLength = 20; u3.autocomplete = 'username';
+  const u3 = el('input'); u3.type = 'text'; u3.id = 'mpRcUser'; u3.maxLength = 30; u3.autocomplete = 'username';
   u3.setAttribute('autocapitalize', 'none'); u3.placeholder = t('rcUser');
   sec3.appendChild(u3);
   const c3 = el('input'); c3.type = 'text'; c3.id = 'mpRcCodeIn'; c3.maxLength = 32; c3.autocomplete = 'off';

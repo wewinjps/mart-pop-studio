@@ -3490,6 +3490,8 @@ window.__mpstudio = {
   mode: () => state.mode,
   enterAccount,
   enterFriend,
+  /* 2027-01-01 — 로그인·간편가입 모달 비밀번호 칸의 관리자 PIN 을 서버 확인 후 관리자 패널로 연결 */
+  adminPinUnlock: (pw) => (admin && typeof admin.pinUnlock === 'function') ? admin.pinUnlock(pw) : Promise.resolve(false),
   isFriend: () => state.mode === 'friend',
   applyWorkspace: (ws) => enterAccount({ username: (ws && ws.username) || '', workspace: ws }),
   applyPreset,
