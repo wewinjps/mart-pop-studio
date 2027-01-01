@@ -58,43 +58,84 @@ async function tryAdminPin(pw) {
   try { return !!(await fn(q)); } catch (e) { return false; }
 }
 
+/* v3.7.8 — 지인(VIP) 첫 화면 프리미엄 리디자인: 좌측 다크 쇼케이스(히어로 타이틀 + 핵심 3단계 공지 + 실제 완성 POP 3장 팬 연출 + 혜택 배지 5) · 우측 입장/승인 요청 카드 */
+const VIP_SHOTS = [
+  { src: 'assets/vip-showcase/pop-pork.webp', alt: '한돈 삼겹살 100g 1,980원 특가 POP 예시', cls: 'v1' },
+  { src: 'assets/vip-showcase/pop-apple.webp', alt: '국내산 꿀사과 1.5kg 8,900원 특가 POP 예시', cls: 'v2' },
+  { src: 'assets/vip-showcase/pop-hanwoo.webp', alt: '1++ 한우 등심 300g 29,900원 특가 POP 예시', cls: 'v3' },
+];
 const VIP_HTML = `
   <div class="vip-panel" id="vipPanel">
-    <div class="vip-hero" id="vipGuide" role="note" aria-label="지인(VIP) 무료 모드 안내">
-      <b class="vip-hero-t">🤝 지인(VIP) 무료 모드</b>
-      <div class="vip-rule"><strong>아이디 = 마트이름</strong><span>한글·영문·숫자·기호 모두 사용 가능</span></div>
-      <div class="vip-rule"><strong>비밀번호 = 전화번호</strong><span>예: 010-1234-5678 또는 01012345678 숫자만</span></div>
-      <p class="vip-approve">※ 지인 모드는 관리자 승인 절차를 거친 뒤 사용하실 수 있습니다.</p>
-      <p class="vip-approve-sub">승인 대기 중에는 <b>승인 대기 중</b>으로 표시되고, 승인이 끝나면 아래 ②에서 바로 입장할 수 있습니다. 반려·정지된 마트는 운영진에 문의해 주세요.</p>
-    </div>
-
-    <div class="vip-step" id="vipReqStep">
-      <b class="vip-step-t">① 처음이신가요? <em>승인 요청</em> <small>마트명 · 연락처 2칸</small></b>
-      <form id="vpReq" class="vip-form" autocomplete="off" novalidate>
-        <div class="req-grid two">
-          <div class="mini"><label for="vpReqMart">마트명</label><input id="vpReqMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
-          <div class="mini"><label for="vpReqPhone">연락처 (앞으로 비밀번호로 씁니다)</label><input id="vpReqPhone" class="in" type="tel" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="off"></div>
-        </div>
-        <button class="btn btn-dark btn-block vip-go" id="vpReqBtn" type="submit">승인 요청 보내기</button>
-      </form>
-      <div class="vip-status-row">
-        <span class="vip-badge" id="vpStatusBadge" data-status="none" role="status">아직 신청 전</span>
-        <button class="btn btn-sm btn-ghost" id="vpStatusBtn" type="button">상태 다시 확인</button>
+    <section class="vip-showcase" id="vipGuide" aria-label="지인(VIP) 무료 이용 안내와 POP 예시">
+      <span class="vip-kicker">🤝 지인(VIP) 전용 초대 · 관리자 승인 후 전 기능 <b>100% 무료</b></span>
+      <h1 class="vip-title">마트 이름과 전화번호만 있으면<br>오늘 바로 <em>POP</em>를 뽑아 씁니다</h1>
+      <ol class="vip-notice">
+        <li><span class="n n1">1</span><div class="t"><b>아이디 = <em>마트이름</em></b><span>한글·영문·숫자·기호 모두 자유 — 예: 그린마트</span></div></li>
+        <li><span class="n n2">2</span><div class="t"><b>비밀번호 = <em>전화번호</em></b><span>010-1234-5678 또는 01012345678 숫자만 — 둘 다 OK</span></div></li>
+        <li class="key"><span class="n n3">3</span><div class="t"><b>관리자 승인 후 <em>전 기능 100% 무료</em></b><span>승인 대기 중 → 승인되면 <strong>「② 바로 입장」</strong>에서 즉시 사용!</span></div></li>
+      </ol>
+      <div class="vip-fan" role="group" aria-label="마트팝 프로로 만든 실제 완성 POP 예시 3장">
+        ${VIP_SHOTS.map((s) => `<img class="vip-fan-img ${s.cls}" src="${s.src}" alt="${s.alt}" width="660" height="880" loading="eager" decoding="async">`).join('')}
       </div>
-      <div class="msg" id="vpReqMsg" role="status"></div>
-    </div>
+      <p class="vip-fan-cap">실제 마트팝 프로로 10초 만에 만든 POP 예시예요</p>
+      <ul class="vip-badges" aria-label="이용 가능한 기능">
+        <li>🎨 POP 틀 <b>103종</b></li>
+        <li>🏷️ 스티커 <b>97종</b></li>
+        <li>🤖 AI 자동 제작</li>
+        <li>📊 엑셀 대량</li>
+        <li>🖨️ A4 분할 인쇄</li>
+      </ul>
+    </section>
 
-    <div class="vip-step" id="vipGoStep">
-      <b class="vip-step-t">② 승인된 마트 <em>로그인</em> <small>마트이름 · 전화번호 2칸</small></b>
-      <form id="vpGo" class="vip-form" autocomplete="off" novalidate>
-        <div class="req-grid two">
-          <div class="mini"><label for="vpMart">마트이름 (아이디)</label><input id="vpMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
-          <div class="mini"><label for="vpPhone">전화번호 (비밀번호)</label><input id="vpPhone" class="in" type="password" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="new-password"></div>
+    <div class="vip-side">
+      <div class="vip-step vip-step-req" id="vipReqStep">
+        <div class="vip-step-head">
+          <span class="vip-step-n">1</span>
+          <div class="vip-step-tt"><b>처음 오셨나요? <em>무료 승인 요청</em></b><small>마트명 · 연락처 2칸이면 끝나요</small></div>
         </div>
-        <button class="btn btn-primary btn-block vip-go" id="vpGoBtn" type="submit">입장</button>
-      </form>
-      <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 103종 · 꾸미기 스티커 43종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 무료 이용합니다.</p>
-      <div class="msg" id="vpGoMsg" role="alert"></div>
+        <form id="vpReq" class="vip-form" autocomplete="off" novalidate>
+          <div class="req-grid two">
+            <div class="mini"><label for="vpReqMart">마트명</label><input id="vpReqMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
+            <div class="mini"><label for="vpReqPhone">연락처 <i>(앞으로 비밀번호로 씁니다)</i></label><input id="vpReqPhone" class="in" type="tel" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="off"></div>
+          </div>
+          <button class="btn btn-dark btn-block vip-go" id="vpReqBtn" type="submit">승인 요청 보내기</button>
+        </form>
+        <div class="vip-status-row">
+          <span class="vip-badge" id="vpStatusBadge" data-status="none" role="status">아직 신청 전</span>
+          <button class="btn btn-sm btn-ghost" id="vpStatusBtn" type="button">상태 다시 확인</button>
+        </div>
+        <div class="msg" id="vpReqMsg" role="status"></div>
+      </div>
+
+      <div class="vip-step vip-step-go" id="vipGoStep">
+        <div class="vip-step-head">
+          <span class="vip-step-n">2</span>
+          <div class="vip-step-tt"><b>이미 승인되셨나요? <em>바로 입장</em></b><small>마트이름 · 전화번호 2칸으로 로그인</small></div>
+          <span class="vip-go-pill">승인된 마트는 여기로 →</span>
+        </div>
+        <form id="vpGo" class="vip-form" autocomplete="off" novalidate>
+          <div class="req-grid two">
+            <div class="mini"><label for="vpMart">마트이름 (아이디)</label><input id="vpMart" class="in" type="text" maxlength="40" placeholder="예: 그린마트" autocomplete="off"></div>
+            <div class="mini"><label for="vpPhone">전화번호 (비밀번호)</label><input id="vpPhone" class="in" type="password" inputmode="tel" maxlength="20" placeholder="예: 010-1234-5678" autocomplete="new-password"></div>
+          </div>
+          <button class="btn btn-primary btn-block vip-go" id="vpGoBtn" type="submit">입장</button>
+        </form>
+        <div class="msg" id="vpGoMsg" role="alert"></div>
+      </div>
+
+      <div class="vip-perks" aria-label="승인 후 이용 가능한 기능">
+        <b class="vip-perks-t">🎁 승인되면 바로 이렇게 씁니다</b>
+        <ul>
+          <li><span class="ico">🎨</span><div><b>POP 틀 103종</b><span>청과·정육·수산·행사·명절·계절·무지틀까지 골라서</span></div></li>
+          <li><span class="ico">🏷️</span><div><b>꾸미기 스티커 97종</b><span>할인·신선·코너·장식 스티커를 눌러서 바로 붙이기</span></div></li>
+          <li><span class="ico">🤖</span><div><b>AI 자동 제작 · 엑셀 대량 · A4 1~48분할</b><span>말로 시키고, 수백 장을 한 번에 인쇄까지</span></div></li>
+        </ul>
+      </div>
+
+      <div class="vip-footnote">
+        <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 103종 · 꾸미기 스티커 97종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 무료 이용합니다.</p>
+        <a class="vip-regular" href="./">일반 상용화 버전으로 이동 →</a>
+      </div>
     </div>
   </div>
 `;

@@ -1,5 +1,5 @@
 /* 마트팝 프로 서비스워커 */
-const VERSION = 'mps-v2.5.8-0101h';
+const VERSION = 'mps-v2.5.9-0101i';
 const SHELL = [
   "./icon-install.js",
   './', 'index.html', 'admin.html', 'funnel-beacon.js', 'styles.css', 'app.js', 'pop.js', 'frames.js', 'flyer.js', 'flyerui.js', 'data.js', 'store.js',
@@ -9,6 +9,7 @@ const SHELL = [
   'commercial/workspace.js', 'commercial/samples.js', 'commercial/ai-studio.js', 'commercial/fax.js', 'commercial/entry.js',
   'commercial/kakao-studio.js', 'commercial/poslink.js', 'stickers.js', 'commercial/billing-config.js',
   'commercial/intro.js', 'commercial/legacy-union.js', 'commercial/vip.js', 'commercial/admin-standalone.js', 'commercial/ai-agent.js', 'commercial/blank-ai.js', 'commercial/my-templates.js',
+  'assets/vip-showcase/pop-pork.webp', 'assets/vip-showcase/pop-apple.webp', 'assets/vip-showcase/pop-hanwoo.webp',
   'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/favicon-32.png', 'icons/apple-touch-icon-180.png',
 ];
 const PHOTOS = [
