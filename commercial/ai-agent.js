@@ -256,6 +256,35 @@ async function refreshCandidates(itemKo, opts = {}) {
 }
 
 /* ══════════════════════════════════════════════════════════════════════
+ * v3.7.6 · POP 안 사진 클릭 → 플로팅 「AI 추천 사진」 팝오버용 후보 4~6장
+ *   v3.7.5 refreshCandidates 와 같은 로직(① 내장 실사 → ② 위키미디어 Commons REST CORS * → ④ 부족하면 AI 2장)을
+ *   화면 패널과 무관하게 목록으로 돌려준다. 서버 0 · 키 0.
+ * ==================================================================== */
+export async function fetchSmartCandidates(itemKo) {
+  const q = String(itemKo || '').trim() || '상품';
+  const list = [];
+  const seen = new Set();
+  const push = (c) => {
+    if (!c || !c.url) return;
+    if (seen.has(c.url)) return;
+    seen.add(c.url);
+    list.push(c);
+  };
+  /* ① 내장 실사(있으면) 바로 */
+  push(bundledCandidate(q));
+  /* ② 위키미디어 실사 */
+  let wiki = [];
+  try { wiki = await searchCommonsCandidates(q, Math.max(2, 6 - list.length)); } catch (e) { wiki = []; }
+  wiki.forEach(push);
+  /* ③ 4장이 안 되면 Pollinations AI(무료 · 키 0)로 채운다 */
+  if (list.length < 4) {
+    const need = Math.min(2, 4 - list.length);
+    for (let k = 0; k < need; k++) push(aiCandidate(q));
+  }
+  return list;
+}
+
+/* ══════════════════════════════════════════════════════════════════════
  * v3.7.5 · 캡틴 AI 통합 탭 3개
  *   line  = 💬 한 줄 제작 · 사진 찾기 (기본)
  *   blank = 🎨 무지틀 AI 배경 (commercial/blank-ai.js — 무지틀 고르면 자동으로 이 탭)

@@ -24,7 +24,7 @@ import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, setA4Split,
 import { STICKERS, STICKER_MAP, STICKER_TABS, STICKER_COLORS, drawStickerPreview, stickerHit, stickerBoxPx } from './stickers.js';
 import { isVipEntry } from './commercial/vip.js';
 import { initBlankAi } from './commercial/blank-ai.js';
-import { initAiAgent } from './commercial/ai-agent.js';
+import { initAiAgent, fetchSmartCandidates } from './commercial/ai-agent.js';
 
 const $ = (id) => document.getElementById(id);
 const clean = (s) => String(s || '').trim().replace(/\s+/g, ' ');
@@ -122,7 +122,7 @@ function defaultPeriod() {
   return `${md(a)} ~ ${md(b)}`;
 }
 function defaultStyle() {
-  const r = () => ({ size: 1, dx: 0, dy: 0 });
+  const r = () => ({ size: 1, dx: 0, dy: 0, rot: 0 });
   return { font: 'pretendard', badge: r(), item: r(), spec: r(), orig: r(), sale: r(), pct: r(), note: r() };
 }
 function ensurePopParts() {
@@ -281,6 +281,7 @@ function fillFields() {
   $('fOrig').value = p.orig ? String(p.orig) : '';
   $('fSale').value = p.sale ? String(p.sale) : '';
   $('fNote').value = p.note || '';
+  if ($('fBrand')) $('fBrand').value = state.name || '';
   if ($('fEvName')) $('fEvName').value = p.event.name || '';
   if ($('fEvWhen')) $('fEvWhen').value = p.event.when || '';
   if ($('fEvNote')) $('fEvNote').value = p.event.note || '';
@@ -342,7 +343,7 @@ function bindOnce() {
   });
   $('photoFile').addEventListener('change', (e) => {
     const f = e.target.files && e.target.files[0];
-    if (f) applyBlob(f, f.name.replace(/\.[a-z]+$/i, ''));
+    if (f) { closePhotoPopover(); applyBlob(f, f.name.replace(/\.[a-z]+$/i, '')); }
     e.target.value = '';
   });
   /* v3.7.5 — 이미지 URL 1줄 붙여넣기 → 적용 / 드래그 앤 드롭 존 */
@@ -390,6 +391,13 @@ function bindOnce() {
     }
   });
   $('btnPct').addEventListener('click', togglePct);
+  /* v3.7.6 — 마트명 입력칸(패널 3)과 POP 안 마트명 더블클릭 편집을 같은 함수로 연결 */
+  $('fBrand')?.addEventListener('input', (e) => {
+    const raw = clean(e.target.value).slice(0, 20);
+    if (raw.length < 2 || raw === state.name) return;
+    setMartName(raw, { from: 'field' });
+  });
+  $('fBrand')?.addEventListener('blur', (e) => { const v = $('fBrand'); if (v && clean(v.value).length < 2) v.value = state.name || ''; });
   $('btnBgBase')?.addEventListener('click', toggleBgBase);
   document.querySelectorAll('#bgStyleChips .chip-item').forEach((c) => {
     c.addEventListener('click', () => {
@@ -701,6 +709,8 @@ function toggleHandwrite() {
 
 function selectTemplate(id) {
   state.pop.templateId = id;
+  closePhotoPopover();
+  closeInlineEditor(false);
   const t = templateById(id);
   if (t && !isFrameTemplate(t)) { state.pop.photoOff = false; state.pop.handwrite = false; }
   /* 사진 칸 숨김이 꺼진 일반 프레임으로 갈 때는 손글씨 빈 용지도 함께 해제 */
@@ -1435,7 +1445,8 @@ function setDragLock(on) {
 
 function roleStyle() {
   ensurePopParts();
-  if (!state.pop.style[role]) state.pop.style[role] = { size: 1, dx: 0, dy: 0 };
+  if (!state.pop.style[role]) state.pop.style[role] = { size: 1, dx: 0, dy: 0, rot: 0 };
+  if (typeof state.pop.style[role].rot !== 'number') state.pop.style[role].rot = 0;
   return state.pop.style[role];
 }
 
@@ -1509,6 +1520,9 @@ function syncRoleControls() {
   if ($('sizeVal')) $('sizeVal').textContent = `${size}%`;
   if ($('dxVal')) $('dxVal').textContent = String(Math.round((st.dx || 0) * 100));
   if ($('dyVal')) $('dyVal').textContent = String(Math.round((st.dy || 0) * 100));
+  const rot = Math.round(Number(st.rot) || 0);
+  if ($('rotRange')) $('rotRange').value = String(Math.max(-180, Math.min(180, rot)));
+  if ($('rotVal')) $('rotVal').textContent = `${rot}°`;
   if ($('fontPick') && state.pop && state.pop.style) $('fontPick').value = state.pop.style.font || 'pretendard';
 }
 
@@ -1548,6 +1562,12 @@ function bindLayoutTools() {
     $('dyVal').textContent = e.target.value;
     renderPreview();
   });
+  $('rotRange')?.addEventListener('input', (e) => {
+    const st = roleStyle();
+    st.rot = Number(e.target.value) || 0;
+    if ($('rotVal')) $('rotVal').textContent = `${st.rot}°`;
+    renderPreview();
+  });
   document.querySelectorAll('[data-preset]').forEach((b) => {
     b.addEventListener('click', () => {
       const st = roleStyle();
@@ -1562,7 +1582,7 @@ function bindLayoutTools() {
     });
   });
   $('btnRoleReset')?.addEventListener('click', () => {
-    state.pop.style[role] = { size: 1, dx: 0, dy: 0 };
+    state.pop.style[role] = { size: 1, dx: 0, dy: 0, rot: 0 };
     syncRoleControls();
     renderPreview();
     toast('이 항목을 기본값으로 되돌렸습니다.');
@@ -1681,8 +1701,9 @@ function renderPreview() {
   if (!state.pop) return;
   cancelAnimationFrame(renderRaf);
   renderRaf = requestAnimationFrame(() => {
-    drawPop(canvas, popData(), state.photo.img);
+    drawPop(canvas, popData(), state.photo.img, { main: true });
     drawStickerOverlay();
+    syncEditOverlay();
     scheduleMeasure();
     if (state.bulk && state.bulk.rows.length) updateBulkQueueUi();
   });
@@ -1751,6 +1772,9 @@ function resetPop() {
   state.pop = makeDefaultPop(state.name);
   state.photo = keep;
   stkSel = null;
+  editSel = null;
+  closePhotoPopover();
+  closeInlineEditor(false);
   window.dispatchEvent(new CustomEvent('mps:pop-reset'));
   syncStickerUi();
   fillFields();
@@ -1896,15 +1920,29 @@ function renameMart() {
   if (v == null) return;
   const nm = clean(v).slice(0, 20);
   if (nm.length < 2) return toast('마트 이름은 2자 이상이어야 합니다.');
+  setMartName(nm);
+  log('SYS', `마트 이름 변경 → ${nm}`);
+  toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
+}
+
+/* v3.7.6 — 마트명 반영 공통 함수 (제목 클릭 · #fBrand 입력 · POP 안 마트명 더블클릭 공용) */
+function setMartName(name, opts = {}) {
+  const nm = clean(name).slice(0, 20);
+  if (nm.length < 2 || nm === state.name) {
+    if (nm === state.name && $('fBrand') && opts.from !== 'field') $('fBrand').value = nm;
+    return false;
+  }
   state.name = nm;
   if (state.mode === 'member' || state.mode === 'trial' || state.mode === 'guest' || state.mode === 'friend') {
     setSession({ mode: state.mode, name: nm, brn: state.brn || '', at: Date.now(), code: state.loginCode || '' }, state.mode === 'guest');
     rememberMart({ name: nm, brn: state.brn || '', mode: state.mode });
   }
   $('martLabel').textContent = nm;
+  if ($('fBrand') && opts.from !== 'field') $('fBrand').value = nm;
   renderTopRight();
-  log('SYS', `마트 이름 변경 → ${nm}`);
-  toast(`마트 이름을 '${nm}' 로 바꿨습니다.`);
+  renderDonateHub();
+  if (state.pop) { renderPreview(); refreshThumbs(); }
+  return true;
 }
 
 /* v3.3 — 구 승인 마트 로그인·비밀번호 찾기·가입 승인 요청 UI 는 삭제됐다. 승인 마트 입장은 commercial/vip.js (?vip=1) 하나로 통일. */
@@ -2814,6 +2852,7 @@ async function boot() {
 
   bindOnce();
   bindLayoutTools();
+  initCanvasEdit();   /* v3.7.6 — 캔버스 직접 편집(선택·이동·크기·회전·인라인 수정·사진 팝오버). 스티커 핸들러보다 먼저 등록 */
   initStickerUi();
   buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
@@ -3102,7 +3141,7 @@ function initStickerUi() {
   $('stkCopy')?.addEventListener('click', () => {
     const st = selectedSticker(); if (!st) return;
     const cp = { ...st, iid: newStickerIid(), x: Math.max(0.04, Math.min(0.96, st.x + 0.05)), y: Math.max(0.04, Math.min(0.96, st.y + 0.05)) };
-    popStickers().push(cp); stkSel = cp.iid;
+    popStickers().push(cp); stkSel = cp.iid; editSel = { kind: 'sticker', iid: cp.iid };
     syncStickerUi(); renderPreview(); refreshThumbs();
     window.dispatchEvent(new CustomEvent('mps:pop-changed'));
     toast('스티커를 복제했습니다.');
@@ -3124,14 +3163,14 @@ function initStickerUi() {
   $('stkDelete')?.addEventListener('click', () => {
     const st = selectedSticker(); if (!st) return;
     const i = popStickers().indexOf(st); if (i >= 0) popStickers().splice(i, 1);
-    stkSel = null; syncStickerUi(); renderPreview(); refreshThumbs();
+    stkSel = null; editSel = null; syncStickerUi(); renderPreview(); refreshThumbs();
     window.dispatchEvent(new CustomEvent('mps:pop-changed'));
     toast('스티커를 삭제했습니다.');
   });
   $('stkClear')?.addEventListener('click', () => {
     if (!state.pop) return;
     if (!popStickers().length) { toast('지울 스티커가 없습니다.'); return; }
-    state.pop.stickers = []; stkSel = null;
+    state.pop.stickers = []; stkSel = null; editSel = null;
     syncStickerUi(); renderPreview(); refreshThumbs();
     window.dispatchEvent(new CustomEvent('mps:pop-changed'));
     toast('스티커를 모두 지웠습니다.');
@@ -3187,6 +3226,7 @@ function addSticker(id, opts = {}) {
   };
   popStickers().push(st);
   stkSel = st.iid;
+  editSel = { kind: 'sticker', iid: st.iid };
   syncStickerUi();
   renderPreview();
   refreshThumbs();
@@ -3246,23 +3286,8 @@ function drawStickerOverlay() {
   const ctx = ov.getContext('2d');
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.clearRect(0, 0, W, H);
-  const sel = selectedSticker();
-  if (!sel) return;
-  const b = stickerBoxPx(sel, W, H);
-  ctx.save();
-  ctx.translate(b.cx, b.cy); ctx.rotate(b.rot);
-  ctx.strokeStyle = 'rgba(225,29,46,.95)';
-  ctx.lineWidth = Math.max(4, W * 0.004);
-  ctx.setLineDash([Math.max(12, W * 0.018), Math.max(8, W * 0.012)]);
-  ctx.strokeRect(-b.w / 2 - 10, -b.h / 2 - 10, b.w + 20, b.h + 20);
-  ctx.setLineDash([]);
-  ctx.fillStyle = '#FFFFFF'; ctx.strokeStyle = '#E11D2E'; ctx.lineWidth = Math.max(3, W * 0.003);
-  [[-1, -1], [1, -1], [-1, 1], [1, 1]].forEach(([sx, sy]) => {
-    ctx.beginPath();
-    ctx.arc(sx * (b.w / 2 + 10), sy * (b.h / 2 + 10), Math.max(8, W * 0.008), 0, Math.PI * 2);
-    ctx.fill(); ctx.stroke();
-  });
-  ctx.restore();
+  /* v3.7.6 — 선택 테두리·손잡이는 투명 DOM 오버레이(#popEditOverlay)가 그린다.
+     이 캔버스에는 아무것도 그리지 않는다 (저장 이미지·A4 인쇄에 섞일 여지 0). */
 }
 
 function canvasPoint(e) {
@@ -3301,12 +3326,13 @@ function bindStickerCanvas() {
     const p = canvasPoint(e);
     const hit = hitStickerAt(p.x, p.y);
     if (!hit) {
-      if (stkSel && dragLock) { stkSel = null; syncStickerUi(); }
+      if (stkSel && dragLock) { stkSel = null; if (editSel && editSel.kind === 'sticker') editSel = null; syncStickerUi(); }
       return;
     }
     e.stopImmediatePropagation();
     e.preventDefault();
     stkSel = hit.iid;
+    editSel = { kind: 'sticker', iid: hit.iid };
     stkDrag = { iid: hit.iid, sx: e.clientX, sy: e.clientY, ox: hit.x, oy: hit.y, rw: p.rw, rh: p.rh, moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
     canvas.classList.add('dragging');
@@ -3332,10 +3358,551 @@ function bindStickerCanvas() {
     const moved = stkDrag.moved;
     stkDrag = null;
     canvas.classList.remove('dragging');
-    if (moved) { window.dispatchEvent(new CustomEvent('mps:pop-changed')); refreshThumbs(); }
+    if (moved) { window.dispatchEvent(new CustomEvent('mps:pop-changed')); refreshThumbs(); syncEditOverlay(); }
   };
   canvas.addEventListener('pointerup', endStkDrag);
   canvas.addEventListener('pointercancel', endStkDrag);
+}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.6 · 캔버스 직접 편집 (캔바급) — 선택 테두리 · 이동 · 크기(↘) · 회전(↻) · 인라인 수정
+ *   · 캔버스(#popCanvas)에는 저장·A4용 그림만 그리고, 선택 테두리·손잡이는 그 위에 겹친
+ *     투명 DOM 오버레이(#popEditOverlay)로만 그린다 → 저장 JPEG·A4 인쇄에 절대 찍히지 않는다.
+ *   · PC(mouse): 🔒 위치 고정과 무관하게 바로 클릭 선택 + 본체 드래그.
+ *   · 모바일(touch): 손가락 스크롤 보호 유지 — 탭으로 선택, 선택 후 손잡이(↘·↻) 드래그 가능.
+ *   · 글자 더블클릭 또는 ✏️ 수정 버튼 → 그 글자 위 인라인 입력창(Enter 반영 · Esc 취소).
+ *   · 상품 사진 클릭 → ✨ AI 추천 사진 즉시 교체 팝오버(#popPhotoPopover).
+ * ══════════════════════════════════════════════════════════════════════ */
+const EDIT_ROLE_LABEL = { brand: '마트명', badge: '매장 배지', item: '상품명', spec: '규격·원산지', orig: '정상가', sale: '할인가', note: '한 줄 문구', period: '판매 기간' };
+const EDIT_ROLE_MAX = { brand: 20, badge: 24, item: 18, spec: 26, orig: 8, sale: 8, note: 30, period: 24 };
+let editSel = null;      /* null | { kind:'sticker', iid } | { kind:'role', role } */
+let editDrag = null;     /* { type:'move'|'size'|'rotate', ... } */
+let editDown = null;     /* 캔버스 pointerdown 기록 — 드래그 뒤 click 오해 방지 */
+let editInline = null;   /* { role, prev, done } */
+let ppOpen = false;      /* 사진 교체 팝오버 열림 */
+let ppSeq = 0;           /* 후보 요청 순번 */
+let ppAnchor = null;     /* 팝오버가 붙은 사진 사각형(캔버스 좌표) */
+
+function popMeta() {
+  try { const m = window.__POP_META; return (m && m.roles) ? m : null; } catch (e) { return null; }
+}
+
+function hitRoleAtPt(px, py) {
+  const m = popMeta();
+  if (!m) return '';
+  let best = '', bestArea = Infinity;
+  Object.keys(m.roles).forEach((r) => {
+    const b = m.roles[r];
+    if (!b) return;
+    const pad = 10;
+    if (px < b.l - pad || px > b.r + pad || py < b.t - pad || py > b.b + pad) return;
+    const area = Math.max(1, (b.r - b.l) * (b.b - b.t));
+    if (area < bestArea) { bestArea = area; best = r; }
+  });
+  return best;
+}
+
+function hitPhotoRect(px, py) {
+  const m = popMeta();
+  if (!m || !Array.isArray(m.photos)) return null;
+  for (let i = m.photos.length - 1; i >= 0; i--) {
+    const p = m.photos[i];
+    if (p && px >= p.x && px <= p.x + p.w && py >= p.y && py <= p.y + p.h) return p;
+  }
+  return null;
+}
+
+function canvasPtAt(clientX, clientY) {
+  const r = canvas.getBoundingClientRect();
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  return { x: ((clientX - r.left) / (r.width || 1)) * W, y: ((clientY - r.top) / (r.height || 1)) * H, r: r, W: W, H: H };
+}
+
+function selectRoleForStyle(r) {
+  role = r;
+  document.querySelectorAll('#roleChips .chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === r));
+  syncRoleControls();
+}
+
+function setEditSel(sel) {
+  editSel = sel || null;
+  if (editSel && editSel.kind === 'sticker') {
+    if (stkSel !== editSel.iid) { stkSel = editSel.iid; syncStickerUi(); }
+  } else if (editSel && editSel.kind === 'role') {
+    if (stkSel) { stkSel = null; syncStickerUi(); }
+    selectRoleForStyle(editSel.role);
+  } else if (stkSel) {
+    stkSel = null; syncStickerUi();
+  }
+  syncEditOverlay();
+}
+
+/* 선택 테두리·손잡이를 선택 대상 위에 1:1로 배치 (DOM 오버레이 · 캔버스에 안 그림) */
+function syncEditOverlay() {
+  const ov = $('popEditOverlay');
+  const box = $('popSelBox');
+  if (!ov || !box || !canvas) return;
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  ov.style.aspectRatio = `${W} / ${H}`;
+  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; return; }
+  let l = 0, t = 0, w = 0, h = 0, rotDeg = 0;
+  if (editSel.kind === 'sticker') {
+    const st = popStickers().find((x) => x.iid === editSel.iid);
+    if (!st) { editSel = null; box.hidden = true; return; }
+    const b = stickerBoxPx(st, W, H);
+    const pd = 12;
+    l = b.cx - b.w / 2 - pd; t = b.cy - b.h / 2 - pd;
+    w = b.w + pd * 2; h = b.h + pd * 2;
+    rotDeg = Number(st.rot) || 0;
+    const def = STICKER_MAP[st.id];
+    if ($('peSelTag')) $('peSelTag').textContent = `🎨 ${def ? def.name : st.id} · ${Math.round(rotDeg)}°`;
+  } else {
+    const m = popMeta();
+    const b = m && m.roles ? m.roles[editSel.role] : null;
+    if (!b) { box.hidden = true; return; }
+    const pd = 8;
+    l = b.l - pd; t = b.t - pd; w = (b.r - b.l) + pd * 2; h = (b.b - b.t) + pd * 2;
+    if ($('peEditBtn')) $('peEditBtn').textContent = `✏️ ${EDIT_ROLE_LABEL[editSel.role] || '글자'} 수정`;
+  }
+  w = Math.max(w, W * 0.04); h = Math.max(h, H * 0.03);
+  box.hidden = false;
+  box.classList.toggle('role', editSel.kind === 'role');
+  box.classList.toggle('sticker', editSel.kind === 'sticker');
+  box.style.left = `${(l / W) * 100}%`;
+  box.style.top = `${(t / H) * 100}%`;
+  box.style.width = `${(w / W) * 100}%`;
+  box.style.height = `${(h / H) * 100}%`;
+  box.style.transform = rotDeg ? `rotate(${rotDeg}deg)` : '';
+}
+
+function roleValue(r) {
+  if (r === 'brand') return state.name || '';
+  if (r === 'orig' || r === 'sale') { const v = Number(state.pop[r]) || 0; return v ? String(v) : ''; }
+  return state.pop[r] || '';
+}
+
+/* 인라인 직접 수정 — 그 글자 위에 입력창을 띄운다 */
+function openInlineEditor(r) {
+  if (!state.pop || !EDIT_ROLE_LABEL[r]) return;
+  const ed = $('popInlineEditor'), inp = $('popInlineInput');
+  if (!ed || !inp) return;
+  closePhotoPopover();
+  const m = popMeta();
+  const b = m && m.roles ? m.roles[r] : null;
+  const cr = canvas.getBoundingClientRect();
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  let left = cr.left + 12, top = cr.top + 12, width = 240, height = 42;
+  if (b) {
+    left = cr.left + (b.l / W) * cr.width;
+    top = cr.top + (b.t / H) * cr.height;
+    width = Math.max(170, ((b.r - b.l) / W) * cr.width + 30);
+    height = Math.max(36, Math.min(74, ((b.b - b.t) / H) * cr.height + 14));
+  }
+  width = Math.min(width, window.innerWidth - 16);
+  left = Math.max(8, Math.min(window.innerWidth - width - 8, left));
+  top = Math.max(8, Math.min(window.innerHeight - height - 46, top));
+  ed.style.left = `${Math.round(left)}px`;
+  ed.style.top = `${Math.round(top)}px`;
+  ed.style.width = `${Math.round(width)}px`;
+  inp.style.height = `${Math.round(height)}px`;
+  inp.style.fontSize = `${Math.max(15, Math.min(34, Math.round(height * 0.5)))}px`;
+  inp.maxLength = EDIT_ROLE_MAX[r] || 24;
+  inp.value = roleValue(r);
+  editInline = { role: r, prev: inp.value, done: false };
+  ed.classList.add('on');
+  try { inp.focus(); inp.select(); } catch (e) { /* 무시 */ }
+}
+
+function applyInlineValue(r, val) {
+  if (!state.pop) return;
+  const v = String(val == null ? '' : val);
+  if (r === 'brand') {
+    const nm = clean(v).slice(0, 20);
+    if (nm.length < 2) { toast('마트 이름은 2자 이상이어야 합니다.'); return; }
+    if (setMartName(nm)) { fillFields(); renderPreview(); refreshThumbs(); window.dispatchEvent(new CustomEvent('mps:pop-changed')); }
+    return;
+  }
+  if (r === 'orig' || r === 'sale') {
+    const d = digits(v).slice(0, 8);
+    state.pop[r] = d ? Number(d) : 0;
+  } else {
+    state.pop[r] = v.replace(/\s+/g, ' ').trim().slice(0, EDIT_ROLE_MAX[r] || 24);
+  }
+  rememberItem({ name: state.pop.item, spec: state.pop.spec, orig: state.pop.orig, sale: state.pop.sale });
+  syncStudioEditToRow(r);
+  fillFields();
+  renderPreview();
+  refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+}
+
+function closeInlineEditor(commit) {
+  if (!editInline) return;
+  const cur = editInline;
+  editInline = null;
+  const ed = $('popInlineEditor'), inp = $('popInlineInput');
+  const val = inp ? inp.value : '';
+  if (ed) ed.classList.remove('on');
+  try { if (inp && document.activeElement === inp) inp.blur(); } catch (e) { /* 무시 */ }
+  if (commit && !cur.done) { cur.done = true; applyInlineValue(cur.role, val); }
+}
+
+/* ── 사진 교체 팝오버 ── */
+function pppPosition(anchor) {
+  const pop = $('popPhotoPopover');
+  if (!pop || pop.hidden) return;
+  const cr = canvas.getBoundingClientRect();
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  const pr = anchor || (popMeta() && popMeta().photos && popMeta().photos[0]) || null;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const pw = pop.offsetWidth || 340, ph = pop.offsetHeight || 230;
+  let left = vw - pw - 16, top = 110;
+  if (pr) {
+    const l = cr.left + (pr.x / W) * cr.width;
+    const r = cr.left + ((pr.x + pr.w) / W) * cr.width;
+    const t = cr.top + (pr.y / H) * cr.height;
+    const b = cr.top + ((pr.y + pr.h) / H) * cr.height;
+    if (r + 12 + pw <= vw - 8) { left = r + 12; top = Math.max(8, Math.min(vh - ph - 8, t + 8)); }
+    else if (l - 12 - pw >= 8) { left = l - 12 - pw; top = Math.max(8, Math.min(vh - ph - 8, t + 8)); }
+    else { left = Math.max(8, Math.min(vw - pw - 8, l)); top = (b + 12 + ph <= vh - 8) ? b + 12 : Math.max(8, t - 12 - ph); }
+  }
+  left = Math.max(8, Math.min(vw - pw - 8, left));
+  top = Math.max(8, Math.min(vh - ph - 8, top));
+  pop.style.left = `${Math.round(left)}px`;
+  pop.style.top = `${Math.round(top)}px`;
+}
+
+function closePhotoPopover() {
+  if (!ppOpen) return;
+  ppOpen = false; ppSeq++;
+  const pop = $('popPhotoPopover');
+  if (pop) pop.hidden = true;
+}
+
+function renderPopCandidates(list) {
+  const grid = $('pppGrid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const SRC = { bundled: '내장 실사', wikimedia: '위키미디어', ai: 'AI 생성' };
+  list.forEach((c, idx) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'ppp-card'; b.dataset.idx = String(idx); b.dataset.src = c.source || '';
+    b.title = `${c.title || '사진'} — 눌러서 POP 사진으로`;
+    const im = document.createElement('img');
+    im.src = c.thumb || c.url; im.alt = c.title || '추천 사진'; im.loading = 'eager'; im.referrerPolicy = 'no-referrer';
+    im.addEventListener('error', () => {
+      if (!im.parentNode) return;
+      const ph = document.createElement('div'); ph.className = 'ppp-ph'; ph.textContent = '⚠ 불러오기 실패';
+      im.parentNode.replaceChild(ph, im);
+    });
+    b.appendChild(im);
+    const sp = document.createElement('span'); sp.className = 'src ' + (c.source || ''); sp.textContent = SRC[c.source] || '사진';
+    b.appendChild(sp);
+    const t = document.createElement('b'); t.textContent = c.title || '사진';
+    b.appendChild(t);
+    b.addEventListener('click', async () => {
+      const ok = await applyCandidate(c);
+      if (!ok) return;
+      grid.querySelectorAll('.ppp-card').forEach((x) => x.classList.toggle('on', x === b));
+      if ($('pppStatus')) $('pppStatus').textContent = `✔ 적용됨 · ${c.title || '사진'}`;
+    });
+    grid.appendChild(b);
+  });
+}
+
+async function fetchPopCandidates() {
+  if (!state.pop) return;
+  const seq = ++ppSeq;
+  const grid = $('pppGrid'), status = $('pppStatus');
+  const q = clean(state.pop.item) || '상품';
+  if (grid) grid.innerHTML = '';
+  if ($('pppItem')) $('pppItem').textContent = q;
+  if ($('pppGoogleLink')) $('pppGoogleLink').href = googleImagesUrl(q);
+  if (status) status.textContent = `「${q}」 사진을 찾는 중…`;
+  let list = [];
+  try { list = await fetchSmartCandidates(q); } catch (e) { list = []; }
+  if (seq !== ppSeq || !ppOpen) return;
+  if (!list.length) {
+    if (status) status.textContent = '추천 사진을 찾지 못했습니다. 📁 내 사진 올리기 · 📋 Ctrl+V · 🔎 구글 더 찾기를 써 보세요.';
+    pppPosition(ppAnchor);
+    return;
+  }
+  renderPopCandidates(list);
+  if (status) status.textContent = `${list.length}장 · 누르면 바로 POP 사진으로 교체됩니다.`;
+  pppPosition(ppAnchor);
+}
+
+function openPhotoPopover(rect) {
+  const pop = $('popPhotoPopover');
+  if (!pop || !state.pop) return;
+  ppAnchor = rect || null;
+  ppOpen = true;
+  pop.hidden = false;
+  pppPosition(ppAnchor);
+  fetchPopCandidates();
+}
+
+/* ── 캔버스 포인터 — 선택·이동·크기·회전 ── */
+function onCanvasPointerDownCapture(e) {
+  if (state.screen !== 'studio' || !state.pop) return;
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  const p = canvasPtAt(e.clientX, e.clientY);
+  /* 1) 스티커 — 기존 스티커 핸들러(bindStickerCanvas)가 이어서 선택·드래그를 맡는다 */
+  const stk = hitStickerAt(p.x, p.y);
+  if (stk) {
+    editDown = { x: e.clientX, y: e.clientY, t: Date.now() };
+    closePhotoPopover();
+    if (!(editSel && editSel.kind === 'sticker' && editSel.iid === stk.iid)) {
+      editSel = { kind: 'sticker', iid: stk.iid };
+      syncEditOverlay();
+    }
+    return;   /* stopPropagation 안 함 — 스티커 핸들러가 선택·드래그를 이어받는다 */
+  }
+  /* 2) 글자 역할 — 클릭 선택. PC(mouse)는 🔒 위치 고정이어도 바로 끌어 옮긴다 */
+  const rh = hitRoleAtPt(p.x, p.y);
+  if (rh) {
+    editDown = { x: e.clientX, y: e.clientY, t: Date.now(), role: rh };
+    closePhotoPopover();
+    if (!editSel || editSel.kind !== 'role' || editSel.role !== rh) setEditSel({ kind: 'role', role: rh });
+    else selectRoleForStyle(rh);
+    if (e.pointerType === 'mouse') {
+      const st = roleStyle();
+      editDrag = { type: 'move', kind: 'role', role: rh, sx: e.clientX, sy: e.clientY, sdx: st.dx || 0, sdy: st.dy || 0,
+                   w: p.r.width || 1, h: p.r.height || 1, moved: false };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      canvas.classList.add('dragging');
+      e.stopImmediatePropagation();
+      e.preventDefault();
+    }
+    /* 터치: 손가락 스크롤 보호 유지 — 탭으로 선택만. 🔓 드래그 이동을 켰으면 기존 핸들러가 이동을 맡는다 */
+    return;
+  }
+  /* 3) 사진·빈 배경 — click 핸들러에서 판단 */
+  editDown = { x: e.clientX, y: e.clientY, t: Date.now() };
+}
+
+function onCanvasClick(e) {
+  if (state.screen !== 'studio' || !state.pop) return;
+  if (editDown && (Math.abs(e.clientX - editDown.x) > 6 || Math.abs(e.clientY - editDown.y) > 6)) return; /* 드래그 뒤 click 무시 */
+  const p = canvasPtAt(e.clientX, e.clientY);
+  if (hitStickerAt(p.x, p.y)) return;
+  if (hitRoleAtPt(p.x, p.y)) return;   /* 글자 클릭은 선택만 (더블클릭은 dblclick 이 인라인 편집) */
+  const ph = hitPhotoRect(p.x, p.y);
+  if (ph) {
+    if (editSel || stkSel) setEditSel(null);
+    openPhotoPopover(ph);
+    return;
+  }
+  closePhotoPopover();
+  if (editSel || stkSel) setEditSel(null);
+}
+
+function onCanvasDblClick(e) {
+  if (state.screen !== 'studio' || !state.pop) return;
+  const p = canvasPtAt(e.clientX, e.clientY);
+  if (hitStickerAt(p.x, p.y)) return;
+  const rh = hitRoleAtPt(p.x, p.y);
+  if (!rh) return;
+  e.preventDefault();
+  if (!editSel || editSel.kind !== 'role' || editSel.role !== rh) setEditSel({ kind: 'role', role: rh });
+  openInlineEditor(rh);
+}
+
+function editCenterClient() {
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  const cr = canvas.getBoundingClientRect();
+  if (editDrag && editDrag.kind === 'sticker') {
+    const st = popStickers().find((x) => x.iid === editDrag.iid);
+    if (!st) return null;
+    const b = stickerBoxPx(st, W, H);
+    return { x: cr.left + (b.cx / W) * cr.width, y: cr.top + (b.cy / H) * cr.height };
+  }
+  const m = popMeta();
+  const b = m && m.roles ? m.roles[editDrag.role] : null;
+  if (!b) return null;
+  return { x: cr.left + (((b.l + b.r) / 2) / W) * cr.width, y: cr.top + (((b.t + b.b) / 2) / H) * cr.height };
+}
+
+function onEditPointerMove(e) {
+  if (!editDrag) {
+    if (e.pointerType === 'mouse' && e.target === canvas) updateEditHoverCursor(e);
+    return;
+  }
+  if (e.cancelable) e.preventDefault();
+  if (Math.abs(e.clientX - editDrag.sx) + Math.abs(e.clientY - editDrag.sy) > 2) editDrag.moved = true;
+  if (editDrag.type === 'move') {
+    if (editDrag.kind === 'role') {
+      const st = (state.pop.style[editDrag.role] || (state.pop.style[editDrag.role] = { size: 1, dx: 0, dy: 0, rot: 0 }));
+      st.dx = Math.max(-0.25, Math.min(0.25, editDrag.sdx + (e.clientX - editDrag.sx) / (editDrag.w || 1)));
+      st.dy = Math.max(-0.25, Math.min(0.25, editDrag.sdy + (e.clientY - editDrag.sy) / (editDrag.h || 1)));
+      syncRoleControls();
+      renderPreview();
+    }
+  } else if (editDrag.type === 'size') {
+    const c = editCenterClient();
+    if (!c) return;
+    const d = Math.max(8, Math.hypot(e.clientX - c.x, e.clientY - c.y));
+    const ratio = d / (editDrag.d0 || 1);
+    if (editDrag.kind === 'sticker') {
+      const st = popStickers().find((x) => x.iid === editDrag.iid); if (!st) return;
+      st.size = Math.max(80, Math.min(520, Math.round((editDrag.startSize * ratio) / 10) * 10));
+      if ($('stkSize')) $('stkSize').value = String(st.size);
+      if ($('stkSizeVal')) $('stkSizeVal').textContent = String(st.size);
+      renderPreview();
+    } else {
+      const st = (state.pop.style[editDrag.role] || (state.pop.style[editDrag.role] = { size: 1, dx: 0, dy: 0, rot: 0 }));
+      st.size = Math.max(0.6, Math.min(1.8, Math.round(editDrag.startSize * ratio * 20) / 20));
+      syncRoleControls();
+      renderPreview();
+    }
+  } else if (editDrag.type === 'rotate') {
+    const ang = Math.atan2(e.clientY - editDrag.cy, e.clientX - editDrag.cx) * 180 / Math.PI;
+    let r = editDrag.startRot + (ang - editDrag.a0);
+    while (r > 180) r -= 360;
+    while (r < -180) r += 360;
+    if (Math.abs(r) <= 3) r = 0;   /* ±3° 이내는 0° 자석 스냅 */
+    r = Math.round(r);
+    if (editDrag.kind === 'sticker') {
+      const st = popStickers().find((x) => x.iid === editDrag.iid); if (!st) return;
+      st.rot = r;
+      if ($('stkRot')) $('stkRot').value = String(r);
+      if ($('stkRotVal')) $('stkRotVal').textContent = `${r}°`;
+      renderPreview();
+    } else {
+      const st = (state.pop.style[editDrag.role] || (state.pop.style[editDrag.role] = { size: 1, dx: 0, dy: 0, rot: 0 }));
+      st.rot = r;
+      if ($('rotRange')) $('rotRange').value = String(r);
+      if ($('rotVal')) $('rotVal').textContent = `${r}°`;
+      renderPreview();
+    }
+  }
+}
+
+function onEditPointerUp(e) {
+  if (!editDrag) return;
+  const d = editDrag;
+  editDrag = null;
+  canvas.classList.remove('dragging');
+  try { if (canvas.hasPointerCapture && canvas.hasPointerCapture(e.pointerId)) canvas.releasePointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+  if (d.moved) {
+    refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  }
+  syncEditOverlay();
+  if (d.moved) editDown = null;   /* 드래그 직후 click 오해 방지 */
+}
+
+function updateEditHoverCursor(e) {
+  if (!canvas) return;
+  const p = canvasPtAt(e.clientX, e.clientY);
+  const hot = !!(hitStickerAt(p.x, p.y) || hitRoleAtPt(p.x, p.y) || hitPhotoRect(p.x, p.y));
+  canvas.classList.toggle('edit-pointer', hot);
+}
+
+function bindEditHandles() {
+  const startHandle = (el, type) => {
+    if (!el) return;
+    el.addEventListener('pointerdown', (e) => {
+      if (!editSel || state.screen !== 'studio' || !state.pop) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      closePhotoPopover();
+      const W = canvas.width || 1200, H = canvas.height || 1600;
+      const cr = canvas.getBoundingClientRect();
+      let cx, cy, startSize, startRot;
+      if (editSel.kind === 'sticker') {
+        const st = popStickers().find((x) => x.iid === editSel.iid); if (!st) return;
+        const b = stickerBoxPx(st, W, H);
+        cx = cr.left + (b.cx / W) * cr.width; cy = cr.top + (b.cy / H) * cr.height;
+        startSize = Number(st.size) || 220; startRot = Number(st.rot) || 0;
+      } else {
+        const st = (state.pop.style[editSel.role] || (state.pop.style[editSel.role] = { size: 1, dx: 0, dy: 0, rot: 0 }));
+        const m = popMeta(); const b = m && m.roles ? m.roles[editSel.role] : null; if (!b) return;
+        cx = cr.left + (((b.l + b.r) / 2) / W) * cr.width; cy = cr.top + (((b.t + b.b) / 2) / H) * cr.height;
+        startSize = Number(st.size) || 1; startRot = Number(st.rot) || 0;
+      }
+      const dx = e.clientX - cx, dy = e.clientY - cy;
+      const d0 = Math.max(10, Math.hypot(dx, dy));
+      const a0 = Math.atan2(dy, dx) * 180 / Math.PI;
+      editDrag = { type: type, kind: editSel.kind, role: editSel.kind === 'role' ? editSel.role : '', iid: editSel.kind === 'sticker' ? editSel.iid : '',
+                   cx: cx, cy: cy, d0: d0, a0: a0, startSize: startSize, startRot: startRot, sx: e.clientX, sy: e.clientY, moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    });
+  };
+  startHandle($('peRotHandle'), 'rotate');
+  startHandle($('peSizeHandle'), 'size');
+  $('peEditBtn')?.addEventListener('click', (e) => {
+    e.preventDefault(); e.stopPropagation();
+    if (editSel && editSel.kind === 'role') openInlineEditor(editSel.role);
+  });
+}
+
+function onEditGlobalKeydown(e) {
+  if (state.screen !== 'studio' || !state.pop) return;
+  const ae = document.activeElement;
+  const tag = ae ? ae.tagName : '';
+  const itype = ae ? String(ae.type || '') : '';
+  const typing = !!(ae && (tag === 'TEXTAREA' || tag === 'SELECT' || ae.isContentEditable || (tag === 'INPUT' && !['range', 'checkbox', 'radio', 'button', 'file', 'submit'].includes(itype))));
+  if (typing) return;
+  if (e.key === 'Escape') {
+    if (editInline) { closeInlineEditor(false); return; }
+    if (ppOpen) { closePhotoPopover(); return; }
+    if (editSel || stkSel) { setEditSel(null); e.preventDefault(); }
+    return;
+  }
+  if (e.key === 'Delete' || e.key === 'Backspace') {
+    if (editSel && editSel.kind === 'sticker') {
+      const st = popStickers().find((x) => x.iid === editSel.iid);
+      if (!st) return;
+      e.preventDefault();
+      const i = popStickers().indexOf(st); if (i >= 0) popStickers().splice(i, 1);
+      stkSel = null; editSel = null;
+      syncStickerUi(); renderPreview(); refreshThumbs();
+      window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+      toast('스티커를 삭제했습니다.');
+    }
+  }
+}
+
+function onDocPointerDownOutside(e) {
+  if (state.screen !== 'studio') return;
+  const tgt = e.target;
+  const inside = (sel) => !!(tgt && tgt.closest && tgt.closest(sel));
+  if (editInline && !inside('#popInlineEditor') && !inside('#peEditBtn')) closeInlineEditor(true);
+  if (ppOpen && !inside('#popPhotoPopover') && tgt !== canvas) closePhotoPopover();
+}
+
+function initCanvasEdit() {
+  if (!canvas) return;
+  canvas.addEventListener('pointerdown', onCanvasPointerDownCapture, true);
+  canvas.addEventListener('click', onCanvasClick);
+  canvas.addEventListener('dblclick', onCanvasDblClick);
+  window.addEventListener('pointermove', onEditPointerMove, { passive: false });
+  window.addEventListener('pointerup', onEditPointerUp);
+  window.addEventListener('pointercancel', onEditPointerUp);
+  document.addEventListener('keydown', onEditGlobalKeydown);
+  document.addEventListener('pointerdown', onDocPointerDownOutside, true);
+  bindEditHandles();
+  const inp = $('popInlineInput');
+  if (inp) {
+    inp.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') { e.preventDefault(); closeInlineEditor(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); closeInlineEditor(false); }
+      else if (e.key === 'Tab') { e.preventDefault(); closeInlineEditor(true); }
+      e.stopPropagation();
+    });
+    inp.addEventListener('blur', () => { if (editInline) closeInlineEditor(true); });
+  }
+  $('pppClose')?.addEventListener('click', (e) => { e.preventDefault(); closePhotoPopover(); });
+  $('pppAiBtn')?.addEventListener('click', () => { fetchPopCandidates(); });
+  $('pppUploadBtn')?.addEventListener('click', () => { const pf = $('photoFile'); if (pf) pf.click(); });
+  $('pppPasteBtn')?.addEventListener('click', () => {
+    const s = $('pppStatus');
+    if (s) s.textContent = '이미지를 복사한 뒤 이 화면에서 Ctrl+V(휴대폰은 길게 눌러 붙여넣기)를 누르면 바로 POP 사진이 됩니다.';
+    toast('Ctrl+V 로 사진을 붙여넣으세요.');
+  });
+  window.addEventListener('scroll', () => { if (ppOpen) pppPosition(ppAnchor); }, { passive: true, capture: true });
+  window.addEventListener('resize', () => { if (ppOpen) pppPosition(ppAnchor); syncEditOverlay(); });
 }
 
 /* ═══════════════════════════════════════════════════════════════════════
@@ -3411,7 +3978,7 @@ function agentRemoveSticker(id) {
   for (let i = list.length - 1; i >= 0; i--) { if (list[i].id === id) { idx = i; break; } }
   if (idx < 0) return false;
   const [removed] = list.splice(idx, 1);
-  if (stkSel === removed.iid) stkSel = null;
+  if (stkSel === removed.iid) { stkSel = null; if (editSel && editSel.kind === 'sticker') editSel = null; }
   syncStickerUi(); renderPreview(); refreshThumbs();
   window.dispatchEvent(new CustomEvent('mps:pop-changed'));
   return true;
@@ -3549,7 +4116,7 @@ async function agentUndo() {
 async function agentRestore(snap) {
   if (!snap || !snap.pop) return false;
   state.pop = JSON.parse(JSON.stringify(snap.pop));
-  ensurePopParts(); stkSel = null; syncStickerUi();
+  ensurePopParts(); stkSel = null; editSel = null; syncStickerUi();
   if (Array.isArray(snap.bulkRows)) {
     const hadItems = (state.bulk.items || []).length > 0 || !!state.bulk.runOpts;
     state.bulk.rows = JSON.parse(JSON.stringify(snap.bulkRows));
@@ -3630,8 +4197,8 @@ window.__mpstudio = {
   /* v3 — 스티커 · 틀 분류 · 상용화 게이트 (검수·자동화용) */
   stickers: () => (state.pop && Array.isArray(state.pop.stickers) ? JSON.parse(JSON.stringify(state.pop.stickers)) : []),
   addSticker: (id, opts) => addSticker(id, Object.assign({ silent: true }, opts || {})),
-  selectSticker: (iid) => { stkSel = iid || null; syncStickerUi(); renderPreview(); return true; },
-  clearStickers: () => { if (state.pop) { state.pop.stickers = []; stkSel = null; syncStickerUi(); renderPreview(); refreshThumbs(); } return true; },
+  selectSticker: (iid) => { stkSel = iid || null; editSel = iid ? { kind: 'sticker', iid: iid } : null; syncStickerUi(); renderPreview(); return true; },
+  clearStickers: () => { if (state.pop) { state.pop.stickers = []; stkSel = null; editSel = null; syncStickerUi(); renderPreview(); refreshThumbs(); } return true; },
   setTemplate: (id) => { if (!state.pop) return false; selectTemplate(id); return true; },
   setTplCat: (cat) => { setTplCat(cat); return tplCat; },
   setTplMonth: (m) => { setTplMonth(m); return tplMonth; },
@@ -3663,6 +4230,13 @@ window.__mpstudio = {
   applyPhotoUrl,
   applyCandidate,
   photoInfo: () => ({ url: state.photo.url || '', label: state.photo.label || '', kind: state.photo.kind || '' }),
+  /* v3.7.6 — 캔버스 직접 편집 검수용 읽기 전용 조회 */
+  editInfo: () => ({
+    sel: editSel ? { kind: editSel.kind, role: editSel.role || '', iid: editSel.iid || '' } : null,
+    inline: editInline ? { role: editInline.role } : null,
+    popover: ppOpen,
+    meta: (function () { try { return JSON.parse(JSON.stringify(window.__POP_META || null)); } catch (e) { return null; } })(),
+  }),
   isVip: () => !!state.vip,
   agent: {
     patchPop: agentPatchPop,

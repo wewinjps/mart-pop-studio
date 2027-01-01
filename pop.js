@@ -26,8 +26,145 @@ export const TEXT_KINDS = ['tred', 'tyellow', 'tink', 'tstrike', 'tbadge'];
 export function isTextKind(kind) { return TEXT_KINDS.includes(kind); }
 
 /* 글자 역할별 크기·위치 상태 (setFont가 현재 역할 배율을 곱한다) */
-let CUR = { scale: 1, font: BASE_FONT };
+let CUR = { scale: 1, font: BASE_FONT, role: '' };
 let BOUNDS = { w: 1200, h: 1600 };
+
+/* ── v3.7.6 · 캔버스 직접 편집용 히트박스 기록 ──
+   drawPop 이 그리는 동안 fillText/strokeText 를 감싸 실제 글자 외곽(변환·회전 포함)을 역할별로 모으고,
+   withRole 밖에서 그려지는 마트명(brand)·판매기간(period)도 역할로 잡아 준다.
+   · ACTIVE_META  : 지금 패스가 기록 중인 메타 { roles:{역할:{l,t,r,b}}, photos:[{x,y,w,h}], W, H, mart }
+   · ROLE_PIVOTS  : 회전이 있는 역할의 피벗(중심) — 1차 패스에서 잰 중심, 기본 null(회전 없음)
+   · POP_STYLE    : 지금 그리는 POP 의 스타일(역할 밖 글자에 역할 스타일을 직접 적용할 때 쓴다) */
+let ACTIVE_META = null;
+let ROLE_PIVOTS = null;
+let POP_STYLE = null;
+
+/* 회전(rot)이 하나라도 켜져 있는지 — 켜져 있으면 2패스로 그린다 */
+export function roleHasRot(s) {
+  const st = s && s.style;
+  if (!st) return false;
+  return ['brand', 'badge', 'item', 'spec', 'orig', 'sale', 'note', 'period', 'pct'].some((k) => st[k] && Math.abs(Number(st[k].rot) || 0) > 0.01);
+}
+
+function fontPx(font) {
+  const m = /(\d+(?:\.\d+)?)px/.exec(String(font || ''));
+  return m ? Number(m[1]) : 24;
+}
+
+/* withRole 밖에서 그린 글자 중 마트명·판매기간을 역할로 판별 */
+function detectAutoRole(text, meta) {
+  if (CUR && CUR.role) return '';
+  const str = text == null ? '' : String(text);
+  if (!str.trim()) return '';
+  const mr = (meta && meta.mart) || '';
+  const plain = str.replace(/[…\s]+$/, '');
+  if (mr && (str === mr || (plain.length >= 2 && mr.indexOf(plain) === 0))) return 'brand';
+  if (/^(?:판매기간|기간\s|OPEN\s?TIME|행사\s?기간)/i.test(str)) return 'period';
+  return '';
+}
+
+/* 글자 한 줄의 실제 캔버스 좌표 외곽(변환·회전 반영)을 잰다 */
+function textExtent(ctx, text, x, y, maxW) {
+  const str = text == null ? '' : String(text);
+  const m = ctx.measureText(str);
+  let w = m.width;
+  if (maxW != null && isFinite(maxW) && maxW > 0 && w > maxW) w = maxW;
+  const fs = fontPx(ctx.font);
+  const asc = (isFinite(m.actualBoundingBoxAscent) && m.actualBoundingBoxAscent > 0) ? m.actualBoundingBoxAscent : fs * 0.82;
+  const desc = (isFinite(m.actualBoundingBoxDescent) && m.actualBoundingBoxDescent > 0) ? m.actualBoundingBoxDescent : fs * 0.22;
+  const align = ctx.textAlign || 'left';
+  let x0 = x;
+  if (align === 'center') x0 = x - w / 2; else if (align === 'right' || align === 'end') x0 = x - w;
+  const base = ctx.textBaseline || 'alphabetic';
+  let y0, y1;
+  if (base === 'middle') { y0 = y - fs * 0.5; y1 = y + fs * 0.5; }
+  else if (base === 'top' || base === 'hanging') { y0 = y; y1 = y + fs * 1.05; }
+  else if (base === 'bottom' || base === 'ideographic') { y0 = y - fs * 1.05; y1 = y; }
+  else { y0 = y - asc; y1 = y + desc; }
+  const x1 = x0 + w;
+  const tr = ctx.getTransform ? ctx.getTransform() : null;
+  let l, t, r, b;
+  if (tr) {
+    const xs = [], ys = [];
+    [[x0, y0], [x1, y0], [x1, y1], [x0, y1]].forEach(([px, py]) => {
+      xs.push(tr.a * px + tr.c * py + tr.e); ys.push(tr.b * px + tr.d * py + tr.f);
+    });
+    l = Math.min.apply(null, xs); r = Math.max.apply(null, xs);
+    t = Math.min.apply(null, ys); b = Math.max.apply(null, ys);
+  } else { l = x0; t = y0; r = x1; b = y1; }
+  return { l, t, r, b };
+}
+
+function recordRoleText(ctx, text, x, y, maxW, role) {
+  const meta = ACTIVE_META;
+  if (!meta || !role || role === 'pct') return;
+  const box = textExtent(ctx, text, x, y, maxW);
+  const cur = meta.roles[role];
+  if (!cur) meta.roles[role] = box;
+  else {
+    cur.l = Math.min(cur.l, box.l); cur.t = Math.min(cur.t, box.t);
+    cur.r = Math.max(cur.r, box.r); cur.b = Math.max(cur.b, box.b);
+  }
+}
+
+/* 메인 캔버스 ctx 의 fillText/strokeText 를 한 번만 감싼다 */
+function installTextHook(ctx) {
+  if (ctx.__mpTextHook) return;
+  ctx.__mpTextHook = true;
+  const origFill = ctx.fillText;
+  const origStroke = ctx.strokeText;
+  const draw = (orig, args) => {
+    const text = args[0];
+    const x = Number(args[1]) || 0, y = Number(args[2]) || 0;
+    const maxW = args.length > 3 ? args[3] : undefined;
+    const meta = ACTIVE_META;
+    if (!meta) {
+      return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+    }
+    const inside = (CUR && CUR.role) || '';
+    if (inside) {
+      recordRoleText(ctx, text, x, y, maxW, inside);
+      return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+    }
+    const auto = detectAutoRole(text, meta);
+    if (!auto) return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+    /* withRole 밖에서 그린 마트명·판매기간 — 역할 스타일(dx·dy·크기·회전)을 여기서 직접 적용 */
+    const st = (POP_STYLE && POP_STYLE[auto]) || null;
+    const dx = st && isFinite(st.dx) ? Number(st.dx) : 0;
+    const dy = st && isFinite(st.dy) ? Number(st.dy) : 0;
+    const sc = st && Number(st.size) > 0 ? Math.max(0.5, Math.min(2.2, Number(st.size))) : 1;
+    const rot = st && isFinite(st.rot) ? Math.max(-180, Math.min(180, Number(st.rot))) : 0;
+    if (!dx && !dy && sc === 1 && !rot) {
+      recordRoleText(ctx, text, x, y, maxW, auto);
+      return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+    }
+    ctx.save();
+    try {
+      if (rot && ROLE_PIVOTS && ROLE_PIVOTS[auto]) {
+        const p = ROLE_PIVOTS[auto];
+        ctx.translate(p.x, p.y); ctx.rotate((rot * Math.PI) / 180); ctx.translate(-p.x, -p.y);
+      }
+      if (dx || dy) ctx.translate(dx * BOUNDS.w, dy * BOUNDS.h);
+      let x2 = x, maxW2 = maxW;
+      if (sc !== 1) {
+        const f0 = String(ctx.font || '');
+        const mp = /(\d+(?:\.\d+)?)px/.exec(f0);
+        if (mp) {
+          const w0 = ctx.measureText(String(text)).width;
+          ctx.font = f0.replace(mp[0], (parseFloat(mp[1]) * sc) + 'px');
+          const w1 = ctx.measureText(String(text)).width;
+          const al = ctx.textAlign || 'left';
+          if (al === 'center') x2 = x - (w1 - w0) / 2; else if (al === 'right' || al === 'end') x2 = x - (w1 - w0);
+          if (maxW2 !== undefined && isFinite(maxW2)) maxW2 = maxW2 * sc;
+        }
+      }
+      recordRoleText(ctx, text, x2, y, maxW2, auto);
+      return maxW2 === undefined ? orig.call(ctx, text, x2, y) : orig.call(ctx, text, x2, y, maxW2);
+    } finally { ctx.restore(); }
+  };
+  ctx.fillText = function () { return draw(origFill, arguments); };
+  ctx.strokeText = function () { return draw(origStroke, arguments); };
+}
 
 export function fontStack(id) {
   const f = FONTS.find((x) => x.id === id);
@@ -35,7 +172,7 @@ export function fontStack(id) {
 }
 export function fontById(id) { return FONTS.find((x) => x.id === id) || FONTS[0]; }
 
-/* 역할(role) 안에서만 글자 크기·폰트·이동을 적용한다 */
+/* 역할(role) 안에서만 글자 크기·폰트·이동·회전을 적용한다 (v3.7.6 — 회전 rot · 역할 기록) */
 export function withRole(ctx, s, role, fn) {
   const st = s && s.style;
   const r = (st && st[role]) || null;
@@ -43,12 +180,24 @@ export function withRole(ctx, s, role, fn) {
   const scale = r && Number(r.size) > 0 ? Math.max(0.5, Math.min(2.2, Number(r.size))) : 1;
   const dx = r && isFinite(r.dx) ? Number(r.dx) : 0;
   const dy = r && isFinite(r.dy) ? Number(r.dy) : 0;
-  if (!useFont && scale === 1 && !dx && !dy) { fn(); return; }
-  ctx.save();
-  if (dx || dy) ctx.translate(dx * BOUNDS.w, dy * BOUNDS.h);
+  const rot = r && isFinite(r.rot) ? Math.max(-180, Math.min(180, Number(r.rot))) : 0;
   const prev = CUR;
-  CUR = { scale, font: useFont || BASE_FONT };
-  try { fn(); } finally { CUR = prev; ctx.restore(); }
+  CUR = { scale, font: useFont || BASE_FONT, role: role || '' };
+  const needTf = !!(useFont || scale !== 1 || dx || dy || rot);
+  try {
+    if (needTf) {
+      ctx.save();
+      if (rot && ROLE_PIVOTS && ROLE_PIVOTS[role]) {
+        const p = ROLE_PIVOTS[role];
+        ctx.translate(p.x, p.y); ctx.rotate((rot * Math.PI) / 180); ctx.translate(-p.x, -p.y);
+      }
+      if (dx || dy) ctx.translate(dx * BOUNDS.w, dy * BOUNDS.h);
+    }
+    fn();
+  } finally {
+    CUR = prev;
+    if (needTf) ctx.restore();
+  }
 }
 
 export function won(n) {
@@ -267,6 +416,8 @@ function drawCover(ctx, img, x, y, w, h, r) {
   ctx.restore();
 }
 function photo(ctx, img, x, y, w, h, r, borderColor, borderW = 0, shadow = true) {
+  /* v3.7.6 — 사진 영역을 기록해 두면 캔버스에서 사진을 눌러 바로 교체 팝오버를 띄운다 */
+  if (ACTIVE_META) ACTIVE_META.photos.push({ x, y, w, h });
   if (shadow) {
     ctx.save();
     ctx.shadowColor = 'rgba(0,0,0,.20)';
@@ -4441,34 +4592,66 @@ const LAYOUTS = {
   drink_box: L_drink_box, refill_large: L_refill_large, dusk_sticker: L_dusk_sticker, gift_premium: L_gift_premium, open_clearance: L_open_clearance,
 };
 
-export function drawPop(canvas, s, img) {
+export function drawPop(canvas, s, img, opts) {
   const t = s.template || TEMPLATES[0];
   const W = t.w || 1200, H = t.h || 1600;
   if (canvas.width !== W) canvas.width = W;
   if (canvas.height !== H) canvas.height = H;
   BOUNDS = { w: W, h: H };
-  CUR = { scale: 1, font: BASE_FONT };
   const ctx = canvas.getContext('2d');
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
-  ctx.clearRect(0, 0, W, H);
-  ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
-  boxReset();
-  // 6번 일러스트를 '배경바탕'으로 전환한 경우 — 그림을 화면 전체에 깔고 글자를 그 위에 얹는다.
-  const bgImg = s.bgMode ? (s.bgImg || img) : null;
-  /* 무지틀 맞춤 AI 배경 — 무지틀 5종(blank*)에서만, 글자보다 먼저 깔린다 */
-  const blankKind = /^blank/.test(String(t.kind || ''));
-  BLANK_BG = (blankKind && s.blankBgImg && (s.blankBgImg.naturalWidth || s.blankBgImg.width))
-    ? { img: s.blankBgImg, opacity: s.blankBgOpacity == null ? 0.7 : Number(s.blankBgOpacity) } : null;
-  if (bgImg && bgImg.naturalWidth) {
-    L_bgBase(ctx, W, H, s, bgImg, t);
+  const main = !!(opts && opts.main);
+  if (main) installTextHook(ctx);
+  const newMeta = () => ({ roles: {}, photos: [], W, H, mart: String(s.mart || '') });
+  const paint = (meta) => {
+    ACTIVE_META = meta;
+    POP_STYLE = (s && s.style) || null;
+    CUR = { scale: 1, font: BASE_FONT, role: '' };
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, W, H);
+    ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+    boxReset();
+    // 6번 일러스트를 '배경바탕'으로 전환한 경우 — 그림을 화면 전체에 깔고 글자를 그 위에 얹는다.
+    const bgImg = s.bgMode ? (s.bgImg || img) : null;
+    /* 무지틀 맞춤 AI 배경 — 무지틀 5종(blank*)에서만, 글자보다 먼저 깔린다 */
+    const blankKind = /^blank/.test(String(t.kind || ''));
+    BLANK_BG = (blankKind && s.blankBgImg && (s.blankBgImg.naturalWidth || s.blankBgImg.width))
+      ? { img: s.blankBgImg, opacity: s.blankBgOpacity == null ? 0.7 : Number(s.blankBgOpacity) } : null;
+    try {
+      if (bgImg && bgImg.naturalWidth) {
+        L_bgBase(ctx, W, H, s, bgImg, t);
+      } else {
+        const fn = LAYOUTS[t.kind] || L_clean;
+        fn(ctx, W, H, s, img, t);
+      }
+    } finally {
+      BLANK_BG = null; ACTIVE_META = null; POP_STYLE = null;
+    }
+    eventBanner(ctx, W, H, s, t);
+    /* 꾸미기 스티커 — 캔버스 내보내기·인쇄에도 그대로 합성된다 */
+    drawStickers(ctx, s.stickers, W, H);
+  };
+  let meta = newMeta();
+  if (roleHasRot(s)) {
+    /* 회전이 하나라도 있으면 2패스 — 1패스로 역할별 중심(피벗)을 잰 뒤 2패스에서 그 중심으로 회전 */
+    ROLE_PIVOTS = null;
+    const m1 = newMeta();
+    paint(m1);
+    const piv = {};
+    Object.keys(m1.roles).forEach((k) => {
+      const b = m1.roles[k];
+      piv[k] = { x: (b.l + b.r) / 2, y: (b.t + b.b) / 2 };
+    });
+    ROLE_PIVOTS = piv;
+    meta = newMeta();
+    paint(meta);
+    ROLE_PIVOTS = null;
   } else {
-    const fn = LAYOUTS[t.kind] || L_clean;
-    fn(ctx, W, H, s, img, t);
+    ROLE_PIVOTS = null;
+    paint(meta);
   }
-  BLANK_BG = null;
-  eventBanner(ctx, W, H, s, t);
-  /* 꾸미기 스티커 — 캔버스 내보내기·인쇄에도 그대로 합성된다 */
-  drawStickers(ctx, s.stickers, W, H);
+  CUR = { scale: 1, font: BASE_FONT, role: '' };
+  /* 작업실 미리보기(main)만 편집용 히트박스 메타를 남긴다 — 썸네일·A4·엑셀 출력은 건드리지 않는다 */
+  if (main) { try { window.__POP_META = meta; } catch (e) { /* 무시 */ } }
 }
 
 /* 썸네일: 틀별 작은 미리보기 */
