@@ -8,7 +8,7 @@ import {
   works, bumpWorks, donateState, setDonateLocal, syncDonationState, syncPublishedStores,
   pwfindState, pwfindFail, pwfindReset,
 } from './store.js';
-import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES, FONTS, fontById } from './pop.js';
+import { drawPop, drawThumb, encodeUnder1MB, kb, MAX_BYTES, FONTS, FONT_CATS, fontById } from './pop.js';
 import { loadTemplates, allTemplates, templateById, templateIndex } from './registry.js';
 import { aiCopy, suggestTemplate, localCopy } from './ai.js';
 import { searchWikimedia, searchOpenFoodFacts, searchByBarcode, loadRemote, googleImagesUrl } from './images.js';
@@ -65,10 +65,22 @@ function showScreen(name) {
   if (name !== 'help') state.lastScreen = name;
   state.screen = name;
   Object.entries(SCREENS).forEach(([k, id]) => $(id).classList.toggle('on', k === name));
+  document.body.classList.toggle('screen-studio', name === 'studio');
+  syncStudioMetrics();
   showCaptainFab(name === 'studio' || name === 'flyer');
   window.scrollTo(0, 0);
   renderTopRight();
   renderDonateHub();
+}
+
+/* v3.7.9 — 상단 헤더(+요금 배너) 실제 높이를 --header-h 에 넣어 좌/우 패널을 딱 1뷰포트에 맞춘다 */
+function syncStudioMetrics() {
+  try {
+    const hd = document.querySelector('.topbar');
+    const bb = $('mpBillingBanners');
+    const h = (hd ? hd.getBoundingClientRect().height : 64) + (bb && bb.offsetHeight ? bb.offsetHeight : 0);
+    document.documentElement.style.setProperty('--header-h', Math.round(h) + 'px');
+  } catch (e) { /* 무시 */ }
 }
 
 function toast(text, ms = 2600) {
@@ -135,6 +147,8 @@ function ensurePopParts() {
   /* v3.6 — 무지·외각(사진 칸 숨김 · 글자 전용) / 손글씨 빈 용지 */
   if (typeof state.pop.photoOff !== 'boolean') state.pop.photoOff = false;
   if (typeof state.pop.handwrite !== 'boolean') state.pop.handwrite = false;
+  /* v3.7.9 — 도형/라인(사진 프레임·외곽 테두리·배너·박스·원배지·구분선) 직접 조절 값 */
+  if (!state.pop.shapes || typeof state.pop.shapes !== 'object') state.pop.shapes = {};
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -514,7 +528,7 @@ function bindOnce() {
 let tplCat = 'all';
 let tplMonth = 'all';
 const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일', plain: '무지·외각틀' };
-const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요', plain: '📝 무지·외각틀 14종 — 가운데 사진 칸 없이 글자·손글씨 전용' };
+const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요', plain: '📝 무지·외각틀 26종 — 가운데 사진 칸 없이 글자·손글씨 전용 · 정중앙 센터 12종 포함' };
 function tplInMonth(t, m) { return m === 'all' || (tplCatsOf(t).includes('holiday') && Number(t.month) === Number(m)); }
 function tplCatsOf(t) {
   if (t && Array.isArray(t.cats) && t.cats.length) return t.cats;
@@ -524,7 +538,13 @@ function tplCatsOf(t) {
   if (['tred', 'tyellow', 'tink', 'tstrike', 'tbadge', 'bigprice', 'mart3'].includes(kind)) return ['weekly'];
   return ['weekly'];
 }
-function tplInCat(t, cat) { return cat === 'all' || tplCatsOf(t).includes(cat); }
+function tplInCat(t, cat) {
+  if (cat === 'all') return true;
+  const cats = tplCatsOf(t);
+  /* v3.7.9 — 「무지틀」 칩은 자유배치 무지(blank) + 무지·외각·정중앙 센터(plain)를 함께 모아 보여 준다 */
+  if (cat === 'blank') return cats.includes('blank') || cats.includes('plain');
+  return cats.includes(cat);
+}
 function isBlankTemplate(t) { return !!t && tplCatsOf(t).includes('blank'); }
 const BLANK_SWATCHES = [
   { bg: '#FFFFFF', accent: '#1A1A1A', ink: '#14161C', soft: '#F4F4F4', name: '화이트' },
@@ -1408,15 +1428,25 @@ async function applySeasonFlyer(item) {
 
 /* ───────── 글자 · 폰트 · 위치 ───────── */
 const ROLES = [
+  { id: 'brand', label: '마트명' },
+  { id: 'badge', label: '매장 배지' },
   { id: 'item', label: '상품명' },
-  { id: 'sale', label: '할인가' },
+  { id: 'spec', label: '규격·원산지' },
+  { id: 'unit', label: '단위가격' },
   { id: 'orig', label: '정상가' },
-  { id: 'pct', label: '할인율 배지' },
-  { id: 'spec', label: '부제·단위' },
-  { id: 'badge', label: '배지 문구' },
+  { id: 'sale', label: '할인가' },
+  { id: 'pct', label: '할인율' },
   { id: 'note', label: '한 줄 문구' },
+  { id: 'period', label: '판매 기간' },
+  { id: 'evname', label: '행사명' },
+  { id: 'evwhen', label: '행사 시간' },
+  { id: 'evnote', label: '행사 안내' },
+  { id: 'label', label: '기타 라벨' },
 ];
 let role = 'item';
+let fontTarget = 'all';    /* v3.7.9 — 필체 적용 대상: all(전체) 또는 역할 id(개별) */
+let fontCat = 'all';       /* 폰트 그리드 분류 */
+let fontLazyDone = false;
 let dragLock = true; /* 기본: 🔒 위치 고정 — 폰에서 캔버스를 스쳐도 글자가 움직이지 않는다 */
 const fontLinks = new Set();
 
@@ -1426,11 +1456,12 @@ function syncDragLock() {
   document.querySelectorAll('[data-draglock]').forEach((b) => {
     b.classList.toggle('on', dragLock);
     b.setAttribute('aria-pressed', String(!dragLock));
-    b.textContent = dragLock ? '🔒 위치 고정' : '🔓 드래그 이동 켜짐';
+    b.textContent = dragLock ? '🔒 위치 고정' : '🔓 이동';
     b.title = dragLock
-      ? '지금은 위치 고정입니다. 눌러서 끌어 옮기기를 켤 수 있습니다.'
+      ? '지금은 위치 고정입니다. 눌러서 글자·프레임 이동을 켤 수 있습니다.'
       : '지금은 끌어서 옮길 수 있습니다. 다시 누르면 위치 고정으로 돌아갑니다.';
   });
+  document.body.classList.toggle('drag-free', !dragLock);
   const hint = $('dragLockHint');
   if (hint) hint.textContent = dragLock
     ? '위치 고정 중 — 캔버스를 스쳐도 글자가 움직이지 않습니다. 글자 크기·폰트는 그대로 바꿀 수 있습니다.'
@@ -1451,30 +1482,73 @@ function roleStyle() {
   return state.pop.style[role];
 }
 
+const fontCssState = new Map();   /* id → 'loading' | 'ok' | 'fail' */
+/* index.html <head>에서 즉시 로드하는 기본 4종 */
+['blackhan', 'dohyeon', 'jua', 'nanummyeongjo'].forEach((id) => fontCssState.set(id, 'ok'));
+let fontObserver = null;
+const fontCssWaiters = new Map();  /* id → [resolve, ...] */
+const fontCssQueue = [];
+let fontCssActive = 0;
+function pumpFontCssQueue() {
+  while (fontCssActive < 2 && fontCssQueue.length) {
+    const id = fontCssQueue.shift();
+    const f = fontById(id);
+    if (!f || !f.css || fontCssState.get(id) === 'ok' || fontCssState.get(id) === 'loading') {
+      const ws = fontCssWaiters.get(id) || []; fontCssWaiters.delete(id);
+      ws.forEach((r) => r(true));
+      continue;
+    }
+    fontCssActive++;
+    fontCssState.set(id, 'loading');
+    const finish = (ok) => {
+      fontCssState.set(id, ok ? 'ok' : 'fail');
+      const ws = fontCssWaiters.get(id) || []; fontCssWaiters.delete(id);
+      ws.forEach((r) => r(ok));
+      fontCssActive = Math.max(0, fontCssActive - 1);
+      setTimeout(pumpFontCssQueue, 40);
+    };
+    const link = document.createElement('link');
+    link.rel = 'stylesheet';
+    link.href = f.css;
+    link.id = `fontcss-${id}`;
+    let done = false;
+    link.onload = () => { if (!done) { done = true; finish(true); } };
+    link.onerror = () => { if (!done) { done = true; finish(false); } };
+    document.head.appendChild(link);
+    setTimeout(() => { if (!done) { done = true; finish(fontCssState.get(id) === 'ok'); } }, 6500);
+  }
+}
+function ensureFontCss(id, urgent) {
+  const f = fontById(id);
+  if (!f || !f.css) return Promise.resolve(true);
+  if (fontCssState.get(id) === 'ok') return Promise.resolve(true);
+  return new Promise((resolve) => {
+    if (!fontCssWaiters.has(id)) fontCssWaiters.set(id, []);
+    fontCssWaiters.get(id).push(resolve);
+    if (fontCssState.get(id) !== 'loading' && fontCssQueue.indexOf(id) < 0) {
+      if (urgent) fontCssQueue.unshift(id); else fontCssQueue.push(id);
+    }
+    pumpFontCssQueue();
+  });
+}
+
 async function loadFont(id) {
   const f = fontById(id);
-  if (!f || !f.css) return;
-  if (!fontLinks.has(id)) {
-    fontLinks.add(id);
-    // CSS가 실제로 적용된 뒤에 폰트를 요청해야 캔버스에 바로 반영된다
-    await new Promise((resolve) => {
-      const link = document.createElement('link');
-      link.rel = 'stylesheet';
-      link.href = f.css;
-      link.id = `fontcss-${id}`;
-      link.onload = () => resolve();
-      link.onerror = () => resolve();
-      document.head.appendChild(link);
-      setTimeout(resolve, 2600);
-    });
-  } else {
-    await new Promise((r) => setTimeout(r, 30));
-  }
+  if (!f) return false;
+  if (f.css) await ensureFontCss(id, true);
+  if (f.id === 'pretendard') return true;
   try {
-    await document.fonts.load(`400 64px ${f.family}`);
-    await document.fonts.load(`700 64px ${f.family}`);
-    await document.fonts.load(`800 64px ${f.family}`);
-  } catch (e) { /* 폰트 서버 불통 → 기본 폴백 */ }
+    await document.fonts.load(`400 64px ${f.family}`, '특가 1,980원');
+    await document.fonts.load(`700 64px ${f.family}`, '특가 1,980원');
+    await document.fonts.load(`800 64px ${f.family}`, '특가 1,980원');
+    return true;
+  } catch (e) { return false; }
+}
+
+/* 폰트 탭을 열 때 화면에 보이는 카드만 지연 로드 (IntersectionObserver — 첫 화면 속도 유지 + 과도한 동시 요청 방지) */
+function loadAllFontCss() {
+  if (fontLazyDone) return;
+  fontLazyDone = true;
 }
 
 function buildFontPick() {
@@ -1493,6 +1567,156 @@ function buildFontPick() {
   sel.value = (state.pop && state.pop.style && state.pop.style.font) || 'pretendard';
 }
 
+/* ── v3.7.9 · 시각적 폰트 그리드 (분류 필터 + 실제 필체 미리보기 + 적용 대상별 개별 필체) ── */
+function roleLabelOf(rid) { const r = ROLES.find((x) => x.id === rid); return r ? r.label : rid; }
+function fontFamilyCss(id) {
+  const f = fontById(id);
+  if (!f || f.id === 'pretendard') return 'var(--ui)';
+  return `${f.family}, "Pretendard Variable", Pretendard, sans-serif`;
+}
+function buildFontTarget() {
+  const sel = $('fontTarget');
+  if (!sel || sel.dataset.built === '1') return;
+  sel.dataset.built = '1';
+  const o0 = document.createElement('option'); o0.value = 'all'; o0.textContent = '🎯 전체 글자에 적용'; sel.appendChild(o0);
+  ROLES.forEach((r) => {
+    const o = document.createElement('option'); o.value = r.id; o.textContent = `${r.label}에만 적용`; sel.appendChild(o);
+  });
+  sel.value = 'all';
+}
+function buildFontCatChips() {
+  const box = $('fontCatChips');
+  if (!box || box.dataset.built === '1') return;
+  box.dataset.built = '1';
+  FONT_CATS.forEach((c) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'chip-item' + (c.id === fontCat ? ' on' : '');
+    b.dataset.fontcat = c.id; b.textContent = c.name;
+    b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', String(c.id === fontCat));
+    b.addEventListener('click', () => {
+      fontCat = c.id;
+      box.querySelectorAll('.chip-item').forEach((x) => { const on = x.dataset.fontcat === fontCat; x.classList.toggle('on', on); x.setAttribute('aria-selected', String(on)); });
+      rebuildFontGrid();
+    });
+    box.appendChild(b);
+  });
+}
+function currentFontForTarget() {
+  if (!state.pop || !state.pop.style) return 'pretendard';
+  const st = state.pop.style;
+  if (fontTarget === 'all') return st.font || 'pretendard';
+  return (st[fontTarget] && st[fontTarget].font) || '';
+}
+function rebuildFontGrid() {
+  const box = $('fontGrid');
+  if (!box) return;
+  box.innerHTML = '';
+  const list = FONTS.filter((f) => fontCat === 'all' || f.cat === fontCat);
+  const cur = currentFontForTarget();
+  list.forEach((f) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'font-card' + (f.id === cur ? ' on' : '');
+    b.dataset.font = f.id;
+    b.title = `${f.name} — 눌러서 ${fontTarget === 'all' ? '전체 글자' : roleLabelOf(fontTarget) + '에만'} 적용`;
+    const smp = document.createElement('span');
+    smp.className = 'fc-smp';
+    smp.style.fontFamily = fontFamilyCss(f.id);
+    smp.textContent = '특가 1,980원';
+    const nm = document.createElement('b');
+    nm.className = 'fc-nm'; nm.textContent = f.name;
+    const ck = document.createElement('i');
+    ck.className = 'fc-ck'; ck.textContent = '✓ 적용 중';
+    b.appendChild(smp); b.appendChild(nm); b.appendChild(ck);
+    b.addEventListener('click', () => { applyFontChoice(f.id); });
+    box.appendChild(b);
+    if (fontCssState.get(f.id) !== 'ok') {
+      if ('IntersectionObserver' in window) {
+        if (!fontObserver || fontObserver.__root !== box) {
+          try { if (fontObserver) fontObserver.disconnect(); } catch (e) { /* 무시 */ }
+          fontObserver = new IntersectionObserver((ents) => {
+            const bx = box.getBoundingClientRect();
+            if (!box.offsetParent || bx.width < 10 || bx.height < 10) return;   /* 숨은 탭에서는 로드하지 않음 */
+            ents.forEach((en) => {
+              if (!en.isIntersecting) return;
+              const id = en.target.dataset.font;
+              try { fontObserver.unobserve(en.target); } catch (e) { /* 무시 */ }
+              ensureFontCss(id);
+            });
+          }, { root: box, rootMargin: '0px' });
+          fontObserver.__root = box;
+        }
+        fontObserver.observe(b);
+      }
+    }
+  });
+  box.dataset.count = String(list.length);
+}
+function syncFontPickerUi() {
+  buildFontTarget(); buildFontCatChips();
+  const selT = $('fontTarget');
+  if (selT) selT.value = fontTarget;
+  const st = (state.pop && state.pop.style) || {};
+  const cur = currentFontForTarget();
+  const box = $('fontGrid');
+  if (box) {
+    if (!box.children.length) rebuildFontGrid();
+    box.querySelectorAll('.font-card').forEach((b) => b.classList.toggle('on', b.dataset.font === cur));
+  }
+  const info = $('fontPickInfo');
+  if (info) {
+    const f = cur ? fontById(cur) : null;
+    info.textContent = fontTarget === 'all'
+      ? `지금 전체 필체: ${f ? f.name : '프리텐다드 (기본)'}`
+      : `지금 ${roleLabelOf(fontTarget)} 필체: ${f ? f.name + ' (개별)' : '전체 필체를 따름'}`;
+  }
+  document.querySelectorAll('#roleChips .chip-item').forEach((b) => {
+    const rid = b.dataset.role;
+    const rf = st[rid] && st[rid].font ? fontById(st[rid].font) : null;
+    b.classList.toggle('has-font', !!rf);
+    const em = b.querySelector('em.rc-font');
+    if (em) em.textContent = rf ? rf.name.split(' · ')[0] : '';
+    b.title = rf ? `${roleLabelOf(rid)} · 개별 필체: ${rf.name}` : `${roleLabelOf(rid)} · 전체 필체를 따름`;
+  });
+}
+async function applyFontChoice(id) {
+  if (!state.pop) return false;
+  ensurePopParts();
+  const st = state.pop.style;
+  const f = fontById(id);
+  if (fontTarget === 'all') {
+    st.font = id;
+    ROLES.forEach((r) => { if (st[r.id]) delete st[r.id].font; });
+  } else {
+    if (!st[fontTarget]) st[fontTarget] = { size: 1, dx: 0, dy: 0, rot: 0 };
+    st[fontTarget].font = id;
+  }
+  if ($('fontPick')) $('fontPick').value = st.font || 'pretendard';
+  syncFontPickerUi();
+  toast(`${f.name} 폰트 적용 중…`);
+  const okLoad = await loadFont(id);
+  renderPreview(); refreshThumbs(); syncFontPickerUi(); syncEditOverlay();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  log('POP', `${state.name} · 필체 ${f.name} · ${fontTarget === 'all' ? '전체' : roleLabelOf(fontTarget) + ' 개별'}`);
+  toast(`${f.name} 적용 완료${fontTarget === 'all' ? '' : ' · ' + roleLabelOf(fontTarget)}${okLoad === false ? ' (폰트 로드 확인 필요)' : ''}`);
+  return true;
+}
+function resetFontChoice() {
+  if (!state.pop) return false;
+  ensurePopParts();
+  const st = state.pop.style;
+  if (fontTarget === 'all') {
+    st.font = 'pretendard';
+    ROLES.forEach((r) => { if (st[r.id]) delete st[r.id].font; });
+  } else if (st[fontTarget]) {
+    delete st[fontTarget].font;
+  }
+  if ($('fontPick')) $('fontPick').value = st.font || 'pretendard';
+  renderPreview(); refreshThumbs(); syncFontPickerUi(); syncEditOverlay();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(fontTarget === 'all' ? '전체 필체를 기본(프리텐다드)으로 되돌렸습니다.' : `${roleLabelOf(fontTarget)} 필체를 기본으로 되돌렸습니다.`);
+  return true;
+}
 function buildRoleChips() {
   const box = $('roleChips');
   if (!box || box.dataset.built === '1') return;
@@ -1502,11 +1726,15 @@ function buildRoleChips() {
     b.type = 'button';
     b.className = 'chip-item' + (r.id === role ? ' on' : '');
     b.dataset.role = r.id;
-    b.textContent = r.label;
+    const sp = document.createElement('span'); sp.textContent = r.label;
+    const em = document.createElement('em'); em.className = 'rc-font';
+    b.appendChild(sp); b.appendChild(em);
     b.addEventListener('click', () => {
       role = r.id;
+      fontTarget = r.id;
       box.querySelectorAll('.chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === r.id));
       syncRoleControls();
+      syncFontPickerUi();
     });
     box.appendChild(b);
   });
@@ -1531,6 +1759,7 @@ function syncFontAndRoles() {
   buildFontPick();
   buildRoleChips();
   syncRoleControls();
+  syncFontPickerUi();
 }
 
 function bindLayoutTools() {
@@ -1544,10 +1773,25 @@ function bindLayoutTools() {
       await loadFont(sel.value);
       renderPreview();
       refreshThumbs();
+      syncFontPickerUi();
       log('POP', `${state.name} · 폰트 ${f.name}`);
       toast(`${f.name} 적용 완료`);
     });
   }
+  /* v3.7.9 — 필체 적용 대상(전체/개별 역할) · 분류 칩 · 기본 필체로 되돌리기 */
+  const fontTargetSel = $('fontTarget');
+  if (fontTargetSel) {
+    fontTargetSel.addEventListener('change', () => {
+      fontTarget = fontTargetSel.value || 'all';
+      if (fontTarget !== 'all') {
+        role = fontTarget;
+        document.querySelectorAll('#roleChips .chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === role));
+        syncRoleControls();
+      }
+      syncFontPickerUi();
+    });
+  }
+  $('fontResetBtn')?.addEventListener('click', () => resetFontChoice());
   $('sizeRange')?.addEventListener('input', (e) => {
     roleStyle().size = Number(e.target.value) / 100;
     $('sizeVal').textContent = `${e.target.value}%`;
@@ -1585,8 +1829,9 @@ function bindLayoutTools() {
   $('btnRoleReset')?.addEventListener('click', () => {
     state.pop.style[role] = { size: 1, dx: 0, dy: 0, rot: 0 };
     syncRoleControls();
+    syncFontPickerUi();
     renderPreview();
-    toast('이 항목을 기본값으로 되돌렸습니다.');
+    toast('이 항목을 기본값(크기·위치·필체)으로 되돌렸습니다.');
   });
 
   const evMap = { fEvName: 'name', fEvWhen: 'when', fEvNote: 'note' };
@@ -1678,6 +1923,7 @@ function popData() {
     bgStyle: state.pop.bgStyle || 'margin',
     bgImg: state.season && state.season.img ? state.season.img : null,
     style: state.pop.style, event: state.pop.event,
+    shapes: state.pop.shapes || {},
     palette: state.pop.palette || null,
     stickers: Array.isArray(state.pop.stickers) ? state.pop.stickers.map((x) => ({ ...x })) : [],
     /* v3.6 — 무지·외각(사진 칸 숨김 · 글자 전용) / 손글씨 빈 용지 */
@@ -1693,7 +1939,7 @@ let renderRaf = 0, measureTimer = 0, measureSeq = 0;
 function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
-    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers,
+    state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers, p.shapes || null,
     !!p.photoOff, !!p.handwrite,
     state.blankBg ? [state.blankBg.url, state.blankBg.opacity, state.blankBg.img ? state.blankBg.img.src : ''] : null]);
 }
@@ -2838,27 +3084,22 @@ const admin = initAdmin({
  *     다른 카드는 자동으로 헤더만 남기고 접힌다(단일 포커스).
  *   · ✕ 접기(현재 카드만 접기) / 전체 보기(모든 카드 기본 크기로 복귀)
  * ═══════════════════════════════════════════════════════════════════════ */
-let fcFocus = null;        /* { card, sub } | null */
+let fcFocus = null;        /* { card, sub } | null — 하위 호환용 */
 let fcWired = false;
 let dockTab = 'save';
 let tplTab = 'templates';
 let editTab = 'content';
+let studioTab = 'tpl';     /* v3.7.9 — 오른쪽 대형 5탭 (기본: 2. 틀·샘플) */
 
-function fcCards() { return ['topDock', 'aiAgentPanel', 'tplPanel', 'editPanel', 'stickerPanel', 'mpWorkspace'].map((id) => $(id)).filter(Boolean); }
-
-function fcSetCollapsed(el, collapsed) {
-  if (!el) return;
-  if (collapsed) el.dataset.collapsed = 'true'; else delete el.dataset.collapsed;
-  const t = el.querySelector('[data-fc-toggle]');
-  if (t) t.setAttribute('aria-expanded', String(!collapsed));
-}
-
-function fcSyncGlobal() {
-  const btn = $('fcAllBtn');
-  const any = !!fcFocus || fcCards().some((c) => c.id !== 'mpWorkspace' && c.dataset.collapsed === 'true');
-  if (btn) btn.hidden = !any;
-  document.body.classList.toggle('fc-has-focus', !!fcFocus);
-}
+/* ═══════════════════════════════════════════════════════════════════════
+ * v3.7.9 · 오른쪽 대형 5탭 스튜디오 (얇은 2열 폐지)
+ *   1. AI·사진 (#aiAgentPanel)  2. 틀·샘플 (#tplPanel)  3. 내용·글자 (#editPanel)
+ *   4. 스티커 (#stickerPanel)   5. 저장·인쇄·엑셀 (#topDock)
+ *   · 누른 탭 딱 1개만 오른쪽 전체 폭으로 펼침, 탭 바는 상단 고정(sticky)
+ *   · 하위 호환: fcFocusCard/fcOpenDock/fcShowAll/__mpFocus 는 모두 이 5탭 제어로 연결
+ * ═══════════════════════════════════════════════════════════════════════ */
+const STAB_PANELS = { ai: 'aiAgentPanel', tpl: 'tplPanel', edit: 'editPanel', sticker: 'stickerPanel', dock: 'topDock' };
+const CARD_STAB = { aiAgentPanel: 'ai', tplPanel: 'tpl', editPanel: 'edit', stickerPanel: 'sticker', topDock: 'dock' };
 
 function dockSelect(tab) {
   const t = ['save', 'a4', 'excel'].includes(tab) ? tab : 'save';
@@ -2891,6 +3132,10 @@ function editSelect(tab) {
     const on = b.dataset.edittab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on));
   });
   const host = $('editPanel'); if (host) host.dataset.editTab = t;
+  if (t === 'style') {
+    try { rebuildFontGrid(); } catch (e) { /* 무시 */ }
+    try { syncFontPickerUi(); } catch (e) { /* 무시 */ }
+  }
 }
 
 function aiSelect(tab) {
@@ -2905,81 +3150,95 @@ function fcSubOf(cardId) {
   if (cardId === 'aiAgentPanel') return ($('aiAgentPanel') && $('aiAgentPanel').dataset.aiTab) || 'line';
   return null;
 }
+function stabSubOf(tab) {
+  if (tab === 'dock') return dockTab;
+  if (tab === 'tpl') return tplTab;
+  if (tab === 'edit') return editTab;
+  if (tab === 'ai') return ($('aiAgentPanel') && $('aiAgentPanel').dataset.aiTab) || 'line';
+  return null;
+}
+
+/* v3.7.9 — 1. AI·사진 탭 첫 진입: 무료 내장 추천 사진 6장을 바로 보여 준다 (네트워크 0 · 1클릭 교체) */
+function seedAiQuickPhotos() {
+  const box = $('aiPhotoCands'), grid = $('aiPhotoCandsGrid');
+  if (!box || !grid || grid.children.length) return;
+  const list = [
+    { ko: '사과', id: 'apple' }, { ko: '딸기', id: 'strawberry' }, { ko: '샤인머스캣', id: 'shine-muscat' },
+    { ko: '삼겹살', id: 'pork-belly' }, { ko: '한우', id: 'beef' }, { ko: '계란', id: 'eggs' },
+  ];
+  box.hidden = false;
+  if ($('aiPhotoCandsTitle')) $('aiPhotoCandsTitle').textContent = '추천 사진 6장 (무료 · 1클릭 교체)';
+  if ($('aiPhotoCandsHint')) $('aiPhotoCandsHint').textContent = '눌러서 바로 POP 사진으로 교체 — 검색·업로드로 더 찾을 수 있어요';
+  list.forEach((it, idx) => {
+    const url = `photos/${it.id}.jpg`;
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'apc-card'; b.dataset.idx = String(idx); b.dataset.src = 'bundled';
+    b.title = `${it.ko} — 눌러서 POP 사진으로`;
+    const im = document.createElement('img'); im.src = url; im.alt = it.ko; im.loading = 'eager';
+    const sp = document.createElement('span'); sp.className = 'src bundled'; sp.textContent = '내장 실사';
+    const nm = document.createElement('b'); nm.textContent = it.ko;
+    b.appendChild(im); b.appendChild(sp); b.appendChild(nm);
+    b.addEventListener('click', async () => {
+      const ok = await applyCandidate({ title: it.ko, url, thumb: url, source: 'bundled' });
+      if (ok) { grid.querySelectorAll('.apc-card').forEach((x) => x.classList.toggle('on', x === b)); toast(`사진 적용 · ${it.ko}`); }
+    });
+    grid.appendChild(b);
+  });
+}
+
+function stabSelect(tab, sub) {
+  const t = STAB_PANELS[tab] ? tab : 'tpl';
+  studioTab = t;
+  Object.keys(STAB_PANELS).forEach((k) => {
+    const el = $(STAB_PANELS[k]);
+    if (!el) return;
+    const on = k === t;
+    el.hidden = !on;
+    el.classList.toggle('stab-on', on);
+    el.setAttribute('aria-hidden', String(!on));
+  });
+  const ws = $('mpWorkspace'); if (ws) ws.hidden = t !== 'dock';
+  document.querySelectorAll('#studioTabs [data-stab]').forEach((b) => {
+    const on = b.dataset.stab === t;
+    b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); b.tabIndex = on ? 0 : -1;
+  });
+  const host = document.querySelector('#screenStudio .tools-col');
+  if (host) host.scrollTop = 0;
+  if (sub) {
+    if (t === 'dock') dockSelect(sub);
+    else if (t === 'tpl') tplSelect(sub);
+    else if (t === 'edit') editSelect(sub);
+    else if (t === 'ai') aiSelect(sub);
+  }
+  if (t === 'edit' && editTab === 'style') { try { loadAllFontCss(); } catch (e) { /* 무시 */ } }
+  if (t === 'ai') { try { seedAiQuickPhotos(); } catch (e) { /* 무시 */ } }
+  const bar = $('studioTabs'); if (bar) bar.dataset.active = t;
+  window.dispatchEvent(new CustomEvent('mps:studio-tab', { detail: { tab: t, sub: sub || stabSubOf(t) } }));
+  return t;
+}
 
 function fcFocusCard(cardId, sub) {
-  const target = $(cardId); if (!target) return null;
-  const already = !!(fcFocus && fcFocus.card === cardId);
-  if (cardId === 'topDock' && sub) dockSelect(sub);
-  if (cardId === 'tplPanel' && sub) tplSelect(sub);
-  if (cardId === 'editPanel' && sub) editSelect(sub);
-  if (cardId === 'aiAgentPanel' && sub) aiSelect(sub);
-  const subNow = sub || fcSubOf(cardId);
-  fcFocus = { card: cardId, sub: subNow || null };
-  fcCards().forEach((c) => {
-    const on = c === target;
-    fcSetCollapsed(c, !on);
-    c.dataset.focused = on ? 'true' : 'false';
-  });
-  fcSyncGlobal();
-  if (!already) {
-    try {
-      const off = window.innerWidth >= 1200 ? 78 : 8;
-      const y = target.getBoundingClientRect().top + window.scrollY - off;
-      window.scrollTo({ top: Math.max(0, y), behavior: 'smooth' });
-    } catch (e) { try { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e2) { /* 무시 */ } }
-  }
-  window.dispatchEvent(new CustomEvent('mps:focus-changed', { detail: fcFocus }));
+  const tab = CARD_STAB[cardId] || 'tpl';
+  stabSelect(tab, sub || null);
+  fcFocus = { card: cardId, sub: sub || stabSubOf(tab) };
   return fcFocus;
 }
 function fcOpenDock(tab) { return fcFocusCard('topDock', tab || 'save'); }
-
-function fcCloseFocused() {
-  const cur = fcFocus;
-  if (!cur) { fcSyncGlobal(); return; }
-  const el = $(cur.card);
-  if (el) { fcSetCollapsed(el, true); el.dataset.focused = 'false'; }
-  fcFocus = null;
-  fcSyncGlobal();
-}
-
-function fcShowAll() {
-  fcFocus = null;
-  fcCards().forEach((c) => {
-    c.dataset.focused = 'false';
-    if (c.id === 'mpWorkspace') fcSetCollapsed(c, true); else fcSetCollapsed(c, false);
-  });
-  fcSyncGlobal();
-}
-
-function fcToggleCard(cardId) {
-  const el = $(cardId); if (!el) return;
-  if (fcFocus && fcFocus.card === cardId && el.dataset.collapsed !== 'true') return;
-  fcFocusCard(cardId, fcSubOf(cardId));
-}
+function fcCloseFocused() { return fcFocus; }
+function fcShowAll() { stabSelect(studioTab); return null; }
+function fcToggleCard(cardId) { return fcFocusCard(cardId, null); }
+function fcSetCollapsed() { /* 5탭에서는 접힘 없음 */ }
+function fcSyncGlobal() { const btn = $('fcAllBtn'); if (btn) btn.hidden = true; document.body.classList.remove('fc-has-focus'); }
+function fcCards() { return Object.values(STAB_PANELS).map((id) => $(id)).filter(Boolean); }
 
 function initFocusUi() {
   if (fcWired) return;
   fcWired = true;
   dockSelect(dockTab); tplSelect(tplTab); editSelect(editTab);
-  fcCards().forEach((c) => {
-    fcSetCollapsed(c, c.id === 'mpWorkspace');
-    c.dataset.focused = 'false';
+  $('studioTabs')?.addEventListener('click', (e) => {
+    const b = e.target && e.target.closest ? e.target.closest('[data-stab]') : null;
+    if (b) stabSelect(b.dataset.stab);
   });
-  fcFocus = null;
-  fcSyncGlobal();
-
-  fcCards().forEach((c) => {
-    const cardId = c.id;
-    const head = c.querySelector('.fc-head');
-    if (head) head.addEventListener('click', (e) => {
-      if (e.target && e.target.closest && e.target.closest('button')) return;
-      fcFocusCard(cardId, fcSubOf(cardId));
-    });
-    c.querySelectorAll('[data-fc-toggle]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcToggleCard(cardId); }));
-    c.querySelectorAll('[data-fc-close]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcCloseFocused(); }));
-    c.querySelectorAll('[data-fc-all]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); fcShowAll(); }));
-  });
-  $('fcAllBtn')?.addEventListener('click', () => fcShowAll());
   $('dockTabs')?.addEventListener('click', (e) => {
     const b = e.target && e.target.closest ? e.target.closest('[data-docktab]') : null;
     if (b) fcFocusCard('topDock', b.dataset.docktab);
@@ -2996,18 +3255,25 @@ function initFocusUi() {
     const b = e.target && e.target.closest ? e.target.closest('[data-aitab]') : null;
     if (b) fcFocusCard('aiAgentPanel', b.dataset.aitab);
   });
-  $('stkTabs')?.addEventListener('click', (e) => {
-    const b = e.target && e.target.closest ? e.target.closest('[data-stktab]') : null;
-    if (b) fcFocusCard('stickerPanel', 'sticker');
-  });
+  $('stkTabs')?.addEventListener('click', () => { stabSelect('sticker'); });
+  /* 내 작업실(#mpWorkspace) — 5번 탭 아래에서 접기/펼치기 */
+  const ws = $('mpWorkspace');
+  if (ws) {
+    const head = ws.querySelector('.fc-head');
+    const toggleWs = () => { const col = ws.dataset.collapsed === 'true'; ws.dataset.collapsed = col ? 'false' : 'true'; };
+    if (head) head.addEventListener('click', (e) => { if (e.target && e.target.closest && e.target.closest('button')) return; toggleWs(); });
+    ws.querySelectorAll('[data-fc-toggle]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); toggleWs(); }));
+    ws.querySelectorAll('[data-fc-close]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ws.dataset.collapsed = 'true'; }));
+    ws.querySelectorAll('[data-fc-all]').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); ws.dataset.collapsed = 'true'; }));
+  }
   window.__mpFocus = {
     card: fcFocusCard, openDock: fcOpenDock, close: fcCloseFocused, showAll: fcShowAll,
-    dock: dockSelect, tpl: tplSelect, edit: editSelect,
-    state: () => (fcFocus ? { card: fcFocus.card, sub: fcFocus.sub } : null),
+    dock: dockSelect, tpl: tplSelect, edit: editSelect, tab: stabSelect,
+    state: () => (fcFocus ? { card: fcFocus.card, sub: fcFocus.sub, tab: studioTab } : { card: null, sub: null, tab: studioTab }),
   };
+  stabSelect('tpl');   /* 첫 진입 기본 활성 탭 = 2. 틀·샘플 */
 }
 
-/* ───────── 부트 ───────── */
 async function boot() {
   /* v3.7.5 · 속도 — 백엔드(donjul-api) 연결 예열: 첫 저장·AI 호출 전에 조용히 health 1회 핑 (실패는 무시) */
   try { fetch('https://donjul-api.onrender.com/api/martpop/health', { mode: 'cors', cache: 'no-store' }).catch(() => {}); } catch (e) { /* 무시 */ }
@@ -3035,10 +3301,26 @@ async function boot() {
   $('btnCopyReq').addEventListener('click', copyRequest);
 
   bindOnce();
+  /* v3.7.9 — 엑셀 큐/전체출력은 5번 탭(저장·인쇄·엑셀) 안으로, 미리보기 안내는 좌측 독립 스크롤 안으로 이동 */
+  try {
+    const dockBody = $('topDock') && $('topDock').querySelector('.fc-body');
+    if (dockBody) { const bq = $('bulkQueue'), bo = $('bulkOutbar'); if (bq) dockBody.appendChild(bq); if (bo) dockBody.appendChild(bo); }
+    const pv = document.querySelector('#screenStudio .preview-pane');
+    if (pv && $('trialNotice')) pv.insertBefore($('trialNotice'), pv.firstChild);
+  } catch (e) { /* 무시 */ }
   bindLayoutTools();
   initCanvasEdit();   /* v3.7.6 — 캔버스 직접 편집(선택·이동·크기·회전·인라인 수정·사진 팝오버). 스티커 핸들러보다 먼저 등록 */
   initStickerUi();
-  initFocusUi();      /* v3.7.7 — 포커스 아코디언 + 저장/A4/엑셀 · 틀/샘플/시즌 · 내용/글자 탭 */
+  initFocusUi();      /* v3.7.9 — 오른쪽 대형 5탭 스튜디오 (기본 2. 틀·샘플) */
+  syncStudioMetrics();
+  window.addEventListener('resize', syncStudioMetrics);
+  try {
+    if (window.ResizeObserver) {
+      const ro = new ResizeObserver(syncStudioMetrics);
+      const hd = document.querySelector('.topbar'); if (hd) ro.observe(hd);
+      const bb = $('mpBillingBanners'); if (bb) ro.observe(bb);
+    }
+  } catch (e) { /* 무시 */ }
   buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
   initContacts({ toast, log, getMart: () => state.name || '우리마트' });
@@ -3254,6 +3536,7 @@ async function applyPopObject(pop) {
   if (!state.pop || !pop || typeof pop !== 'object') return false;
   Object.assign(state.pop, pop);
   if (pop.style) state.pop.style = { ...defaultStyle(), ...pop.style };
+  state.pop.shapes = (pop.shapes && typeof pop.shapes === 'object') ? JSON.parse(JSON.stringify(pop.shapes)) : {};
   state.pop.event = { name: '', when: '', note: '', show: true, ...(pop.event || {}) };
   ensurePopParts();
   stkSel = null;
@@ -3561,8 +3844,52 @@ function bindStickerCanvas() {
  *   · 글자 더블클릭 또는 ✏️ 수정 버튼 → 그 글자 위 인라인 입력창(Enter 반영 · Esc 취소).
  *   · 상품 사진 클릭 → ✨ AI 추천 사진 즉시 교체 팝오버(#popPhotoPopover).
  * ══════════════════════════════════════════════════════════════════════ */
-const EDIT_ROLE_LABEL = { brand: '마트명', badge: '매장 배지', item: '상품명', spec: '규격·원산지', orig: '정상가', sale: '할인가', note: '한 줄 문구', period: '판매 기간' };
-const EDIT_ROLE_MAX = { brand: 20, badge: 24, item: 18, spec: 26, orig: 8, sale: 8, note: 30, period: 24 };
+const EDIT_ROLE_LABEL = { brand: '마트명', badge: '매장 배지', item: '상품명', spec: '규격·원산지', orig: '정상가', sale: '할인가', note: '한 줄 문구', period: '판매 기간', evname: '행사명', evwhen: '행사 시간', evnote: '행사 안내' };
+const EDIT_ROLE_MAX = { brand: 20, badge: 24, item: 18, spec: 26, orig: 8, sale: 8, note: 30, period: 24, evname: 26, evwhen: 30, evnote: 40 };
+/* v3.7.9 — 도형·라인(사진 프레임·외곽 테두리·배너·가격 박스·할인 원배지·구분선) */
+const SHAPE_LABEL = { photoBox: '사진 프레임', frameBox: '외곽 테두리·프레임', bannerBox: '상단 배지·배너', priceBox: '가격 박스', badgeBox: '할인 원배지', divider: '구분선' };
+function popShapesMeta() { const m = popMeta(); return (m && m.shapes) || {}; }
+function hitShapeAtPt(px, py) {
+  const shapes = popShapesMeta();
+  let best = '', bestArea = Infinity;
+  Object.keys(shapes).forEach((id) => {
+    const b = shapes[id]; if (!b) return;
+    if (px < b.l - 8 || px > b.r + 8 || py < b.t - 8 || py > b.b + 8) return;
+    const area = Math.max(1, (b.r - b.l) * (b.b - b.t));
+    if (area < bestArea) { bestArea = area; best = id; }
+  });
+  return best;
+}
+function ensureShapeStyle(id) {
+  ensurePopParts();
+  const all = state.pop.shapes = state.pop.shapes || {};
+  if (!all[id]) all[id] = { dx: 0, dy: 0, sx: 1, sy: 1, lineW: 1, radius: 0 };
+  const st = all[id];
+  if (!isFinite(st.dx)) st.dx = 0; if (!isFinite(st.dy)) st.dy = 0;
+  if (!(Number(st.sx) > 0)) st.sx = 1; if (!(Number(st.sy) > 0)) st.sy = 1;
+  if (!(Number(st.lineW) > 0)) st.lineW = 1; if (!isFinite(st.radius)) st.radius = 0;
+  return st;
+}
+function syncShapeBar() {
+  const bar = $('shapeBar');
+  if (!bar) return;
+  const isShape = !!(editSel && editSel.kind === 'shape');
+  bar.hidden = !isShape;
+  if (!isShape) return;
+  const id = editSel.shape;
+  const meta = popShapesMeta()[id] || null;
+  const st = (state.pop && state.pop.shapes && state.pop.shapes[id]) || {};
+  if ($('shapeName')) $('shapeName').textContent = `✏️ ${SHAPE_LABEL[id] || id}`;
+  if ($('shapeLineW')) $('shapeLineW').value = String(Math.round((Number(st.lineW) || 1) * 100));
+  if ($('shapeLineWVal')) $('shapeLineWVal').textContent = `${Math.round((Number(st.lineW) || 1) * 100)}%`;
+  if ($('shapeRadius')) $('shapeRadius').value = String(Math.round(Number(st.radius) || 0));
+  if ($('shapeRadiusVal')) $('shapeRadiusVal').textContent = `${Math.round(Number(st.radius) || 0)}px`;
+  const hasRadius = ['photoBox', 'priceBox', 'bannerBox', 'frameBox'].includes(id);
+  const hasLine = ['photoBox', 'frameBox', 'priceBox', 'badgeBox'].includes(id);
+  if ($('shapeRadiusWrap')) $('shapeRadiusWrap').hidden = !hasRadius;
+  if ($('shapeLineWWrap')) $('shapeLineWWrap').hidden = !hasLine;
+  if ($('shapeReset')) $('shapeReset').disabled = !(meta && meta.base);
+}
 let editSel = null;      /* null | { kind:'sticker', iid } | { kind:'role', role } */
 let editDrag = null;     /* { type:'move'|'size'|'rotate', ... } */
 let editDown = null;     /* 캔버스 pointerdown 기록 — 드래그 뒤 click 오해 방지 */
@@ -3608,8 +3935,10 @@ function canvasPtAt(clientX, clientY) {
 
 function selectRoleForStyle(r) {
   role = r;
+  fontTarget = r;   /* v3.7.9 — 캔버스에서 글자를 클릭하면 해당 칩·개별 필체 대상으로 자동 선택 */
   document.querySelectorAll('#roleChips .chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === r));
   syncRoleControls();
+  try { syncFontPickerUi(); } catch (e) { /* 무시 */ }
 }
 
 function setEditSel(sel) {
@@ -3632,11 +3961,11 @@ function syncEditOverlay() {
   if (!ov || !box || !canvas) return;
   const W = canvas.width || 1200, H = canvas.height || 1600;
   ov.style.aspectRatio = `${W} / ${H}`;
-  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; return; }
+  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; syncShapeBar(); return; }
   let l = 0, t = 0, w = 0, h = 0, rotDeg = 0;
   if (editSel.kind === 'sticker') {
     const st = popStickers().find((x) => x.iid === editSel.iid);
-    if (!st) { editSel = null; box.hidden = true; return; }
+    if (!st) { editSel = null; box.hidden = true; syncShapeBar(); return; }
     const b = stickerBoxPx(st, W, H);
     const pd = 12;
     l = b.cx - b.w / 2 - pd; t = b.cy - b.h / 2 - pd;
@@ -3644,25 +3973,34 @@ function syncEditOverlay() {
     rotDeg = Number(st.rot) || 0;
     const def = STICKER_MAP[st.id];
     if ($('peSelTag')) $('peSelTag').textContent = `🎨 ${def ? def.name : st.id} · ${Math.round(rotDeg)}°`;
+  } else if (editSel.kind === 'shape') {
+    const m = popShapesMeta();
+    const b = m[editSel.shape];
+    if (!b) { box.hidden = true; syncShapeBar(); return; }
+    const pd = 4;
+    l = b.l - pd; t = b.t - pd; w = (b.r - b.l) + pd * 2; h = (b.b - b.t) + pd * 2;
+    if ($('peSelTag')) $('peSelTag').textContent = `🧩 ${SHAPE_LABEL[editSel.shape] || editSel.shape}`;
   } else {
     const m = popMeta();
     const b = m && m.roles ? m.roles[editSel.role] : null;
-    if (!b) { box.hidden = true; return; }
+    if (!b) { box.hidden = true; syncShapeBar(); return; }
     const pd = 8;
     l = b.l - pd; t = b.t - pd; w = (b.r - b.l) + pd * 2; h = (b.b - b.t) + pd * 2;
-    if ($('peEditBtn')) $('peEditBtn').textContent = `✏️ ${EDIT_ROLE_LABEL[editSel.role] || '글자'} 수정`;
+    if ($('peEditBtn')) $('peEditBtn').textContent = EDIT_ROLE_LABEL[editSel.role] ? `✏️ ${EDIT_ROLE_LABEL[editSel.role]} 수정` : '✏️ 글자 수정';
+    if ($('peSelTag')) $('peSelTag').textContent = ROLE_LABEL_SEL(editSel.role);
   }
   w = Math.max(w, W * 0.04); h = Math.max(h, H * 0.03);
   box.hidden = false;
   box.classList.toggle('role', editSel.kind === 'role');
   box.classList.toggle('sticker', editSel.kind === 'sticker');
+  box.classList.toggle('shape', editSel.kind === 'shape');
   box.classList.remove('narrow', 'rot-bottom');
   box.style.left = `${(l / W) * 100}%`;
   box.style.top = `${(t / H) * 100}%`;
   box.style.width = `${(w / W) * 100}%`;
   box.style.height = `${(h / H) * 100}%`;
   box.style.transform = rotDeg ? `rotate(${rotDeg}deg)` : '';
-  /* v3.7.7 — 좁은 글자('사과' 2글자 등) 선택 시 ↻ 회전 손잡이와 ✏️ 수정 배지가 겹치지 않게 배치 */
+  /* 좁은 글자 선택 시 ↻ 회전 손잡이와 ✏️ 수정 배지가 겹치지 않게 배치 */
   if (editSel.kind === 'role') {
     try {
       const cw = canvas.clientWidth || 1;
@@ -3677,11 +4015,16 @@ function syncEditOverlay() {
       }
     } catch (e) { /* 무시 */ }
   }
+  syncShapeBar();
 }
+const ROLE_LABEL_SEL = (r) => { const x = ROLES.find((y) => y.id === r); return x ? x.label : r; };
 
 function roleValue(r) {
   if (r === 'brand') return state.name || '';
   if (r === 'orig' || r === 'sale') { const v = Number(state.pop[r]) || 0; return v ? String(v) : ''; }
+  if (r === 'evname') return (state.pop.event && state.pop.event.name) || '';
+  if (r === 'evwhen') return (state.pop.event && state.pop.event.when) || '';
+  if (r === 'evnote') return (state.pop.event && state.pop.event.note) || '';
   return state.pop[r] || '';
 }
 
@@ -3729,6 +4072,11 @@ function applyInlineValue(r, val) {
   if (r === 'orig' || r === 'sale') {
     const d = digits(v).slice(0, 8);
     state.pop[r] = d ? Number(d) : 0;
+  } else if (r === 'evname' || r === 'evwhen' || r === 'evnote') {
+    ensurePopParts();
+    const key = r === 'evname' ? 'name' : (r === 'evwhen' ? 'when' : 'note');
+    state.pop.event[key] = v.replace(/\s+/g, ' ').trim().slice(0, EDIT_ROLE_MAX[r] || 26);
+    fillFields();
   } else {
     state.pop[r] = v.replace(/\s+/g, ' ').trim().slice(0, EDIT_ROLE_MAX[r] || 24);
   }
@@ -3862,26 +4210,56 @@ function onCanvasPointerDownCapture(e) {
     }
     return;   /* stopPropagation 안 함 — 스티커 핸들러가 선택·드래그를 이어받는다 */
   }
-  /* 2) 글자 역할 — 클릭 선택. PC(mouse)는 🔒 위치 고정이어도 바로 끌어 옮긴다 */
-  const rh = hitRoleAtPt(p.x, p.y);
+  /* 2) 글자 역할 — 클릭 선택(항상). 끌어 옮기기는 🔒 위치 고정 해제(🔓 이동)일 때만 */
+  let rh = hitRoleAtPt(p.x, p.y);
+  /* v3.7.9 · 사진 프레임 위를 넓게 덮는 장식용 큰 라벨(2+1 큰 숫자 등)은 🔓 이동 중에 사진 프레임 선택을 방해하지 않도록 양보 */
+  if (rh && !dragLock) {
+    const sh0 = hitShapeAtPt(p.x, p.y);
+    if (sh0 && rh === 'label') {
+      const m0 = popMeta();
+      const rb = m0 && m0.roles && m0.roles[rh], sb = m0 && m0.shapes && m0.shapes[sh0];
+      if (rb && sb) {
+        const rArea = Math.max(1, (rb.r - rb.l) * (rb.b - rb.t));
+        const sArea = Math.max(1, (sb.r - sb.l) * (sb.b - sb.t));
+        if (rArea > sArea * 1.5 && rArea > 0.25 * (p.W || 1200) * (p.H || 1600)) rh = '';
+      }
+    }
+  }
   if (rh) {
     editDown = { x: e.clientX, y: e.clientY, t: Date.now(), role: rh };
     closePhotoPopover();
     if (!editSel || editSel.kind !== 'role' || editSel.role !== rh) setEditSel({ kind: 'role', role: rh });
     else selectRoleForStyle(rh);
-    if (e.pointerType === 'mouse') {
+    if (!dragLock) {
       const st = roleStyle();
       editDrag = { type: 'move', kind: 'role', role: rh, sx: e.clientX, sy: e.clientY, sdx: st.dx || 0, sdy: st.dy || 0,
                    w: p.r.width || 1, h: p.r.height || 1, moved: false };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
       canvas.classList.add('dragging');
       e.stopImmediatePropagation();
-      e.preventDefault();
+      if (e.cancelable) e.preventDefault();
     }
-    /* 터치: 손가락 스크롤 보호 유지 — 탭으로 선택만. 🔓 드래그 이동을 켰으면 기존 핸들러가 이동을 맡는다 */
+    /* 🔒 위치 고정 중에는 드래그를 시작하지 않는다 — 실수로 스쳐도 글자가 움직이지 않음 */
     return;
   }
-  /* 3) 사진·빈 배경 — click 핸들러에서 판단 */
+  /* 3) 도형·라인(사진 프레임·외곽 테두리·배너·가격 박스·할인 원배지·구분선) — 🔓 이동일 때만 선택·이동 */
+  if (!dragLock) {
+    const sh = hitShapeAtPt(p.x, p.y);
+    if (sh) {
+      editDown = { x: e.clientX, y: e.clientY, t: Date.now(), shape: sh };
+      closePhotoPopover();
+      if (!editSel || editSel.kind !== 'shape' || editSel.shape !== sh) setEditSel({ kind: 'shape', shape: sh });
+      const st = ensureShapeStyle(sh);
+      editDrag = { type: 'move', kind: 'shape', shape: sh, sx: e.clientX, sy: e.clientY, sdx: st.dx || 0, sdy: st.dy || 0,
+                   w: p.r.width || 1, h: p.r.height || 1, moved: false };
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+      canvas.classList.add('dragging');
+      e.stopImmediatePropagation();
+      if (e.cancelable) e.preventDefault();
+      return;
+    }
+  }
+  /* 4) 사진·빈 배경 — click 핸들러에서 판단 */
   editDown = { x: e.clientX, y: e.clientY, t: Date.now() };
 }
 
@@ -3891,6 +4269,7 @@ function onCanvasClick(e) {
   const p = canvasPtAt(e.clientX, e.clientY);
   if (hitStickerAt(p.x, p.y)) return;
   if (hitRoleAtPt(p.x, p.y)) return;   /* 글자 클릭은 선택만 (더블클릭은 dblclick 이 인라인 편집) */
+  if (!dragLock && hitShapeAtPt(p.x, p.y)) return;   /* 도형 선택 유지 */
   const ph = hitPhotoRect(p.x, p.y);
   if (ph) {
     if (editSel || stkSel) setEditSel(null);
@@ -3941,7 +4320,30 @@ function onEditPointerMove(e) {
       st.dy = Math.max(-0.25, Math.min(0.25, editDrag.sdy + (e.clientY - editDrag.sy) / (editDrag.h || 1)));
       syncRoleControls();
       renderPreview();
+    } else if (editDrag.kind === 'shape') {
+      const st = ensureShapeStyle(editDrag.shape);
+      st.dx = Math.max(-0.5, Math.min(0.5, editDrag.sdx + (e.clientX - editDrag.sx) / (editDrag.w || 1)));
+      st.dy = Math.max(-0.5, Math.min(0.5, editDrag.sdy + (e.clientY - editDrag.sy) / (editDrag.h || 1)));
+      renderPreview();
     }
+  } else if (editDrag.type === 'resize' && editDrag.kind === 'shape') {
+    const st = ensureShapeStyle(editDrag.shape);
+    const dxN = (e.clientX - editDrag.sx) / (editDrag.w || 1), dyN = (e.clientY - editDrag.sy) / (editDrag.h || 1);
+    const H = editDrag.handles || 'se';
+    let l = editDrag.r0.l, t = editDrag.r0.t, r = editDrag.r0.r, b = editDrag.r0.b;
+    if (H.indexOf('w') >= 0) l += dxN * editDrag.W;
+    if (H.indexOf('e') >= 0) r += dxN * editDrag.W;
+    if (H.indexOf('n') >= 0) t += dyN * editDrag.H;
+    if (H.indexOf('s') >= 0) b += dyN * editDrag.H;
+    const minW = editDrag.W * 0.03, minH = editDrag.H * 0.02;
+    if (r - l < minW) { if (H.indexOf('w') >= 0) l = r - minW; else r = l + minW; }
+    if (b - t < minH) { if (H.indexOf('n') >= 0) t = b - minH; else b = t + minH; }
+    const cx1 = (l + r) / 2, cy1 = (t + b) / 2, w1 = r - l, h1 = b - t;
+    st.sx = Math.max(0.15, Math.min(3.2, w1 / editDrag.baseW));
+    st.sy = Math.max(0.15, Math.min(3.2, h1 / editDrag.baseH));
+    st.dx = Math.max(-0.5, Math.min(0.5, (cx1 - editDrag.baseCx) / editDrag.W));
+    st.dy = Math.max(-0.5, Math.min(0.5, (cy1 - editDrag.baseCy) / editDrag.H));
+    renderPreview();
   } else if (editDrag.type === 'size') {
     const c = editCenterClient();
     if (!c) return;
@@ -4035,6 +4437,48 @@ function bindEditHandles() {
   };
   startHandle($('peRotHandle'), 'rotate');
   startHandle($('peSizeHandle'), 'size');
+  /* v3.7.9 — 도형 8방향(4변+4모서리) 핸들 드래그로 크기·여백 조절 */
+  document.querySelectorAll('#popSelBox [data-shape-handle]').forEach((el) => {
+    el.addEventListener('pointerdown', (e) => {
+      if (!editSel || editSel.kind !== 'shape' || state.screen !== 'studio' || !state.pop) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      e.preventDefault(); e.stopPropagation();
+      closePhotoPopover();
+      const meta = popShapesMeta()[editSel.shape]; if (!meta) return;
+      const st = ensureShapeStyle(editSel.shape);
+      const W = canvas.width || 1200, H = canvas.height || 1600;
+      const cr = canvas.getBoundingClientRect();
+      const curCx = (meta.l + meta.r) / 2, curCy = (meta.t + meta.b) / 2;
+      const curW = Math.max(4, meta.r - meta.l), curH = Math.max(4, meta.b - meta.t);
+      const baseW = curW / (Number(st.sx) || 1), baseH = curH / (Number(st.sy) || 1);
+      const baseCx = curCx - (Number(st.dx) || 0) * W, baseCy = curCy - (Number(st.dy) || 0) * H;
+      editDrag = { type: 'resize', kind: 'shape', shape: editSel.shape, handles: el.dataset.shapeHandle || 'se',
+        sx: e.clientX, sy: e.clientY, w: cr.width || 1, h: cr.height || 1, W, H,
+        r0: { l: meta.l, t: meta.t, r: meta.r, b: meta.b }, baseW, baseH, baseCx, baseCy, moved: false };
+      try { el.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
+    });
+  });
+  $('shapeLineW')?.addEventListener('input', (e) => {
+    if (!editSel || editSel.kind !== 'shape' || !state.pop) return;
+    const st = ensureShapeStyle(editSel.shape);
+    st.lineW = Math.max(0.2, Math.min(4, Number(e.target.value) / 100));
+    if ($('shapeLineWVal')) $('shapeLineWVal').textContent = `${Math.round(st.lineW * 100)}%`;
+    renderPreview();
+  });
+  $('shapeRadius')?.addEventListener('input', (e) => {
+    if (!editSel || editSel.kind !== 'shape' || !state.pop) return;
+    const st = ensureShapeStyle(editSel.shape);
+    st.radius = Math.max(-60, Math.min(120, Number(e.target.value) || 0));
+    if ($('shapeRadiusVal')) $('shapeRadiusVal').textContent = `${Math.round(st.radius)}px`;
+    renderPreview();
+  });
+  $('shapeReset')?.addEventListener('click', () => {
+    if (!editSel || editSel.kind !== 'shape' || !state.pop) return;
+    if (state.pop.shapes) delete state.pop.shapes[editSel.shape];
+    renderPreview(); refreshThumbs();
+    toast(`${SHAPE_LABEL[editSel.shape] || '요소'}를 기본 모양으로 복원했습니다.`);
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  });
   $('peEditBtn')?.addEventListener('click', (e) => {
     e.preventDefault(); e.stopPropagation();
     if (editSel && editSel.kind === 'role') openInlineEditor(editSel.role);
@@ -4434,13 +4878,27 @@ window.__mpstudio = {
   applyPhotoUrl,
   applyCandidate,
   photoInfo: () => ({ url: state.photo.url || '', label: state.photo.label || '', kind: state.photo.kind || '' }),
-  /* v3.7.6 — 캔버스 직접 편집 검수용 읽기 전용 조회 */
+  /* v3.7.6 — 캔버스 직접 편집 검수용 읽기 전용 조회 (v3.7.9 — 도형·개별 필체 확장) */
   editInfo: () => ({
-    sel: editSel ? { kind: editSel.kind, role: editSel.role || '', iid: editSel.iid || '' } : null,
+    sel: editSel ? { kind: editSel.kind, role: editSel.role || '', iid: editSel.iid || '', shape: editSel.shape || '' } : null,
     inline: editInline ? { role: editInline.role } : null,
     popover: ppOpen,
+    dragLock: !!dragLock,
+    fontTarget: fontTarget,
+    shapes: (state.pop && state.pop.shapes) ? JSON.parse(JSON.stringify(state.pop.shapes)) : {},
     meta: (function () { try { return JSON.parse(JSON.stringify(window.__POP_META || null)); } catch (e) { return null; } })(),
   }),
+  studioTab: () => studioTab,
+  setStudioTab: (t, sub) => { stabSelect(t, sub); return studioTab; },
+  fonts: () => FONTS.map((f) => ({ id: f.id, name: f.name, cat: f.cat, css: f.css })),
+  fontCssState: () => { const o = {}; fontCssState.forEach((v, k) => { o[k] = v; }); return o; },
+  setFontTarget: (t) => { fontTarget = (t === 'all' || ROLES.some((r) => r.id === t)) ? t : 'all'; if (fontTarget !== 'all') { role = fontTarget; document.querySelectorAll('#roleChips .chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === role)); syncRoleControls(); } syncFontPickerUi(); return fontTarget; },
+  applyFont: (id) => applyFontChoice(id),
+  resetFont: () => resetFontChoice(),
+  roleStyleOf: (r) => (state.pop && state.pop.style && state.pop.style[r]) ? JSON.parse(JSON.stringify(state.pop.style[r])) : null,
+  shapeStyleOf: (id) => (state.pop && state.pop.shapes && state.pop.shapes[id]) ? JSON.parse(JSON.stringify(state.pop.shapes[id])) : null,
+  setDragLock: (on) => { setDragLock(!!on); return dragLock; },
+  hitAt: (x, y) => ({ role: hitRoleAtPt(x, y), shape: hitShapeAtPt(x, y), meta: popMeta() ? Object.keys(popMeta().shapes || {}) : [] }),
   isVip: () => !!state.vip,
   agent: {
     patchPop: agentPatchPop,

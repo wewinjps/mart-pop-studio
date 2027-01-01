@@ -5,16 +5,48 @@ import { paintFrame, fade } from './frames.js';
 
 export const MAX_BYTES = 1024 * 1024;
 
-/* ── 무료 상업용 한글 폰트 (SIL OFL · jsDelivr 배포) ── */
+/* ── 무료 상업용 한글 폰트 30종 (전부 SIL OFL / Apache 2.0 · jsDelivr @fontsource 배포) ──
+   · cat: pop(굵은 POP) · round(둥근·친근) · hand(손글씨·붓) · serif(고급 명조)
+   · 기본 4종(검은고딕·도현·주아·나눔명조)은 index.html <head>에서 즉시 로드, 나머지는 클릭/탭 열기 때 지연 로드 */
 export const FONTS = [
-  { id: 'pretendard', name: '프리텐다드 (기본)', family: '"Pretendard Variable", Pretendard', css: '' },
-  { id: 'blackhan',   name: '검은고딕 · 초강조',  family: '"Black Han Sans"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/black-han-sans/index.css' },
-  { id: 'jua',        name: '주아 · 귀엽고 친근', family: '"Jua"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/jua/index.css' },
-  { id: 'dohyeon',    name: '도현 · 굵은 광고체', family: '"Do Hyeon"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon/index.css' },
-  { id: 'gowunbatang', name: '고운바탕 · 명조',   family: '"Gowun Batang"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang/index.css' },
-  { id: 'gowundodum', name: '고운돋움 · 부드러움', family: '"Gowun Dodum"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gowun-dodum/index.css' },
-  { id: 'nanumgothic', name: '나눔고딕 · 단정',   family: '"Nanum Gothic"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-gothic/index.css' },
-  { id: 'nanummyeongjo', name: '나눔명조 · 품위', family: '"Nanum Myeongjo"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-myeongjo/index.css' },
+  { id: 'pretendard', name: '프리텐다드 (기본)', cat: 'pop', family: '"Pretendard Variable", Pretendard', css: '' },
+  { id: 'blackhan',   name: '검은고딕 · 초강조', cat: 'pop', family: '"Black Han Sans"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/black-han-sans/index.css' },
+  { id: 'dohyeon',    name: '도현 · 굵은 광고체', cat: 'pop', family: '"Do Hyeon"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon/index.css' },
+  { id: 'gasoekone',  name: '가석원 · 초대형 임팩트', cat: 'pop', family: '"Gasoek One"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gasoek-one/index.css' },
+  { id: 'gothica1',   name: '고딕 A1 · 깔끔 굵은', cat: 'pop', family: '"Gothic A1"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gothic-a1/index.css' },
+  { id: 'notosanskr', name: '노토 산스 KR · 정석 고딕', cat: 'pop', family: '"Noto Sans KR"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/noto-sans-kr/index.css' },
+  { id: 'ibmplex',    name: 'IBM 플렉스 산스 KR · 모던', cat: 'pop', family: '"IBM Plex Sans KR"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/ibm-plex-sans-kr/index.css' },
+  { id: 'orbit',      name: '오르빗 · 미래적', cat: 'pop', family: '"Orbit"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/orbit/index.css' },
+  { id: 'gowundodum', name: '고운돋움 · 부드러움', cat: 'pop', family: '"Gowun Dodum"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gowun-dodum/index.css' },
+  { id: 'nanumgothic', name: '나눔고딕 · 단정', cat: 'pop', family: '"Nanum Gothic"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-gothic/index.css' },
+  { id: 'jua',        name: '주아 · 귀엽고 친근', cat: 'round', family: '"Jua"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/jua/index.css' },
+  { id: 'bagelfat',   name: '베이글팻원 · 통통 굵은', cat: 'round', family: '"Bagel Fat One"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/bagel-fat-one/index.css' },
+  { id: 'sunflower',  name: '해바라기 · 둥근 산세리프', cat: 'round', family: '"Sunflower"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/sunflower/index.css' },
+  { id: 'cutefont',   name: '귀여운 폰트', cat: 'round', family: '"Cute Font"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/cute-font/index.css' },
+  { id: 'dongle',     name: '동글 · 동글동글', cat: 'round', family: '"Dongle"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/dongle/index.css' },
+  { id: 'gaegu',      name: '개구 · 손글씨 메모', cat: 'round', family: '"Gaegu"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gaegu/index.css' },
+  { id: 'nanumpen',   name: '나눔손글씨 펜', cat: 'hand', family: '"Nanum Pen Script"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-pen-script/index.css' },
+  { id: 'nanumbrush', name: '나눔손글씨 붓', cat: 'hand', family: '"Nanum Brush Script"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-brush-script/index.css' },
+  { id: 'gamjaflower', name: '감자꽃', cat: 'hand', family: '"Gamja Flower"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gamja-flower/index.css' },
+  { id: 'poorstory',  name: '서툰이야기', cat: 'hand', family: '"Poor Story"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/poor-story/index.css' },
+  { id: 'stylish',    name: '스타일리시', cat: 'hand', family: '"Stylish"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/stylish/index.css' },
+  { id: 'himelody',   name: '하이 멜로디', cat: 'hand', family: '"Hi Melody"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/hi-melody/index.css' },
+  { id: 'singleday',  name: '싱글데이', cat: 'hand', family: '"Single Day"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/single-day/index.css' },
+  { id: 'yeonsung',   name: '연성', cat: 'hand', family: '"Yeon Sung"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/yeon-sung/index.css' },
+  { id: 'kirang',     name: '기랑해랑', cat: 'hand', family: '"Kirang Haerang"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/kirang-haerang/index.css' },
+  { id: 'eastsea',    name: '동해독도 · 힘찬 붓글씨', cat: 'hand', family: '"East Sea Dokdo"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/east-sea-dokdo/index.css' },
+  { id: 'nanummyeongjo', name: '나눔명조 · 품위', cat: 'serif', family: '"Nanum Myeongjo"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/nanum-myeongjo/index.css' },
+  { id: 'gowunbatang', name: '고운바탕 · 명조', cat: 'serif', family: '"Gowun Batang"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/gowun-batang/index.css' },
+  { id: 'songmyung',  name: '송명 · 전통 명조', cat: 'serif', family: '"Song Myung"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/song-myung/index.css' },
+  { id: 'hahmlet',    name: '함렛 · 고급 명조', cat: 'serif', family: '"Hahmlet"', css: 'https://cdn.jsdelivr.net/npm/@fontsource/hahmlet/index.css' },
+];
+/* 폰트 미리보기 그리드 분류 (탭 순서) */
+export const FONT_CATS = [
+  { id: 'all', name: '전체' },
+  { id: 'pop', name: '굵은 POP' },
+  { id: 'hand', name: '손글씨·붓' },
+  { id: 'round', name: '둥근·친근' },
+  { id: 'serif', name: '고급 명조' },
 ];
 
 const FALLBACK = '"Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif';
@@ -43,7 +75,7 @@ let POP_STYLE = null;
 export function roleHasRot(s) {
   const st = s && s.style;
   if (!st) return false;
-  return ['brand', 'badge', 'item', 'spec', 'orig', 'sale', 'note', 'period', 'pct'].some((k) => st[k] && Math.abs(Number(st[k].rot) || 0) > 0.01);
+  return ['brand', 'badge', 'item', 'spec', 'orig', 'sale', 'note', 'period', 'pct', 'unit', 'evname', 'evwhen', 'evnote', 'label'].some((k) => st[k] && Math.abs(Number(st[k].rot) || 0) > 0.01);
 }
 
 function fontPx(font) {
@@ -51,16 +83,28 @@ function fontPx(font) {
   return m ? Number(m[1]) : 24;
 }
 
-/* withRole 밖에서 그린 글자 중 마트명·판매기간을 역할로 판별 */
+/* withRole 밖에서 그린 글자(마트명·판매기간·행사 배너·템플릿 전용 라벨)를 역할로 판별 — v3.7.9 전수 역할 */
 function detectAutoRole(text, meta) {
   if (CUR && CUR.role) return '';
   const str = text == null ? '' : String(text);
   if (!str.trim()) return '';
-  const mr = (meta && meta.mart) || '';
-  const plain = str.replace(/[…\s]+$/, '');
-  if (mr && (str === mr || (plain.length >= 2 && mr.indexOf(plain) === 0))) return 'brand';
+  const raw = str.replace(/[…\s]+$/, '');
+  if (/^(?:원|%|할인|\d+%?)$/.test(raw)) return '';
+  const m = meta || {};
+  const eq = (a) => a != null && String(a).trim() && (raw === String(a).trim() || str === String(a).trim());
+  if (m.saleText && eq(m.saleText)) return 'sale';
+  if (m.origText && eq(m.origText)) return 'orig';
+  if (m.item && eq(m.item)) return 'item';
+  if (m.badge && (eq(m.badge) || (String(m.badge).trim().length >= 2 && raw.indexOf(String(m.badge).trim()) >= 0))) return 'badge';
+  if (m.note && eq(m.note)) return 'note';
+  if (m.spec && (eq(m.spec) || (String(m.spec).trim().length >= 2 && raw.indexOf(String(m.spec).trim()) >= 0))) return 'spec';
+  if (m.evName && eq(m.evName)) return 'evname';
+  if (m.evWhen && eq(m.evWhen)) return 'evwhen';
+  if (m.evNote && eq(m.evNote)) return 'evnote';
+  if (m.mart && (eq(m.mart) || (raw.length >= 2 && String(m.mart).indexOf(raw) === 0))) return 'brand';
   if (/^(?:판매기간|기간\s|OPEN\s?TIME|행사\s?기간)/i.test(str)) return 'period';
-  return '';
+  if (m.pct && /^\d+\s*%/.test(raw)) return 'pct';
+  return 'label';
 }
 
 /* 글자 한 줄의 실제 캔버스 좌표 외곽(변환·회전 반영)을 잰다 */
@@ -97,7 +141,7 @@ function textExtent(ctx, text, x, y, maxW) {
 
 function recordRoleText(ctx, text, x, y, maxW, role) {
   const meta = ACTIVE_META;
-  if (!meta || !role || role === 'pct') return;
+  if (!meta || !role) return;
   const box = textExtent(ctx, text, x, y, maxW);
   const cur = meta.roles[role];
   if (!cur) meta.roles[role] = box;
@@ -123,18 +167,25 @@ function installTextHook(ctx) {
     }
     const inside = (CUR && CUR.role) || '';
     if (inside) {
+      let savedFill = null;
+      if (CUR && CUR.color) { savedFill = ctx.fillStyle; ctx.fillStyle = CUR.color; }
       recordRoleText(ctx, text, x, y, maxW, inside);
-      return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+      const rr = maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
+      if (savedFill !== null) ctx.fillStyle = savedFill;
+      return rr;
     }
     const auto = detectAutoRole(text, meta);
     if (!auto) return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
-    /* withRole 밖에서 그린 마트명·판매기간 — 역할 스타일(dx·dy·크기·회전)을 여기서 직접 적용 */
+    /* withRole 밖에서 그린 마트명·판매기간·행사·라벨 — 역할 스타일(dx·dy·크기·회전·필체·색)을 여기서 직접 적용 */
     const st = (POP_STYLE && POP_STYLE[auto]) || null;
     const dx = st && isFinite(st.dx) ? Number(st.dx) : 0;
     const dy = st && isFinite(st.dy) ? Number(st.dy) : 0;
     const sc = st && Number(st.size) > 0 ? Math.max(0.5, Math.min(2.2, Number(st.size))) : 1;
     const rot = st && isFinite(st.rot) ? Math.max(-180, Math.min(180, Number(st.rot))) : 0;
-    if (!dx && !dy && sc === 1 && !rot) {
+    const fontId = (st && st.font) || (POP_STYLE && POP_STYLE.font) || '';
+    const useFont = fontId && fontId !== 'pretendard' ? fontStack(fontId) : null;
+    const color = st && st.color ? st.color : null;
+    if (!dx && !dy && sc === 1 && !rot && !useFont && !color) {
       recordRoleText(ctx, text, x, y, maxW, auto);
       return maxW === undefined ? orig.call(ctx, text, x, y) : orig.call(ctx, text, x, y, maxW);
     }
@@ -158,6 +209,13 @@ function installTextHook(ctx) {
           if (maxW2 !== undefined && isFinite(maxW2)) maxW2 = maxW2 * sc;
         }
       }
+      if (useFont) {
+        const f0 = String(ctx.font || '');
+        const mp = /(\d+(?:\.\d+)?)px/.exec(f0);
+        const wt = /^(\d{3})\s/.exec(f0);
+        if (mp) ctx.font = `${wt ? wt[1] : '700'} ${mp[1]}px ${useFont}`;
+      }
+      if (color) ctx.fillStyle = color;
       recordRoleText(ctx, text, x2, y, maxW2, auto);
       return maxW2 === undefined ? orig.call(ctx, text, x2, y) : orig.call(ctx, text, x2, y, maxW2);
     } finally { ctx.restore(); }
@@ -172,17 +230,18 @@ export function fontStack(id) {
 }
 export function fontById(id) { return FONTS.find((x) => x.id === id) || FONTS[0]; }
 
-/* 역할(role) 안에서만 글자 크기·폰트·이동·회전을 적용한다 (v3.7.6 — 회전 rot · 역할 기록) */
+/* 역할(role) 안에서만 글자 크기·필체·이동·회전·색을 적용한다 (v3.7.6 — 회전 rot · 역할 기록 / v3.7.9 — 개별 필체·색) */
 export function withRole(ctx, s, role, fn) {
   const st = s && s.style;
   const r = (st && st[role]) || null;
-  const useFont = st && st.font && st.font !== 'pretendard' ? fontStack(st.font) : null;
+  const fontId = (r && r.font) || (st && st.font) || '';
+  const useFont = fontId && fontId !== 'pretendard' ? fontStack(fontId) : null;
   const scale = r && Number(r.size) > 0 ? Math.max(0.5, Math.min(2.2, Number(r.size))) : 1;
   const dx = r && isFinite(r.dx) ? Number(r.dx) : 0;
   const dy = r && isFinite(r.dy) ? Number(r.dy) : 0;
   const rot = r && isFinite(r.rot) ? Math.max(-180, Math.min(180, Number(r.rot))) : 0;
   const prev = CUR;
-  CUR = { scale, font: useFont || BASE_FONT, role: role || '' };
+  CUR = { scale, font: useFont || BASE_FONT, role: role || '', color: (r && r.color) || null };
   const needTf = !!(useFont || scale !== 1 || dx || dy || rot);
   try {
     if (needTf) {
@@ -313,6 +372,19 @@ export const TEMPLATES = [
   {"id": "pl_summer", "name": "여름 · 시트러스 무지틀", "kind": "frame", "frame": "summer", "w": 1200, "h": 1600, "bg": "#FFFFFC", "accent": "#0E8C8A", "ink": "#123B3A", "soft": "#E1F7F4", "band": "#CFF0EC", "band2": "#2E9E9A", "accent2": "#F2C230", "note": "여름 시트러스 외각 무지틀 · 가운데 무지·글자 전용", "cats": ["plain"], "badgeDefault": "여름 상큼 특가", "noPhoto": true},
   {"id": "pl_autumn", "name": "가을 · 단풍 무지틀", "kind": "frame", "frame": "autumn", "w": 1200, "h": 1600, "bg": "#FFFCF5", "accent": "#A84A12", "ink": "#33261A", "soft": "#F8EAD4", "band": "#F7E6C8", "band2": "#B5651D", "accent2": "#D98E2B", "note": "가을 단풍 외각 무지틀 · 가운데 무지·글자 전용", "cats": ["plain"], "badgeDefault": "가을 햇과일", "noPhoto": true},
   {"id": "pl_winter", "name": "겨울 · 눈꽃 무지틀", "kind": "frame", "frame": "winter", "w": 1200, "h": 1600, "bg": "#FCFDFF", "accent": "#2F6FA8", "ink": "#1E2C3A", "soft": "#E6F1FA", "band": "#E6F1FA", "band2": "#9BBBDD", "accent2": "#8FB3D9", "note": "겨울 눈꽃 외각 무지틀 · 가운데 무지·글자 전용", "cats": ["plain"], "badgeDefault": "겨울 특가", "noPhoto": true},
+  /* ── v3.7.9 정중앙 센터 무지틀 12종 (cats: plain · noPhoto · kind: center) — data/pop-templates.json 과 동일 ── */
+  {"id": "ct_hyper", "name": "센터 초특가 초대형", "kind": "center", "center": "hyper", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#C8102E", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 품목명 → 초대형 가격 → 원가 취소선", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_minframe", "name": "센터 미니멀 프레임", "kind": "center", "center": "minframe", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 얇은 검정 테두리 1선 + 모든 텍스트 중앙", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_topband", "name": "센터 상단띠 볼드", "kind": "center", "center": "topband", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 상단 가는 검정 배지 1줄 + 중앙 품목·가격", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_twoline", "name": "센터 2줄 균형형", "kind": "center", "center": "twoline", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 품목·중량 2줄 크게 + 하단 대형 가격 중앙", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_origvs", "name": "센터 원가·할인가 대비", "kind": "center", "center": "origvs", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#C8102E", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 위 정상가 취소선 / 아래 압도적 할인가", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_card", "name": "센터 세로 정중앙 명함형", "kind": "center", "center": "card", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 위아래 넉넉한 여백 · 매장 소형 쇼카드용", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_double", "name": "센터 이중선 클래식", "kind": "center", "center": "double", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 얇은 이중 테두리 + 정통 마트 가격표", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_boxprice", "name": "센터 박스 가격 강조", "kind": "center", "center": "boxprice", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 품목 위 중앙 + 얇은 둥근 박스 안 대형 가격", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_pctcircle", "name": "센터 할인율 원배지", "kind": "center", "center": "pctcircle", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 품목·가격 + 가격 옆 얇은 할인율 원배지", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_bogo", "name": "센터 1+1 묶음 전용", "kind": "center", "center": "bogo", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#C8102E", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 1+1 굵은 라벨 + 품목 + 합계·개당가", "cats": ["plain"], "badgeDefault": "1+1", "noPhoto": true},
+  {"id": "ct_unit", "name": "센터 단가 강조형", "kind": "center", "center": "unit", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#C8102E", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 품목 + 대형 판매가 + 100g당 / 개당 선명", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
+  {"id": "ct_wide", "name": "센터 여백 와이드형", "kind": "center", "center": "wide", "w": 1200, "h": 1600, "bg": "#FFFFFF", "accent": "#111111", "ink": "#111111", "soft": "#F5F5F5", "note": "정중앙 · 초절전 흑백 잉크 · 시인성 최우선 대형", "cats": ["plain"], "badgeDefault": "오늘의 특가", "noPhoto": true},
 ];
 
 export const LAYOUT_KINDS = [
@@ -343,6 +415,7 @@ export const LAYOUT_KINDS = [
   { kind: "dusk_sticker", name: "마감 떨이 노란딱지" },
   { kind: "gift_premium", name: "명절 선물세트" },
   { kind: "open_clearance", name: "오픈·재고정리" },
+  { kind: "center", name: "정중앙 센터 무지틀 (12종 · 중앙 정렬)" },
   { kind: "tred", name: "텍스트 초특가 레드 (사진 없음)" },
   { kind: "tyellow", name: "텍스트 노랑 마트 (사진 없음)" },
   { kind: "tink", name: "텍스트 잉크절약 흑백 (사진 없음)" },
@@ -416,6 +489,16 @@ function drawCover(ctx, img, x, y, w, h, r) {
   ctx.restore();
 }
 function photo(ctx, img, x, y, w, h, r, borderColor, borderW = 0, shadow = true) {
+  /* v3.7.9 — 사진 프레임(photoBox) 직접 이동·확대·축소·선굵기·둥글기 */
+  let rad = r, bw = borderW;
+  if (CURRENT_S) {
+    const ao = applyShape(CURRENT_S, 'photoBox', { x, y, w, h, lineW: borderW || 1, radius: r });
+    x = ao.x; y = ao.y; w = ao.w; h = ao.h;
+    rad = ao.radius;
+    bw = borderW > 0 ? Math.max(1, ao.lineW) : 0;
+    if (!ACTIVE_META) { /* noop */ }
+    if (ACTIVE_META && !CURRENT_S.photoOff) regShape('photoBox', 'photo', { x, y, w, h, lineW: bw, radius: rad }, { photo: true });
+  }
   /* v3.7.6 — 사진 영역을 기록해 두면 캔버스에서 사진을 눌러 바로 교체 팝오버를 띄운다 */
   if (ACTIVE_META) ACTIVE_META.photos.push({ x, y, w, h });
   if (shadow) {
@@ -424,18 +507,18 @@ function photo(ctx, img, x, y, w, h, r, borderColor, borderW = 0, shadow = true)
     ctx.shadowBlur = 30;
     ctx.shadowOffsetY = 12;
     ctx.fillStyle = borderColor || '#fff';
-    roundRect(ctx, x, y, w, h, r);
+    roundRect(ctx, x, y, w, h, rad);
     ctx.fill();
     ctx.restore();
   }
   if (img) {
-    drawCover(ctx, img, x, y, w, h, r);
+    drawCover(ctx, img, x, y, w, h, rad);
   } else {
     const g = ctx.createLinearGradient(x, y, x + w, y + h);
     g.addColorStop(0, 'rgba(0,0,0,.06)');
     g.addColorStop(1, 'rgba(0,0,0,.12)');
     ctx.fillStyle = g;
-    roundRect(ctx, x, y, w, h, r);
+    roundRect(ctx, x, y, w, h, rad);
     ctx.fill();
     ctx.fillStyle = 'rgba(255,255,255,.75)';
     setFont(ctx, 34, 700);
@@ -443,11 +526,11 @@ function photo(ctx, img, x, y, w, h, r, borderColor, borderW = 0, shadow = true)
     ctx.fillText('사진 준비 중…', x + w / 2, y + h / 2);
     ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   }
-  if (borderW > 0) {
+  if (bw > 0) {
     ctx.save();
-    roundRect(ctx, x + borderW / 2, y + borderW / 2, w - borderW, h - borderW, Math.max(2, r - borderW / 2));
+    roundRect(ctx, x + bw / 2, y + bw / 2, w - bw, h - bw, Math.max(2, rad - bw / 2));
     ctx.strokeStyle = borderColor || '#fff';
-    ctx.lineWidth = borderW;
+    ctx.lineWidth = bw;
     ctx.stroke();
     ctx.restore();
   }
@@ -687,6 +770,37 @@ function boxReset() {
   BOXES = [];
   if (typeof window !== 'undefined') window.__POP_BOXES = BOXES;
 }
+/* ── v3.7.9 · 도형/라인(사진 프레임·외곽 테두리·배너·가격 박스·할인 원배지·구분선) 직접 조절 ──
+   state.pop.shapes[id] = { dx, dy, sx, sy, lineW, radius } (dx·dy 는 캔버스 대비 비율, sx·sy 는 기본 크기 배율) */
+let CURRENT_S = null;
+function shStyle(s, id) {
+  const o = (s && s.shapes && s.shapes[id]) || {};
+  return {
+    dx: Number(o.dx) || 0, dy: Number(o.dy) || 0,
+    sx: Number(o.sx) > 0 ? Number(o.sx) : 1,
+    sy: Number(o.sy) > 0 ? Number(o.sy) : 1,
+    lineW: Number(o.lineW) > 0 ? Number(o.lineW) : 1,
+    radius: Number(o.radius) || 0,
+  };
+}
+function applyShape(s, id, base) {
+  const sh = shStyle(s, id);
+  const ox = base.x + base.w / 2, oy = base.y + base.h / 2;
+  const cx = ox + sh.dx * BOUNDS.w, cy = oy + sh.dy * BOUNDS.h;
+  const w = Math.max(8, base.w * sh.sx), h = Math.max(4, base.h * sh.sy);
+  return {
+    x: cx - w / 2, y: cy - h / 2, w, h,
+    lineW: (base.lineW || 1) * sh.lineW,
+    radius: Math.max(0, (base.radius || 0) + sh.radius),
+    sh,
+  };
+}
+function regShape(id, kind, r, extra) {
+  if (!ACTIVE_META) return;
+  if (!ACTIVE_META.shapes) ACTIVE_META.shapes = {};
+  ACTIVE_META.shapes[id] = Object.assign({ id, kind, l: r.x, t: r.y, r: r.x + r.w, b: r.y + r.h,
+    lineW: r.lineW || 1, radius: r.radius || 0, base: !!(CURRENT_S && CURRENT_S.shapes && CURRENT_S.shapes[id]) }, extra || {});
+}
 function boxAdd(kind, l, t, r, b) {
   const o = { kind, l: Math.round(l), t: Math.round(t), r: Math.round(r), b: Math.round(b) };
   BOXES.push(o);
@@ -790,13 +904,17 @@ function footerNote(s) {
 function drawFooterNote(ctx, s, x, y, size, color, align = 'right') {
   const n = footerNote(s);
   if (!n) return 0;
-  const txt = clipTo(ctx, n, BOUNDS.w - 200, size, 700);
-  setFont(ctx, size, 700, 0.2);
-  ctx.fillStyle = color;
-  ctx.textAlign = align;
-  ctx.fillText(txt, x, y);
-  ctx.textAlign = 'left';
-  return ctx.measureText(txt).width;
+  let w = 0;
+  withRole(ctx, s, 'evname', () => {
+    const txt = clipTo(ctx, n, BOUNDS.w - 200, size, 700);
+    setFont(ctx, size, 700, 0.2);
+    ctx.fillStyle = color;
+    ctx.textAlign = align;
+    ctx.fillText(txt, x, y);
+    ctx.textAlign = 'left';
+    w = ctx.measureText(txt).width;
+  });
+  return w;
 }
 
 /* ══ 1. 클린 스튜디오 — 마트명 · 품목명 · 판매가가 큰 기본형 ══ */
@@ -4092,16 +4210,39 @@ function eventBanner(ctx, W, H, s, t) {
   const head = [name, when].filter(Boolean).join('  ·  ');
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.fillStyle = fg;
-  if (head) {
-    const hs = fitSize(ctx, head, W - 120, 40, 22, 800, -0.5);
-    setFont(ctx, hs, 800, -0.5);
-    ctx.fillText(head, 60, top + (note ? 56 : 58));
+  /* v3.7.9 — 행사명(evname) · 시간(evwhen) · 안내(evnote) 각각 개별 역할로 기록·이동 */
+  const y1 = top + (note ? 56 : 58);
+  let x = 60;
+  if (name) {
+    withRole(ctx, s, 'evname', () => {
+      const ns = fitSize(ctx, name, W - 120, 40, 22, 800, -0.5);
+      setFont(ctx, ns, 800, -0.5);
+      ctx.fillStyle = fg; ctx.textAlign = 'left';
+      const disp = clipTo(ctx, name, W - 120, ns, 800);
+      ctx.fillText(disp, 60, y1);
+      x = 60 + ctx.measureText(disp).width;
+    });
+  }
+  if (when) {
+    const wx = name ? x + 30 : 60;
+    if (name) {
+      ctx.save(); ctx.fillStyle = fg; ctx.globalAlpha = 0.65;
+      ctx.beginPath(); ctx.arc(x + 15, y1 - 12, 4, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+    withRole(ctx, s, 'evwhen', () => {
+      const ws = fitSize(ctx, when, Math.max(120, W - wx - 60), 30, 18, 700, 0);
+      setFont(ctx, ws, 700, 0);
+      ctx.fillStyle = fg; ctx.textAlign = 'left';
+      ctx.fillText(clipTo(ctx, when, Math.max(120, W - wx - 60), ws, 700), wx, y1 - 4);
+    });
   }
   if (note) {
-    setFont(ctx, 26, 700, 0);
-    ctx.globalAlpha = 0.92;
-    ctx.fillText(clipTo(ctx, note, W - 120, 26, 700), 60, top + 104);
-    ctx.globalAlpha = 1;
+    withRole(ctx, s, 'evnote', () => {
+      setFont(ctx, 26, 700, 0);
+      ctx.globalAlpha = 0.92; ctx.fillStyle = fg; ctx.textAlign = 'left';
+      ctx.fillText(clipTo(ctx, note, W - 120, 26, 700), 60, top + 104);
+      ctx.globalAlpha = 1;
+    });
   }
   ctx.restore();
 }
@@ -4404,7 +4545,33 @@ function framePlainStack(ctx, W, H, s, t) {
 }
 
 function L_frame(ctx, W, H, s, img, t) {
-  paintFrame(ctx, W, H, t);
+  /* v3.7.9 — 외곽 프레임/테두리(frameBox) 이동·확대·축소·선굵기 */
+  const fsh = shStyle(s, 'frameBox');
+  ctx.save();
+  if (fsh.dx || fsh.dy || fsh.sx !== 1 || fsh.sy !== 1) {
+    ctx.fillStyle = t.bg || '#FFFFFF'; ctx.fillRect(0, 0, W, H);
+    ctx.translate(W / 2 + fsh.dx * W, H / 2 + fsh.dy * H);
+    ctx.scale(fsh.sx, fsh.sy);
+    ctx.translate(-W / 2, -H / 2);
+  }
+  if (Math.abs(fsh.lineW - 1) > 0.01) {
+    const oStroke = ctx.stroke;
+    ctx.stroke = function () {
+      const lw = ctx.lineWidth;
+      try { ctx.lineWidth = Math.max(0.6, lw * fsh.lineW); return oStroke.apply(ctx, arguments); }
+      finally { ctx.lineWidth = lw; }
+    };
+    paintFrame(ctx, W, H, t);
+    ctx.stroke = oStroke;
+  } else {
+    paintFrame(ctx, W, H, t);
+  }
+  ctx.restore();
+  {
+    const k0 = W / 1200;
+    const ao = applyShape(s, 'frameBox', { x: 30 * k0, y: 30 * k0, w: W - 60 * k0, h: H - 60 * k0, lineW: 1, radius: 0 });
+    regShape('frameBox', 'frame', ao, { frame: t.frame || 'frame' });
+  }
   /* v3.6 — 무지·외각 틀(t.noPhoto) 또는 「사진 칸 숨김」(s.photoOff): 사진 액자 없이 글자만 */
   if (t.noPhoto || s.photoOff) {
     if (!s.handwrite) framePlainStack(ctx, W, H, s, t);
@@ -4574,6 +4741,311 @@ function L_frame(ctx, W, H, s, img, t) {
   drawFooterNote(ctx, s, R, fy, 26 * ky, fade(ink, 0.62));
 }
 
+/* ══════════ v3.7.9 · 정중앙 센터 무지틀 12종 — 모든 글자 textAlign='center' · 잉크 절약 ══════════ */
+function cText(ctx, s, o) {
+  return plainLineBlock(ctx, s, {
+    kind: o.kind || (o.role === 'brand' ? 'mart' : o.role), role: o.role, cx: o.cx, text: o.text,
+    size: o.size, min: o.min == null ? o.size * 0.5 : o.min, weight: o.weight || 800,
+    track: o.track || 0, color: o.color, maxW: o.maxW, gap: o.gap || 0,
+  });
+}
+function cPrice(ctx, s, o) {
+  const txt = saleText(s);
+  let M = null;
+  const measure = () => {
+    withRole(ctx, s, 'sale', () => {
+      const fm = framePriceMetrics(ctx, txt, o.maxW, o.size, o.min);
+      setFont(ctx, fm.size, 800, -6);
+      const m1 = ctx.measureText(txt);
+      const asc = (m1 && Number(m1.actualBoundingBoxAscent)) || fm.size * 0.84;
+      const desc = (m1 && Number(m1.actualBoundingBoxDescent)) || fm.size * 0.2;
+      M = { size: fm.size, total: fm.total, asc, desc: Math.max(desc, fm.size * 0.2) };
+    });
+    return M.asc + M.desc;
+  };
+  const draw = (top) => {
+    withRole(ctx, s, 'sale', () => {
+      const base = top + M.asc, x0 = o.cx - M.total / 2;
+      bigPrice(ctx, x0, base, txt, o.color, o.maxW, o.size, o.min);
+      boxAdd('sale', x0, top, x0 + M.total, base + M.desc);
+    });
+  };
+  return { h: measure(), gap: o.gap || 0, draw, total: () => (M ? M.total : 0), size: () => (M ? M.size : 0) };
+}
+function cOrig(ctx, s, o) {
+  const origN = Number(s.orig) || 0, saleN = Number(s.sale);
+  if (!(origN > 0 && isFinite(saleN) && saleN >= 0 && origN > saleN)) return null;
+  const label = '정상가', num = won(origN) + '원';
+  let M = null;
+  const measure = () => {
+    withRole(ctx, s, 'orig', () => {
+      const ls = Math.round(o.size * 0.58), ns = o.size;
+      setFont(ctx, ls, 700, 1); const lw = ctx.measureText(label).width;
+      setFont(ctx, ns, 700, -1); const m1 = ctx.measureText(num);
+      const asc = (m1 && Number(m1.actualBoundingBoxAscent)) || ns * 0.82;
+      M = { ls, ns, lw, asc, total: lw + 18 + m1.width };
+    });
+    return M.asc + M.ns * 0.24;
+  };
+  const draw = (top) => {
+    withRole(ctx, s, 'orig', () => {
+      const base = top + M.asc, x0 = o.cx - M.total / 2;
+      setFont(ctx, M.ls, 700, 1); ctx.fillStyle = o.color; ctx.textAlign = 'left';
+      ctx.fillText(label, x0, base - 2);
+      origLine(ctx, x0 + M.lw + 18, base, origN, o.color, M.ns);
+      boxAdd('orig', x0, top, x0 + M.total, base + M.ns * 0.24);
+    });
+  };
+  return { h: measure(), gap: o.gap || 0, draw };
+}
+function cPill(ctx, s, o) {
+  const text = String(o.text || '');
+  let M = null;
+  const measure = () => {
+    withRole(ctx, s, o.role, () => {
+      const bs = fitSize(ctx, text, o.maxW, o.size, o.size * 0.55, 800, 0.2);
+      setFont(ctx, bs, 800, 0.2);
+      M = { bs, tw: Math.min(ctx.measureText(text).width, o.maxW), h: o.h };
+    });
+    return M.h;
+  };
+  const draw = (top) => {
+    withRole(ctx, s, o.role, () => {
+      setFont(ctx, M.bs, 800, 0.2);
+      const bw = M.tw + (o.padX || 44) * 2, bx = o.cx - bw / 2, by = top;
+      ctx.fillStyle = o.bg; roundRect(ctx, bx, by, bw, M.h, o.radius == null ? M.h / 2 : o.radius); ctx.fill();
+      ctx.fillStyle = o.fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(text, o.cx, by + M.h / 2 + 1);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      boxAdd(o.role === 'badge' ? 'badge' : 'pct', bx, by, bx + bw, by + M.h);
+    });
+  };
+  return { h: measure(), gap: o.gap || 0, draw };
+}
+function cSeqH(list) { let h = 0, n = 0; list.forEach((b) => { if (!b) return; if (n) h += b.gap || 0; h += b.h; n++; }); return h; }
+function cSeqDraw(list, y) { let n = 0; list.forEach((b) => { if (!b) return; if (n) y += b.gap || 0; b.draw(y); y += b.h; n++; }); return y; }
+function cStack(blocks, TOP, BOT, o) {
+  o = o || {};
+  const list = blocks.filter(Boolean);
+  if (!list.length) return;
+  const AREA = BOT - TOP;
+  let contentH = 0;
+  list.forEach((b, i) => { if (i > 0) contentH += b.gap || 0; contentH += b.h; });
+  const gapSum = list.slice(1).reduce((a, b) => a + (b.gap || 0), 0);
+  let extra = 0;
+  if (contentH < AREA && !o.fixed) {
+    const slack = AREA - contentH;
+    extra = gapSum > 0 ? Math.min(slack * (o.fill || 0.85), gapSum * (o.grow || 1.7)) : 0;
+  }
+  let y = o.fixed ? TOP + Math.max(0, (AREA - contentH) / 2) : TOP + Math.max(0, (AREA - (contentH + extra)) / 2);
+  list.forEach((b, i) => {
+    if (i > 0) y += (b.gap || 0) + (extra && gapSum > 0 ? extra * ((b.gap || 0) / gapSum) : 0);
+    b.draw(y); y += b.h;
+  });
+}
+function cDivider(ctx, s, o) {
+  // o: { cx, w, h, color, gap }
+  const block = {
+    h: o.h, gap: o.gap || 0,
+    draw: (top) => {
+      const base = { x: o.cx - o.w / 2, y: top, w: o.w, h: o.h, lineW: 1, radius: 0 };
+      const ao = applyShape(s, 'divider', base);
+      ctx.save(); ctx.fillStyle = o.color; ctx.fillRect(ao.x, ao.y, ao.w, Math.max(2, ao.h * ao.sh.lineW)); ctx.restore();
+      regShape('divider', 'divider', ao, { label: '구분선' });
+    },
+  };
+  return block;
+}
+
+function L_center(ctx, W, H, s, img, t) {
+  const k = W / 1200, ky = H / 1600, cx = W / 2;
+  const mode = (t && t.center) || 'hyper';
+  const ink = (t && t.ink) || '#111111';
+  const accent = (t && t.accent) || '#111111';
+  const bg = (t && t.bg) || '#FFFFFF';
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  if (s.handwrite) {
+    if (mode === 'minframe' || mode === 'double') {
+      const ao = applyShape(s, 'frameBox', { x: 76 * k, y: 104 * ky, w: W - 152 * k, h: H - 208 * ky, lineW: 5 * k, radius: 0 });
+      ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, ao.lineW);
+      roundRect(ctx, ao.x, ao.y, ao.w, ao.h, ao.radius); ctx.stroke();
+      if (mode === 'double' && ao.w > 120 * k && ao.h > 120 * k) { const in2 = 18 * k; ctx.lineWidth = Math.max(1, ao.lineW * 0.42); roundRect(ctx, ao.x + in2, ao.y + in2, ao.w - in2 * 2, ao.h - in2 * 2, ao.radius); ctx.stroke(); }
+      ctx.restore(); regShape('frameBox', 'frame', ao, { frame: mode });
+    }
+    return;
+  }
+  let maxW = W - 240 * k;
+
+  const martRaw = String(brand(s) || '').trim();
+  const itemRaw = String(s.item || '').trim();
+  const specRaw = String(s.spec || '').trim();
+  const specFull = specLine(s);
+  const noteRaw = String(s.note || '').trim();
+  const badgeRaw = String(s.badge || '').trim();
+  const periodRaw = String(s.period || '').trim();
+  const priceOn = Number(s.orig) > 0 || saleText(s) !== '—';
+  const pct = showPct(s) ? pctOff(s.orig, s.sale) : 0;
+  const muted = fade(ink, 0.58);
+  const fnote = footerNote(s);
+  const evOn = hasEvent(s.event);
+  const evH = evOn ? (String((s.event && s.event.note) || '').trim() ? 128 : 88) : 0;
+  const TOP_B = 104 * ky, BOT_B = H - evH - 78 * ky;
+
+  const bBrand = (size = 46, color = accent, gap = 0) => martRaw ? cText(ctx, s, { role: 'brand', cx, text: martRaw, size: size * ky, min: 24 * ky, weight: 800, track: 3, color, maxW: maxW - 80 * k, gap }) : null;
+  const bBadge = (gap = 0, bgc = ink, fgc = '#FFFFFF', size = 24) => badgeRaw ? cPill(ctx, s, { role: 'badge', text: badgeRaw, cx, size: size * ky, maxW: maxW - 160 * k, bg: bgc, fg: fgc, padX: 34 * k, h: 58 * ky, gap }) : null;
+  const bBadgeText = (gap = 0, color = ink) => badgeRaw ? cText(ctx, s, { role: 'badge', cx, text: badgeRaw, size: 50 * ky, min: 24 * ky, weight: 800, track: 5, color, maxW, gap }) : null;
+  const bItem = (size = 156, gap = 0, color = ink) => itemRaw ? cText(ctx, s, { role: 'item', cx, text: itemRaw, size: size * ky, min: 68 * ky, weight: 800, track: -2, color, maxW, gap }) : null;
+  const bSpec = (size = 40, gap = 0, color = muted, text) => { const tx = text != null ? text : specFull; return tx ? cText(ctx, s, { role: 'spec', cx, text: tx, size: size * ky, min: 22 * ky, weight: 600, track: 0, color, maxW: maxW - 10 * k, gap }) : null; };
+  const bPrice = (size = 288, gap = 0, color = accent, lim) => priceOn ? cPrice(ctx, s, { cx, size: size * ky, min: 88 * ky, color, maxW: lim || maxW, gap }) : null;
+  const bOrig = (size = 50, gap = 0, color = muted) => cOrig(ctx, s, { cx, size: size * ky, color, gap });
+  const bNote = (size = 42, gap = 0, color = fade(ink, 0.86)) => noteRaw ? cText(ctx, s, { role: 'note', cx, text: noteRaw, size: size * ky, min: 22 * ky, weight: 700, track: 0, color, maxW: maxW - 20 * k, gap }) : null;
+  const bPctText = (size = 40, gap = 0, color = accent) => pct ? cText(ctx, s, { role: 'pct', cx, text: `${pct}% 할인`, size: size * ky, min: 20 * ky, weight: 800, track: 1, color, maxW: maxW - 60 * k, gap }) : null;
+  const bUnit = (size = 64, gap = 0, color = ink) => { const u = unitInfo(s); return u ? cText(ctx, s, { role: 'unit', kind: 'spec', cx, text: u.text, size: size * ky, min: 28 * ky, weight: 800, track: 0, color, maxW: maxW - 10 * k, gap }) : null; };
+  const bFoot = (gap = 20 * ky) => {
+    const lines = [];
+    if (fnote) lines.push({ role: 'evname', kind: 'spec', text: fnote, size: 32 * ky, color: fade(ink, 0.72), weight: 700 });
+    if (periodRaw) lines.push({ role: 'period', kind: 'spec', text: `판매기간 ${periodRaw}`, size: 30 * ky, color: muted, weight: 600 });
+    if (s.trial) lines.push({ role: 'label', kind: 'note', text: '체험판 · 비회원', size: 28 * ky, color: fade(ink, 0.5), weight: 600 });
+    if (!lines.length) return null;
+    const bl = lines.map((ln) => cText(ctx, s, { role: ln.role, kind: ln.kind, cx, text: ln.text, size: ln.size, min: 18 * ky, weight: ln.weight, color: ln.color, maxW: maxW - 30 * k }));
+    let h = 0; bl.forEach((b, i) => { if (i) h += 8 * ky; h += b.h; });
+    return { h, gap, draw: (top) => { let y = top; bl.forEach((b, i) => { if (i) y += 8 * ky; b.draw(y); y += b.h; }); } };
+  };
+
+  /* 1. 센터 초특가 초대형 — 품목명 → 초대형 가격 → 원가 취소선 */
+  if (mode === 'hyper') {
+    cStack([bBrand(50, accent), bBadge(20 * ky, ink, '#FFFFFF', 24), bItem(214, 26 * ky), bPrice(340, 6 * ky, accent), bOrig(58, 14 * ky), bNote(46, 24 * ky), bFoot(18 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.6 });
+    return;
+  }
+  /* 2. 센터 미니멀 프레임 — 얇은 검정 테두리 1선 + 모든 텍스트 완전 중앙 */
+  if (mode === 'minframe') {
+    const ao = applyShape(s, 'frameBox', { x: 76 * k, y: 104 * ky, w: W - 152 * k, h: H - 208 * ky, lineW: 5 * k, radius: 0 });
+    ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, ao.lineW);
+    roundRect(ctx, ao.x, ao.y, ao.w, ao.h, ao.radius); ctx.stroke(); ctx.restore();
+    regShape('frameBox', 'frame', ao, { frame: 'minframe' });
+    maxW = W - 152 * k - 150 * k;
+    cStack([bBrand(48, accent), bBadge(18 * ky, ink, '#FFFFFF', 24), bItem(176, 20 * ky), bSpec(40, 12 * ky), cDivider(ctx, s, { cx, w: 220 * k, h: 4 * k, color: ink, gap: 16 * ky }), bPctText(40, 4 * ky), bPrice(300, 8 * ky, accent), bOrig(52, 12 * ky), bNote(42, 18 * ky), bFoot(16 * ky)], 226 * ky, H - 210 * ky, { fill: 0.9, grow: 1.5 });
+    return;
+  }
+  /* 3. 센터 상단띠 볼드 — 상단 가는 검정 배지 1줄 + 중앙 품목·가격·한줄문구 */
+  if (mode === 'topband') {
+    const bandText = badgeRaw || (pct ? `${pct}% 할인` : '') || martRaw || '오늘의 특가';
+    const bandRole = badgeRaw ? 'badge' : (pct ? 'pct' : (martRaw ? 'brand' : 'label'));
+    const bo = applyShape(s, 'bannerBox', { x: 150 * k, y: 116 * ky, w: W - 300 * k, h: 92 * ky, lineW: 1, radius: 12 * k });
+    ctx.save(); ctx.fillStyle = ink; roundRect(ctx, bo.x, bo.y, bo.w, bo.h, bo.radius); ctx.fill(); ctx.restore();
+    regShape('bannerBox', 'banner', bo, { label: '상단띠' });
+    let B = null;
+    withRole(ctx, s, bandRole, () => {
+      const bs = fitSize(ctx, bandText, Math.max(120, bo.w - 90 * k), 42 * ky, 20 * ky, 800, 2);
+      setFont(ctx, bs, 800, 2);
+      B = { bs, tw: Math.min(ctx.measureText(bandText).width, bo.w - 90 * k) };
+    });
+    withRole(ctx, s, bandRole, () => {
+      setFont(ctx, B.bs, 800, 2); ctx.fillStyle = '#FFFFFF'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(bandText, bo.x + bo.w / 2, bo.y + bo.h / 2 + 2);
+      ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+      boxAdd(bandRole === 'badge' ? 'badge' : (bandRole === 'pct' ? 'pct' : (bandRole === 'brand' ? 'mart' : 'note')), bo.x, bo.y, bo.x + bo.w, bo.y + bo.h);
+    });
+    cStack([bItem(182, 26 * ky), bSpec(42, 10 * ky), bPrice(320, 8 * ky, accent), bOrig(54, 14 * ky), bNote(46, 22 * ky), bFoot(18 * ky)], bo.y + bo.h + 78 * ky, BOT_B, { fill: 0.92, grow: 1.6 });
+    return;
+  }
+  /* 4. 센터 2줄 균형형 — 품목·중량 2줄 크게 중앙 + 하단 대형 가격 중앙 */
+  if (mode === 'twoline') {
+    cStack([bBrand(46, accent), bItem(198, 20 * ky), bSpec(72, 4 * ky, ink), bPctText(42, 18 * ky), bPrice(316, 12 * ky, accent), bOrig(54, 12 * ky), bNote(44, 20 * ky), bFoot(16 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.6 });
+    return;
+  }
+  /* 5. 센터 원가·할인가 대비 — 위 정상가 취소선 / 아래 압도적 할인가 정중앙 */
+  if (mode === 'origvs') {
+    cStack([bBrand(48, accent), bItem(176, 20 * ky), bSpec(42, 10 * ky), bOrig(102, 24 * ky), bPctText(58, 2 * ky, accent), bPrice(330, 10 * ky, accent), bNote(44, 18 * ky), bFoot(16 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.6 });
+    return;
+  }
+  /* 6. 센터 세로 정중앙 명함형 — 위아래 넉넉한 여백 + 정중앙 정렬 */
+  if (mode === 'card') {
+    maxW = 780 * k;
+    cStack([bBrand(42, accent), bBadge(18 * ky, ink, '#FFFFFF', 22), bItem(148, 16 * ky), bSpec(38, 8 * ky), bPrice(256, 10 * ky, accent), bOrig(46, 10 * ky), bNote(38, 14 * ky), bFoot(12 * ky)], 300 * ky, H - 300 * ky, { fixed: true });
+    return;
+  }
+  /* 7. 센터 이중선 클래식 — 얇은 이중 테두리 + 중앙 정통 마트 가격표 */
+  if (mode === 'double') {
+    const ao = applyShape(s, 'frameBox', { x: 70 * k, y: 98 * ky, w: W - 140 * k, h: H - 196 * ky, lineW: 6 * k, radius: 0 });
+    ctx.save(); ctx.strokeStyle = ink;
+    ctx.lineWidth = Math.max(1, ao.lineW); roundRect(ctx, ao.x, ao.y, ao.w, ao.h, ao.radius); ctx.stroke();
+    const in2 = 18 * k;
+    if (ao.w > in2 * 3 && ao.h > in2 * 3) { ctx.lineWidth = Math.max(1, ao.lineW * 0.42); roundRect(ctx, ao.x + in2, ao.y + in2, ao.w - in2 * 2, ao.h - in2 * 2, ao.radius); ctx.stroke(); }
+    ctx.restore();
+    regShape('frameBox', 'frame', ao, { frame: 'double' });
+    maxW = W - 140 * k - 180 * k;
+    cStack([bBrand(48, accent), bBadge(18 * ky, ink, '#FFFFFF', 24), bItem(176, 18 * ky), bSpec(40, 10 * ky), bOrig(52, 8 * ky), bPctText(40, 4 * ky), bPrice(300, 8 * ky, accent), bNote(42, 18 * ky), bFoot(14 * ky)], 232 * ky, H - 208 * ky, { fill: 0.9, grow: 1.5 });
+    return;
+  }
+  /* 8. 센터 박스 가격 강조 — 품목 위 중앙 + 얇은 둥근 박스 안 대형 가격 중앙 */
+  if (mode === 'boxprice') {
+    const bo = applyShape(s, 'priceBox', { x: 170 * k, y: H / 2 - 196 * ky, w: W - 340 * k, h: 348 * ky, lineW: 7 * k, radius: 34 * k });
+    ctx.save(); ctx.strokeStyle = ink; ctx.lineWidth = Math.max(1, bo.lineW);
+    roundRect(ctx, bo.x, bo.y, bo.w, bo.h, bo.radius); ctx.stroke(); ctx.restore();
+    regShape('priceBox', 'box', bo, { label: '가격 박스' });
+    const pb = bPrice(300, 0, accent, Math.min(maxW, bo.w - 80 * k));
+    if (pb) pb.draw(bo.y + bo.h / 2 - pb.h / 2);
+    const above = [bBrand(46, accent), bItem(166, 18 * ky), bSpec(40, 8 * ky)];
+    const below = [bOrig(52, 8 * ky), bPctText(40, 4 * ky), bNote(42, 14 * ky), bFoot(14 * ky)];
+    const yA = Math.max(TOP_B, bo.y - 54 * ky - cSeqH(above));
+    cSeqDraw(above, yA);
+    cSeqDraw(below, bo.y + bo.h + 44 * ky);
+    return;
+  }
+  /* 9. 센터 할인율 원배지 — 중앙 품목·가격 + 가격 우측 얇은 % 원배지 */
+  if (mode === 'pctcircle') {
+    const above = [bBrand(46, accent), bBadge(18 * ky, ink, '#FFFFFF', 24), bItem(182, 20 * ky), bSpec(40, 8 * ky)];
+    const badgeD = 210 * ky;
+    const r0 = badgeD * 0.48;
+    /* v3.7.9 · 가격이 길어도 원배지와 겹치지 않게 — 원배지는 오른쪽 여백에 고정하고 가격 폭을 그 왼쪽까지만 쓴다 */
+    const circleLeft = W - 70 * k - r0 * 2;
+    const pb = bPrice(300, 0, accent, pct ? Math.min(maxW, Math.max(280 * k, 2 * (circleLeft - 24 * k - cx))) : maxW);
+    const priceRowH = Math.max(pb ? pb.h : 0, pct ? badgeD : 0);
+    const priceRow = { h: priceRowH, gap: 12 * ky, draw: (top) => {
+      const ph = pb ? pb.h : 0;
+      if (pb) pb.draw(top + (priceRowH - ph) / 2);
+      if (pct) {
+        const bx = W - 70 * k - r0, cyRow = top + priceRowH / 2;
+        const bo = applyShape(s, 'badgeBox', { x: bx - r0, y: cyRow - r0, w: r0 * 2, h: r0 * 2, lineW: 10 * k, radius: 0 });
+        const rr = Math.max(22 * k, Math.min(bo.w, bo.h) / 2);
+        const bxc = bo.x + bo.w / 2, byc = bo.y + bo.h / 2;
+        ctx.save(); ctx.strokeStyle = accent; ctx.lineWidth = Math.max(1, bo.lineW);
+        ctx.beginPath(); ctx.arc(bxc, byc, rr, 0, Math.PI * 2); ctx.stroke(); ctx.restore();
+        withRole(ctx, s, 'pct', () => {
+          setFont(ctx, rr * (pct >= 100 ? 0.5 : 0.62), 800, -1); ctx.fillStyle = accent; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(`${pct}%`, bxc, byc - rr * 0.10);
+          setFont(ctx, rr * 0.26, 800, 2); ctx.fillText('할인', bxc, byc + rr * 0.42);
+          ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
+          boxAdd('pct', bxc - rr, byc - rr, bxc + rr, byc + rr);
+        });
+        regShape('badgeBox', 'circle', { x: bxc - rr, y: byc - rr, w: rr * 2, h: rr * 2, lineW: bo.lineW, radius: 0 }, { label: '할인 원배지' });
+      }
+    } };
+    const below = [bOrig(52, 12 * ky), bNote(44, 16 * ky), bFoot(14 * ky)];
+    cStack([...above, priceRow, ...below], TOP_B, BOT_B, { fill: 0.9, grow: 1.5 });
+    return;
+  }
+  /* 10. 센터 1+1 / 묶음 전용 — 1+1 굵은 중앙 라벨 + 품목 + 합계·개당가 중앙 */
+  if (mode === 'bogo') {
+    cStack([bBrand(46, accent), cText(ctx, s, { role: 'label', kind: 'note', cx, text: '1+1', size: 250 * ky, min: 110 * ky, weight: 800, track: -4, color: accent, maxW }), bItem(188, 12 * ky), bSpec(42, 6 * ky), bPrice(280, 8 * ky, ink), bUnit(50, 4 * ky, accent), bPctText(44, 2 * ky, accent), bNote(42, 14 * ky), bFoot(14 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.55 });
+    return;
+  }
+  /* 11. 센터 단가 강조형 — 품목 + 대형 판매가 + 100g당 / 개당 선명 중앙 */
+  if (mode === 'unit') {
+    const u = unitInfo(s);
+    cStack([bBrand(46, accent), bItem(178, 18 * ky), bPrice(304, 8 * ky, accent), bUnit(68, 10 * ky, ink), bSpec(38, 6 * ky, muted, u ? specRaw : specFull), bOrig(50, 8 * ky), bPctText(40, 2 * ky), bNote(42, 14 * ky), bFoot(14 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.55 });
+    return;
+  }
+  /* 12. 센터 여백 와이드형 — 초절전 흑백 잉크 3% 미만, 시인성 최우선 대형 중앙 */
+  if (mode === 'wide') {
+    cStack([bBrand(50, ink), bBadgeText(18 * ky, ink), bItem(204, 34 * ky, ink), bPrice(344, 14 * ky, ink), bOrig(54, 12 * ky, muted), bSpec(40, 10 * ky, muted), bPctText(44, 4 * ky, ink), bNote(50, 24 * ky, ink), bFoot(16 * ky)], 170 * ky, H - evH - 132 * ky, { fill: 0.95, grow: 1.8 });
+    return;
+  }
+  /* 기본 폴백 = hyper */
+  cStack([bBrand(50, accent), bBadge(20 * ky, ink, '#FFFFFF', 24), bItem(214, 26 * ky), bPrice(340, 6 * ky, accent), bOrig(58, 14 * ky), bNote(46, 24 * ky), bFoot(18 * ky)], TOP_B, BOT_B, { fill: 0.92, grow: 1.6 });
+}
+
 const LAYOUTS = {
   frame: L_frame,
   clean: L_clean, timesale: L_timesale, flash: L_flash, fresh: L_fresh,
@@ -4589,7 +5061,7 @@ const LAYOUTS = {
   hm_fresh_origin: L_hm_fresh_origin, hm_flash: L_hm_flash, hm_bogo: L_hm_bogo, hm_compare: L_hm_compare,
   hm_md: L_hm_md, hm_esl: L_hm_esl, hm_endcap: L_hm_endcap, pick_today: L_pick_today,
   meat_grade: L_meat_grade, fish_auction: L_fish_auction, fruit_brix: L_fruit_brix, bakery_deli: L_bakery_deli,
-  drink_box: L_drink_box, refill_large: L_refill_large, dusk_sticker: L_dusk_sticker, gift_premium: L_gift_premium, open_clearance: L_open_clearance,
+  open_clearance: L_open_clearance, center: L_center,
 };
 
 export function drawPop(canvas, s, img, opts) {
@@ -4601,10 +5073,20 @@ export function drawPop(canvas, s, img, opts) {
   const ctx = canvas.getContext('2d');
   const main = !!(opts && opts.main);
   if (main) installTextHook(ctx);
-  const newMeta = () => ({ roles: {}, photos: [], W, H, mart: String(s.mart || '') });
+  const newMeta = () => ({
+    roles: {}, photos: [], shapes: {}, W, H, mart: String(s.mart || ''),
+    item: String(s.item || '').trim(), spec: String(s.spec || '').trim(), specLine: specLine(s),
+    note: String(s.note || '').trim(), badge: String(s.badge || '').trim(),
+    saleText: saleText(s), origText: Number(s.orig) > 0 ? won(Number(s.orig)) + '원' : '',
+    pct: String(showPct(s) ? (pctOff(s.orig, s.sale) || '') : ''),
+    evName: String((s.event && s.event.name) || '').trim(),
+    evWhen: String((s.event && s.event.when) || '').trim(),
+    evNote: String((s.event && s.event.note) || '').trim(),
+  });
   const paint = (meta) => {
     ACTIVE_META = meta;
     POP_STYLE = (s && s.style) || null;
+    CURRENT_S = s || null;
     CUR = { scale: 1, font: BASE_FONT, role: '' };
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.clearRect(0, 0, W, H);
@@ -4623,12 +5105,13 @@ export function drawPop(canvas, s, img, opts) {
         const fn = LAYOUTS[t.kind] || L_clean;
         fn(ctx, W, H, s, img, t);
       }
+      /* v3.7.9 — 행사 배너도 역할(evname·evwhen·evnote) 기록을 위해 try 안에서 그린다 */
+      eventBanner(ctx, W, H, s, t);
+      /* 꾸미기 스티커 — 캔버스 내보내기·인쇄에도 그대로 합성된다 */
+      { const metaKeep = ACTIVE_META; ACTIVE_META = null; try { drawStickers(ctx, s.stickers, W, H); } finally { ACTIVE_META = metaKeep; } }
     } finally {
-      BLANK_BG = null; ACTIVE_META = null; POP_STYLE = null;
+      BLANK_BG = null; ACTIVE_META = null; POP_STYLE = null; CURRENT_S = null;
     }
-    eventBanner(ctx, W, H, s, t);
-    /* 꾸미기 스티커 — 캔버스 내보내기·인쇄에도 그대로 합성된다 */
-    drawStickers(ctx, s.stickers, W, H);
   };
   let meta = newMeta();
   if (roleHasRot(s)) {

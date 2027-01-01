@@ -1,7 +1,7 @@
 {
-  "version": "2026.12.30-r2",
-  "updated": "2026-12-30",
-  "note": "마트팝 프로 v3.6 — 기존 89종(52+37) + v3.6 무지·외각 무지틀 14종(사진 칸 없는 전용 세트 · cats: plain) = 총 103종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain. 이 파일만 고치면 POP 스튜디오 틀 목록이 즉시 바뀝니다.",
+  "version": "2027.01.01-v3.7.9",
+  "updated": "2027-01-01",
+  "note": "마트팝 프로 v3.7.9 — 기존 103종 + v3.7.9 정중앙 센터 무지틀 12종(kind:center · cats:plain · noPhoto) = 총 115종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain.",
   "templates": [
     {
       "id": "clean",
@@ -1909,6 +1909,222 @@
         "plain"
       ],
       "badgeDefault": "겨울 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_hyper",
+      "name": "센터 초특가 초대형",
+      "kind": "center",
+      "center": "hyper",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#C8102E",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 품목명 → 초대형 가격 → 원가 취소선",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_minframe",
+      "name": "센터 미니멀 프레임",
+      "kind": "center",
+      "center": "minframe",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 얇은 검정 테두리 1선 + 모든 텍스트 중앙",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_topband",
+      "name": "센터 상단띠 볼드",
+      "kind": "center",
+      "center": "topband",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 상단 가는 검정 배지 1줄 + 중앙 품목·가격",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_twoline",
+      "name": "센터 2줄 균형형",
+      "kind": "center",
+      "center": "twoline",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 품목·중량 2줄 크게 + 하단 대형 가격 중앙",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_origvs",
+      "name": "센터 원가·할인가 대비",
+      "kind": "center",
+      "center": "origvs",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#C8102E",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 위 정상가 취소선 / 아래 압도적 할인가",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_card",
+      "name": "센터 세로 정중앙 명함형",
+      "kind": "center",
+      "center": "card",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 위아래 넉넉한 여백 · 매장 소형 쇼카드용",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_double",
+      "name": "센터 이중선 클래식",
+      "kind": "center",
+      "center": "double",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 얇은 이중 테두리 + 정통 마트 가격표",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_boxprice",
+      "name": "센터 박스 가격 강조",
+      "kind": "center",
+      "center": "boxprice",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 품목 위 중앙 + 얇은 둥근 박스 안 대형 가격",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_pctcircle",
+      "name": "센터 할인율 원배지",
+      "kind": "center",
+      "center": "pctcircle",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 품목·가격 + 가격 옆 얇은 할인율 원배지",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_bogo",
+      "name": "센터 1+1 묶음 전용",
+      "kind": "center",
+      "center": "bogo",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#C8102E",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 1+1 굵은 라벨 + 품목 + 합계·개당가",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "1+1",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_unit",
+      "name": "센터 단가 강조형",
+      "kind": "center",
+      "center": "unit",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#C8102E",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 품목 + 대형 판매가 + 100g당 / 개당 선명",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true
+    },
+    {
+      "id": "ct_wide",
+      "name": "센터 여백 와이드형",
+      "kind": "center",
+      "center": "wide",
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#111111",
+      "soft": "#F5F5F5",
+      "note": "정중앙 · 초절전 흑백 잉크 · 시인성 최우선 대형",
+      "cats": [
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
       "noPhoto": true
     }
   ]

@@ -79,7 +79,7 @@ const VIP_HTML = `
       </div>
       <p class="vip-fan-cap">실제 마트팝 프로로 10초 만에 만든 POP 예시예요</p>
       <ul class="vip-badges" aria-label="이용 가능한 기능">
-        <li>🎨 POP 틀 <b>103종</b></li>
+        <li>🎨 POP 틀 <b>115종</b></li>
         <li>🏷️ 스티커 <b>97종</b></li>
         <li>🤖 AI 자동 제작</li>
         <li>📊 엑셀 대량</li>
@@ -126,14 +126,14 @@ const VIP_HTML = `
       <div class="vip-perks" aria-label="승인 후 이용 가능한 기능">
         <b class="vip-perks-t">🎁 승인되면 바로 이렇게 씁니다</b>
         <ul>
-          <li><span class="ico">🎨</span><div><b>POP 틀 103종</b><span>청과·정육·수산·행사·명절·계절·무지틀까지 골라서</span></div></li>
+          <li><span class="ico">🎨</span><div><b>POP 틀 115종</b><span>청과·정육·수산·행사·명절·계절·무지틀까지 골라서</span></div></li>
           <li><span class="ico">🏷️</span><div><b>꾸미기 스티커 97종</b><span>할인·신선·코너·장식 스티커를 눌러서 바로 붙이기</span></div></li>
           <li><span class="ico">🤖</span><div><b>AI 자동 제작 · 엑셀 대량 · A4 1~48분할</b><span>말로 시키고, 수백 장을 한 번에 인쇄까지</span></div></li>
         </ul>
       </div>
 
       <div class="vip-footnote">
-        <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 103종 · 꾸미기 스티커 97종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 무료 이용합니다.</p>
+        <p class="vip-note">처음 요청할 때 적은 마트이름·전화번호로 로그인하세요. 마트마다 자격이 따로라 다른 마트 이름으로는 입장할 수 없습니다. 승인 후에는 상용화 버전과 똑같이 <b>POP 틀 115종 · 꾸미기 스티커 97종 · 엑셀 대량 POP · AI 에이전트 · 내 틀 저장함</b>을 <b>무제한</b>으로 무료 이용합니다.</p>
         <a class="vip-regular" href="./">일반 상용화 버전으로 이동 →</a>
       </div>
     </div>
