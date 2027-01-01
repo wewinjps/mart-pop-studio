@@ -276,8 +276,8 @@ const CSS = `
 .ks-top b{font-size:15px;flex:1;letter-spacing:-.2px}
 .ks-top .t{font-size:11px;color:#B9C0CC}
 .ks-x{background:rgba(255,255,255,.14);border:0;color:#fff;width:32px;height:32px;border-radius:10px;font-size:15px;cursor:pointer}
-.ks-main{flex:1 1 auto;overflow:auto;padding:14px 14px 40px}
-.ks-wrap{max-width:1100px;margin:0 auto;display:grid;grid-template-columns:1fr;gap:14px}
+.ks-main{flex:1 1 auto;overflow:auto;padding:14px clamp(14px, 2vw, 32px) 40px}
+.ks-wrap{max-width:none;width:100%;margin:0 auto;display:grid;grid-template-columns:1fr;gap:14px}
 @media(min-width:980px){.ks-wrap{grid-template-columns:minmax(0,1fr) minmax(0,420px);align-items:start}}
 .ks-card{background:#fff;border:1px solid #E6EAF0;border-radius:14px;padding:14px}
 .ks-card h3{margin:0 0 4px;font-size:14px;color:#14161C}

@@ -1763,3 +1763,54 @@ body.vip-mode .hero-ribbon, body.vip-mode .hero-steps{display:none!important}
 .myTpl-close{float:right; border:0; background:#F4F0E9; border-radius:999px; width:30px; height:30px; font-size:15px; cursor:pointer; color:#3B4250}
 .myTpl-savebar{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0 6px}
 .myTpl-savebar .hint{font-size:11.5px; color:var(--muted); font-weight:600}
+
+/* ══════════════════════════════════════════════════════════════════════
+ * v3.7.4 (2027-01-01) · PC 전체 화면(풀와이드) 레이아웃
+ *  1920×1080 PC 모니터에서 좌우에 텅 빈 여백이 생기던 고정 폭
+ *  (.wrap 1160 · .mp-bill-in 1160 · .upgrade 960 · .admin-in 980)을 없애고
+ *  히어로 · 샘플 POP 갤러리 · POP 작업실 · 템플릿 그리드 · 관리자 패널이
+ *  화면 전체 폭을 시원하게 쓴다. 좌우에는 숨 쉴 최소 여백(clamp 14–32px)만 남긴다.
+ *  모바일(≤640px)은 기존 패딩 14px · 1줄 헤더 · 3열 템플릿 그대로 보존.
+ * ══════════════════════════════════════════════════════════════════════ */
+
+/* ① 풀와이드 컨테이너 */
+.wrap{max-width:none; width:100%; padding-left:clamp(14px, 2vw, 32px); padding-right:clamp(14px, 2vw, 32px)}
+.mp-bill-in{max-width:none; width:100%; padding-left:clamp(14px, 2vw, 32px); padding-right:clamp(14px, 2vw, 32px)}
+.upgrade{max-width:none; width:100%}
+.admin-in{max-width:none; width:100%}
+@media (max-width:640px){ .wrap{padding-left:14px; padding-right:14px} }
+@media (max-width:620px){ .mp-bill-in{padding-left:12px; padding-right:12px} }
+
+/* ② 첫 화면 — 히어로는 좌측 문구가 화면 폭을 넓게 쓰고, 우측 가입 카드는 읽기 좋은 폭(최대 620px)을 지킨다.
+      샘플 POP 갤러리·숫자 띠·이용 방법·요금은 이미 꽉 차는 그리드라 전체 폭을 그대로 따라간다. */
+@media (min-width:1280px){
+  .hero{grid-template-columns:minmax(0, 1fr) minmax(460px, 620px); gap:clamp(30px, 3vw, 56px)}
+  .hero-copy h1{font-size:clamp(56px, 3.4vw, 68px)}
+  .hero-copy p{font-size:17px; max-width:54ch}
+  .hero-gallery-grid{gap:16px}
+}
+@media (min-width:1500px){
+  .benefits{grid-template-columns:repeat(6, minmax(0, 1fr))}
+}
+
+/* ③ POP 작업실 — 좌측 미리보기는 화면 높이에 꼭 맞는 크기(clamp 600–700px)로 넉넉히,
+      우측 패널이 남는 폭을 모두 쓰고 템플릿 썸네일은 화면 폭에 맞춰 4~6열(auto-fill)로 확장 */
+@media (min-width:1180px){
+  .studio-grid{grid-template-columns:clamp(600px, 36vw, 700px) minmax(0, 1fr); gap:clamp(18px, 1.5vw, 30px)}
+  .tpl-row{grid-template-columns:repeat(auto-fill, minmax(8vw, 1fr)); gap:10px}
+  .stk-grid{grid-template-columns:repeat(auto-fill, minmax(84px, 1fr))}
+  .search-grid{grid-template-columns:repeat(auto-fill, minmax(110px, 1fr))}
+  .bulk-gallery{grid-template-columns:repeat(auto-fill, minmax(150px, 1fr))}
+}
+
+/* ④ 지인(VIP) ?vip=1 입장 화면 — 안내(좌) · 승인 요청/입장(우) 2단 그리드로 좌우가 텅 비지 않게 */
+body.vip-mode .hero{grid-template-columns:minmax(0, 1fr)}
+body.vip-mode .hero > .form-card{width:100%; max-width:none}
+body.vip-mode #screenLogin .form-card > .sub{max-width:86ch}
+@media (min-width:1100px){
+  body.vip-mode .vip-panel{grid-template-columns:minmax(0, 1fr) minmax(0, 1fr); gap:14px 20px; align-items:start}
+  body.vip-mode .vip-panel .vip-hero{grid-column:1; grid-row:1 / span 2; margin:0; align-self:stretch}
+  body.vip-mode .vip-panel #vipReqStep{grid-column:2; grid-row:1}
+  body.vip-mode .vip-panel #vipGoStep{grid-column:2; grid-row:2}
+  body.vip-mode .vip-go{max-width:440px}
+}

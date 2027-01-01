@@ -1,5 +1,5 @@
 {
-  "v": "20270101d",
+  "v": "20270101e",
   "at": "2027-01-01",
-  "commercial": "2027-01-01 v3.7.3 · 첫 화면 「이 기기에서 이용한 마트」 제거 — index.html 의 #savedBox/#savedList DOM 삭제, app.js renderSavedMarts() 제거(일반·지인 어느 화면에서도 이전 마트 칩 미노출, localStorage 저장 데이터는 보존), styles.css 정리 · sw mps-v2.5.4-0101d"
+  "commercial": "2027-01-01 v3.7.4 · PC 전체 화면 와이드 레이아웃 — .wrap/.mp-bill-in/.upgrade/.admin-in 고정 max-width(1160·960·980) 해제(풀와이드, 좌우 clamp 14–32px), 작업실 미리보기 691px + 템플릿 그리드 6열(auto-fill 8vw) · 히어로/샘플 갤러리 전체 폭 · ?vip=1 2단 그리드 · 관리자 패널 풀와이드 · 모바일 390 그대로 · sw mps-v2.5.5-0101e"
 }
