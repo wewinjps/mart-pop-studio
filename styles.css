@@ -2707,6 +2707,16 @@ body.vip-mode .hero > .form-card{width:100%; max-width:none}
 .ai-agent-gate b { line-height: 1.35; }
 .ai-agent-gate .hint { margin: 2px 0 3px; }
 
+/* ── v3.8.0: 투게더포스 특매표 자동 감지 배지 ── */
+.excel-detect {
+  display: inline-flex; align-items: center; gap: 6px;
+  margin: 2px 0 4px; padding: 7px 12px;
+  border-radius: 10px; border: 1.5px solid #86EFAC;
+  background: #ECFDF5; color: #065F46;
+  font-size: 12.5px; font-weight: 800; letter-spacing: -.01em; line-height: 1.3;
+}
+.excel-detect[hidden] { display: none !important; }
+
 /* ── v3.7.7: 포커스된 엑셀 드로어는 예시 그림까지 넉넉하게 ── */
 #topDock[data-focused="true"] #excelBar { min-height: 174px; align-items: center; }
 #topDock[data-focused="true"] .xex-pop { width: 108px; padding: 8px 8px 7px; }
@@ -2735,6 +2745,19 @@ body.screen-studio .hdr-studio { display: flex; }
 .hdr-sep { width: 1px; height: 22px; background: var(--line); flex: none; }
 .hdr-btn { height: 36px !important; min-height: 36px !important; padding: 0 12px !important; font-size: 13.5px !important; font-weight: 800 !important; border-radius: 10px !important; flex: none; }
 .hdr-lock { height: 36px !important; min-height: 36px !important; padding: 0 12px !important; font-size: 13.5px !important; font-weight: 800 !important; border-radius: 10px !important; flex: none; }
+/* v3.8.0 — 모바일 헤더: 긴 버튼 문구는 짧은 문구(고객·틀·고정)나 아이콘만으로 줄여 「고객센터」 잘림 0 */
+.hdr-lbl-short { display: none; }
+@media (max-width: 640px) {
+  body.screen-studio .hdr-studio { gap: 4px; }
+  body.screen-studio .hdr-title { font-size: 14px; gap: 4px; }
+  body.screen-studio .hdr-btn, body.screen-studio .hdr-lock { padding: 0 8px !important; font-size: 12.5px !important; gap: 2px; white-space: nowrap; }
+  body.screen-studio .hdr-btn .hdr-lbl-full, body.screen-studio .hdr-lock .hdr-lbl-full { display: none; }
+  body.screen-studio .hdr-btn .hdr-lbl-short, body.screen-studio .hdr-lock .hdr-lbl-short { display: inline; }
+}
+@media (max-width: 350px) {
+  body.screen-studio .hdr-btn .hdr-lbl-short, body.screen-studio .hdr-lock .hdr-lbl-short { display: none; }
+  body.screen-studio .hdr-title-t { display: none; }
+}
 .hdr-study .lock-btn { min-height: 36px; }
 .hdr-admin-only { display: none !important; }
 body.admin-mode .hdr-admin-only { display: inline-flex !important; }

@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>마트팝 프로 · 투게더포스 특매표 파서 단위테스트 (가짜 샘플 데이터)</title>
+<style>
+  body{font-family:system-ui,-apple-system,"Malgun Gothic",sans-serif;margin:20px;background:#fffdfa;color:#18161c}
+  h1{font-size:18px;margin:0 0 6px}
+  p.note{font-size:12.5px;color:#5b6270;margin:0 0 14px}
+  .sum{font-weight:800;font-size:14px;padding:10px 12px;border-radius:10px;margin-bottom:12px}
+  .sum.ok{background:#ECFDF5;border:1.5px solid #86EFAC;color:#065F46}
+  .sum.bad{background:#FEF2F2;border:1.5px solid #FCA5A5;color:#991B1B}
+  li{font-size:12.5px;margin:4px 0;font-family:ui-monospace,Consolas,monospace}
+  li.pass{color:#065F46}
+  li.fail{color:#991B1B;font-weight:800}
+</style>
+</head>
+<body>
+<h1>📊 투게더포스 특매표 파서 단위테스트</h1>
+<p class="note">전부 <b>가짜 샘플 데이터</b>입니다(실제 매장 상품·매입가·공급사 0건). 원가 칸에는 일부러 <code>GG-COST-SENTINEL</code> 같은 표식을 넣어 파서 결과에 절대 새지 않는지 확인합니다.</p>
+<div id="sum" class="sum">실행 중…</div>
+<ul id="list"></ul>
+<script type="module">
+import { rowsFromMatrix, isTogetherHead } from '../bulk.js';
+
+/* 실제 투게더포스 특매상품리스트와 같은 26열 헤더 — 값은 전부 가짜 */
+const HEAD = ['No', '공급사', '상품명', '규격', '바코드', '정상매입', '정상판매', '이익율(%)', '특매매입', '특매판매', '이익율(%)', '단위', '할인', '할인율', '소수점', '수수료율', '1회제한', '전체한정', '시간제한', '적립', '특매매입기간', '할인수', '할인액', '현재고', '등록일', '수정일'];
+const sentinel = (n) => `GG-COST-SENTINEL-${n}`;
+function row(no, name, spec, origSale, specialSale, unit, period) {
+  const r = new Array(26).fill('');
+  r[0] = String(no); r[1] = sentinel('SUPPLIER'); r[2] = name; r[3] = spec; r[4] = sentinel('BARCODE');
+  r[5] = sentinel('COST-NORMAL'); r[6] = String(origSale); r[7] = sentinel('MARGIN-A');
+  r[8] = sentinel('COST-SPECIAL'); r[9] = String(specialSale); r[10] = sentinel('MARGIN-B');
+  r[11] = String(unit); r[12] = '2100'; r[13] = '17.5'; r[14] = ''; r[15] = sentinel('FEE');
+  r[16] = '0'; r[17] = '0'; r[18] = ''; r[19] = '제외'; r[20] = period || '2025-01-01 ~ 2027-01-01';
+  r[21] = sentinel('DISC-QTY'); r[22] = sentinel('DISC-AMT'); r[23] = sentinel('STOCK');
+  r[24] = '2025-07-02 16:10'; r[25] = '2026-03-16 16:59';
+  return r;
+}
+
+const fake = [
+  HEAD,
+  row(1, '가짜포도주스(화이트)', '750ml', 3300, 2200, 0),
+  row(2, '가짜수입탄산수(4개)', '500ml*4개입', 12000, 9900, 0),
+  row(3, '가짜자몽에일(대캔)', '500ml', 3000, 9900, 4),
+  row(4, '가짜라거캔', '500ml', 2500, 9900, 4),
+  row(5, '가짜단품사이다', '355ml', 1800, 1500, 1),
+  row(6, '가짜묶음오류상품', '330ml', 2000, '', 4),
+];
+
+const results = [];
+const t = (name, fn) => {
+  try { fn(); results.push({ ok: true, name }); }
+  catch (e) { results.push({ ok: false, name, why: (e && e.message) || String(e) }); }
+};
+const eq = (a, b, label) => { if (a !== b) throw new Error(`${label}: ${JSON.stringify(a)} !== ${JSON.stringify(b)}`); };
+
+const head0 = HEAD.map((h) => String(h).replace(/\s+/g, '').replace(/[()[\]{}<>]/g, '').replace(/[₩￦]/g, '').replace(/원$/, '').replace(/[:：]/g, '').toLowerCase());
+const rows = rowsFromMatrix(fake, { includeInvalid: true });
+const valid = rowsFromMatrix(fake);
+
+t('헤더 자동 감지 — 상품명+정상판매+특매판매+단위 → 투게더포스 특매표', () => eq(isTogetherHead(head0), true, 'detect'));
+t('rows.format === "together" (감지 결과가 호출부로 전달)', () => eq(rows.format, 'together', 'format'));
+t('가짜 6행 중 오류 1행(특매판매 누락) → 유효 5행', () => { eq(rows.length, 6, 'all'); eq(valid.length, 5, 'valid'); });
+t('단위=4 묶음 — 정가 = 정상판매×4 = 12,000 · 할인가 9,900 · 18% · 개당 2,475', () => {
+  const r = rows[2];
+  eq(r.item, '가짜자몽에일(대캔)', 'item');
+  eq(r.orig, 12000, 'orig'); eq(r.sale, 9900, 'sale'); eq(r.rate, 18, 'rate');
+  eq(r.unit, 4, 'unit'); eq(r.bundle, true, 'bundle'); eq(r.perUnit, 2475, 'perUnit');
+  eq(r.bundleNote, '4개 묶음 · 개당 2,475원', 'bundleNote');
+  eq(r.spec, '500ml × 4개 묶음 · 개당 2,475원', 'spec');
+  eq(r.period, '2025-01-01 ~ 2027-01-01', 'period');
+});
+t('단위=0 은 기존 세트 그대로 — 12,000 → 9,900 (묶음 아님)', () => {
+  const r = rows[1];
+  eq(r.orig, 12000, 'orig'); eq(r.sale, 9900, 'sale'); eq(r.rate, 18, 'rate');
+  eq(r.unit, 1, 'unit'); eq(r.bundle, false, 'bundle'); eq(r.bundleNote, '', 'bundleNote');
+  eq(r.spec, '500ml*4개입', 'spec');
+});
+t('단위=1 은 단품 — 1,800 → 1,500 · 17%', () => {
+  const r = rows[4];
+  eq(r.orig, 1800, 'orig'); eq(r.sale, 1500, 'sale'); eq(r.rate, 17, 'rate'); eq(r.bundle, false, 'bundle');
+});
+t('특매판매 누락 행은 오류로 표시(유효 목록에서 제외)', () => {
+  const r = rows[5];
+  eq(r.status, 'error', 'status'); if (!r.errors.length) throw new Error('errors empty');
+});
+t('원가/마진 화이트리스트 — 행 JSON에 매입·이익율·수수료율·현재고·공급사·바코드 0건', () => {
+  const s = JSON.stringify(rows);
+  ['GG-COST-SENTINEL', 'SUPPLIER', 'BARCODE', 'COST-NORMAL', 'COST-SPECIAL', 'MARGIN', 'FEE', 'DISC-QTY', 'DISC-AMT', 'STOCK', '이익율', '수수료율', '현재고', '공급사'].forEach((bad) => {
+    if (s.includes(bad)) throw new Error('leaked: ' + bad);
+  });
+  const allowed = new Set(['rowNo', 'item', 'spec', 'orig', 'sale', 'origRaw', 'saleRaw', 'badge', 'tpl', 'errors', 'warns', 'rate', 'status', 'unit', 'bundle', 'perUnit', 'bundleNote', 'period']);
+  Object.keys(rows[1]).forEach((k) => { if (!allowed.has(k)) throw new Error('예상 밖 필드: ' + k); });
+});
+t('기존 마트팝 기본 양식(상품명·규격·정상가·할인가) 100% 하위 호환', () => {
+  const basic = rowsFromMatrix([['상품명', '규격', '정상가', '할인가'], ['사과 1봉', '국산 · 1.5kg', 12900, 8900]], { includeInvalid: true });
+  eq(basic.format, 'basic', 'format');
+  eq(basic.length, 1, 'len'); eq(basic[0].orig, 12900, 'orig'); eq(basic[0].sale, 8900, 'sale'); eq(basic[0].rate, 31, 'rate');
+});
+t('투게더포스 헤더지만 필수 열이 없으면(단위·특매매입기간 둘 다 없음) 자동 감지 안 함', () => {
+  const h = ['상품명', '규격', '정상판매', '특매판매'].map((x) => x.toLowerCase());
+  eq(isTogetherHead(h), false, 'detect');
+});
+
+const pass = results.filter((r) => r.ok).length, fail = results.length - pass;
+const sum = document.getElementById('sum');
+sum.className = 'sum ' + (fail ? 'bad' : 'ok');
+sum.textContent = fail ? `❌ ${pass} 통과 · ${fail} 실패` : `✅ ${pass}/${results.length} 통과 — 투게더포스 특매표 파서 정상`;
+const ul = document.getElementById('list');
+results.forEach((r) => {
+  const li = document.createElement('li');
+  li.className = r.ok ? 'pass' : 'fail';
+  li.textContent = (r.ok ? 'PASS ' : 'FAIL ') + r.name + (r.ok ? '' : ' — ' + r.why);
+  ul.appendChild(li);
+});
+window.__BULK_TEST_DONE = { pass, fail, total: results.length, results };
+</script>
+</body>
+</html>

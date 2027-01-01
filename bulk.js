@@ -154,11 +154,96 @@ function normHeader(h) {
   return String(h || '').replace(/\s+/g, '').replace(/[()[\]{}<>]/g, '').replace(/[₩￦]/g, '').replace(/원$/, '').replace(/[:：]/g, '').toLowerCase();
 }
 
+/* ── v3.8.0 · 투게더포스 「특매상품리스트」 자동 감지 ─────────────────────────
+ * 실제 매장 특매 엑셀(예: 「특매상품리스트_…(날짜).xlsx」 · 26열)에서
+ * POP에 필요한 6열만 화이트리스트로 읽는다: 상품명 · 규격 · 정상판매 · 특매판매 · 단위 · 특매매입기간.
+ * 매입가(정상매입·특매매입) · 이익율 · 수수료율 · 현재고 · 공급사 · 바코드 · 할인수/할인액 등
+ * 원가·마진 열은 읽지도 않고, 행 객체·DOM·저장소 어디에도 남기지 않는다.
+ *   · 단위 > 1 → 묶음 상품: 정가 = 정상판매 × 단위, 할인가 = 특매판매, 개당 = 할인가 ÷ 단위
+ *   · 단위 0/1 → 단품·기존 세트: 정가 = 정상판매, 할인가 = 특매판매 그대로
+ */
+export const TOGETHER_FORMAT = 'together';
+export const TOGETHER_KEEP = ['상품명', '규격', '정상판매', '특매판매', '단위', '특매매입기간'];
+
+/* 헤더(정규화된 배열)가 투게더포스 특매표인가 — 상품명 + 정상판매 + 특매판매 + (단위 또는 특매매입기간) */
+export function isTogetherHead(head) {
+  const set = new Set(head || []);
+  return set.has('상품명') && set.has('정상판매') && set.has('특매판매') && (set.has('단위') || set.has('특매매입기간'));
+}
+
+function tagFormat(arr, format) {
+  try { Object.defineProperty(arr, 'format', { value: format, enumerable: false, configurable: true }); } catch (e) { /* 무시 */ }
+  return arr;
+}
+
+/* 특매매입기간("2025-05-30 ~ 2027-05-30") → POP 판매기간 문구 */
+function togetherPeriod(v) {
+  const s = String(v == null ? '' : v).replace(/\s+/g, ' ').trim();
+  if (!s) return '';
+  if (s.indexOf('~') >= 0) {
+    const p = s.split('~').map((x) => x.trim()).filter(Boolean);
+    if (p.length === 2) return `${p[0]} ~ ${p[1]}`.slice(0, 40);
+    return s.slice(0, 40);
+  }
+  return /^\d{4}[-./]\d{1,2}/.test(s) ? s.slice(0, 40) : '';
+}
+
+export function rowsFromTogether(matrix, opts = {}) {
+  const head = matrix[0].map(normHeader);
+  const at = (name) => head.indexOf(name);
+  const C = { item: at('상품명'), spec: at('규격'), orig: at('정상판매'), sale: at('특매판매'), unit: at('단위'), period: at('특매매입기간') };
+  /* 화이트리스트 열만 꺼낸다 — 나머지 열(매입·이익율·수수료율·현재고·공급사·바코드 등)은 아예 만지지 않는다 */
+  const pick = (r, i) => (i >= 0 && i < r.length ? r[i] : '');
+  const out = [];
+  matrix.slice(1).forEach((r, i) => {
+    if (!Array.isArray(r)) return;
+    const rawItem = String(pick(r, C.item) ?? '').trim();
+    const rawSpec = String(pick(r, C.spec) ?? '').trim();
+    const rawOrig = pick(r, C.orig);
+    const rawSale = pick(r, C.sale);
+    if (!rawItem && !rawSpec && String(rawOrig ?? '').trim() === '' && String(rawSale ?? '').trim() === '') return;
+    const origUnit = parsePrice(rawOrig);
+    const sale = parsePrice(rawSale);
+    const unitRaw = parsePrice(pick(r, C.unit));
+    const unit = unitRaw != null && unitRaw > 1 ? Math.min(999, unitRaw) : 1;
+    const bundle = unit > 1;
+    const orig = origUnit == null ? null : (bundle ? Math.round(origUnit * unit) : origUnit);
+    const perUnit = bundle && sale != null && sale > 0 ? Math.round(sale / unit) : null;
+    const baseSpec = rawSpec.slice(0, 40);
+    const perTxt = perUnit != null ? `개당 ${perUnit.toLocaleString('ko-KR')}원` : '';
+    const bundleNote = bundle ? [`${unit}개 묶음`, perTxt].filter(Boolean).join(' · ') : '';
+    /* 묶음은 「500ml × 4개 묶음 · 개당 2,475원」처럼 × 로 적어 POP의 100g/100ml당 단위가격도 바르게 계산되게 한다 */
+    const spec = bundle
+      ? [baseSpec ? `${baseSpec} × ${unit}개 묶음` : `${unit}개 묶음`, perTxt].filter(Boolean).join(' · ').slice(0, 60)
+      : baseSpec.slice(0, 60);
+    const row = {
+      rowNo: i + 2,
+      item: rawItem.slice(0, 60),
+      spec,
+      orig: orig,
+      sale: sale,
+      origRaw: String(rawOrig ?? '').trim(),
+      saleRaw: String(rawSale ?? '').trim(),
+      badge: '', tpl: '',
+      errors: [], warns: [], rate: 0, status: 'ok',
+      /* v3.8.0 — 투게더포스 특매표: 묶음(단위)·개당가·판매기간만 추가로 남긴다 */
+      unit, bundle, perUnit, bundleNote,
+      period: togetherPeriod(pick(r, C.period)),
+    };
+    validateRow(row);
+    out.push(row);
+  });
+  const list = (opts.includeInvalid ? out : out.filter((r) => !r.errors.length)).slice(0, MAX_ROWS);
+  return tagFormat(list, TOGETHER_FORMAT);
+}
+
 /* 행렬(2차원 배열) → 검증된 행 목록.
  * opts.includeInvalid=true 면 오류 행도 표에 보여 주고, 기본은 오류 행을 뺀다(다른 모듈 호환). */
 export function rowsFromMatrix(matrix, opts = {}) {
   if (!matrix || !matrix.length) return [];
   const head = matrix[0].map(normHeader);
+  /* v3.8.0 — 투게더포스 특매표 헤더면 전용 파서로(원가·이익율 0% 통과) */
+  if (isTogetherHead(head)) return rowsFromTogether(matrix, opts);
   const idx = {};
   Object.entries(ALIASES).forEach(([k, list]) => {
     idx[k] = head.findIndex((h) => list.some((a) => h === normHeader(a)));
@@ -195,7 +280,7 @@ export function rowsFromMatrix(matrix, opts = {}) {
     out.push(row);
   });
   const result = opts.includeInvalid ? out : out.filter((r) => !r.errors.length);
-  return result.slice(0, MAX_ROWS);
+  return tagFormat(result.slice(0, MAX_ROWS), 'basic');
 }
 
 /* ── 텍스트 붙여넣기: 한 줄에 「상품명, 정상가, 판매가, (선택)규격」 ── */
@@ -308,7 +393,8 @@ export async function renderOneRow(r, rowIndex, opts) {
     template: tpl,
     badge: r.badge || opts.badge || `${opts.mart} 특가세일!`,
     item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
-    period: opts.period, note: opts.note || '', mart: opts.mart, trial: false,
+    /* v3.8.0 — 투게더포스 특매표의 특매매입기간은 행마다 판매기간으로 우선 적용 */
+    period: r.period || opts.period, note: opts.note || '', mart: opts.mart, trial: false,
     showPct: opts.showPct !== false,
     style: opts.style, event: opts.event,
     /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)을 전체 행에 그대로 */

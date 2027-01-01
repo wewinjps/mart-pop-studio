@@ -53,7 +53,7 @@ const state = {
   loginCode: '',
   showPct: true,
   enhance: enhanceOn(),
-  bulk: { rows: [], items: [], urls: [], running: false, cancelRequested: false, runOpts: null, a4Pages: [], a4Busy: false, editTimers: {}, editSeq: {}, cursor: -1, sheetOpen: false, baseBadge: null },
+  bulk: { rows: [], items: [], urls: [], running: false, cancelRequested: false, runOpts: null, a4Pages: [], a4Busy: false, editTimers: {}, editSeq: {}, cursor: -1, sheetOpen: false, baseBadge: null, format: 'basic', basePeriod: null },
   items: [],   // 내가 작업한 품목 목록 — 계정 작업실에 함께 저장된다
 };
 
@@ -83,13 +83,19 @@ function syncStudioMetrics() {
   } catch (e) { /* 무시 */ }
 }
 
+let toastFadeT = 0, toastGoneT = 0;
 function toast(text, ms = 2600) {
+  const wrap = $('toastWrap');
+  if (!wrap) return;
+  /* v3.8.0 — 필체를 빠르게 여러 번 눌러도 토스트는 항상 1개만: 이전 문구를 지우고 최신 문구로 교체(하단 스택 0) */
+  clearTimeout(toastFadeT); clearTimeout(toastGoneT);
+  wrap.textContent = '';
   const el = document.createElement('div');
   el.className = 'toast';
   el.textContent = text;
-  $('toastWrap').appendChild(el);
-  setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; }, ms - 260);
-  setTimeout(() => el.remove(), ms);
+  wrap.appendChild(el);
+  toastFadeT = setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity .25s'; }, Math.max(200, ms - 260));
+  toastGoneT = setTimeout(() => { if (el.parentNode === wrap) el.remove(); }, ms);
 }
 
 function setMsg(el, kind, text) {
@@ -1456,7 +1462,11 @@ function syncDragLock() {
   document.querySelectorAll('[data-draglock]').forEach((b) => {
     b.classList.toggle('on', dragLock);
     b.setAttribute('aria-pressed', String(!dragLock));
-    b.textContent = dragLock ? '🔒 위치 고정' : '🔓 이동';
+    /* v3.8.0 — 모바일에서는 짧은 문구(고정/이동)로 줄여 헤더가 잘리지 않게 */
+    b.innerHTML = dragLock
+      ? '<span class="hdr-ic">🔒</span><span class="hdr-lbl-full"> 위치 고정</span><span class="hdr-lbl-short" aria-hidden="true"> 고정</span>'
+      : '<span class="hdr-ic">🔓</span><span class="hdr-lbl-full"> 이동</span><span class="hdr-lbl-short" aria-hidden="true"> 이동</span>';
+    b.setAttribute('aria-label', dragLock ? '위치 고정' : '드래그 이동');
     b.title = dragLock
       ? '지금은 위치 고정입니다. 눌러서 글자·프레임 이동을 켤 수 있습니다.'
       : '지금은 끌어서 옮길 수 있습니다. 다시 누르면 위치 고정으로 돌아갑니다.';
@@ -2242,8 +2252,9 @@ function bulkValidRows() { return (state.bulk.rows || []).filter(bulkRowValid); 
 /* 메인 작업실 디자인 서명 — 바뀌면 「다시 만들기」 안내 */
 function bulkDesignSig() {
   const p = state.pop || {};
+  const basePeriod = (state.bulk && state.bulk.basePeriod != null) ? state.bulk.basePeriod : (p.period || '');
   return JSON.stringify([
-    p.templateId, p.style || null, p.stickers || [], p.period || '', p.note || '',
+    p.templateId, p.style || null, p.stickers || [], basePeriod, p.note || '',
     !!state.showPct, p.event || null, state.name || '', p.bgMode ? 1 : 0, p.bgStyle || 'margin', p.palette || null,
     p.photoOff ? 1 : 0, p.handwrite ? 1 : 0,
     state.blankBg ? [state.blankBg.url || '', state.blankBg.opacity] : null,
@@ -2253,13 +2264,14 @@ function bulkDesignSig() {
 /* 메인 작업실 설정(틀·글자 배율·스티커·무지틀 AI 배경·기간·행사) 그대로 — 엑셀 전체 행 렌더 옵션 */
 function bulkStudioOpts() {
   const p = state.pop || {};
+  const basePeriod = (state.bulk && state.bulk.basePeriod != null) ? state.bulk.basePeriod : (p.period || '');
   return {
     mart: state.name || '우리마트',
     templateId: p.templateId,
     badge: state.bulk.baseBadge || p.badge || `${state.name || '우리마트'} 특가세일!`,
     note: p.note || '',
     palette: p.palette || null,
-    period: p.period || '',
+    period: basePeriod,
     showPct: !!state.showPct,
     style: p.style, event: p.event,
     stickers: Array.isArray(p.stickers) ? p.stickers.map((x) => ({ ...x })) : [],
@@ -2336,6 +2348,9 @@ function applyBulkRows(rows, noteText) {
   state.bulk.editTimers = {};
   state.bulk.editSeq = {};
   state.bulk.rows = list;
+  /* v3.8.0 — 엑셀 형식(투게더포스 특매표 자동 감지) · 판매기간 기본값 */
+  state.bulk.format = list.format || 'basic';
+  state.bulk.basePeriod = state.pop ? (state.pop.period || '') : '';
   state.bulk.cursor = -1;
   state.bulk.baseBadge = state.pop ? (state.pop.badge || '') : '';
   const errN = list.filter((r) => r.errors && r.errors.length).length;
@@ -2351,9 +2366,19 @@ function applyBulkRows(rows, noteText) {
   showBulkProgress(false);
   if ($('bulkProgress')) $('bulkProgress').textContent = '';
   if ($('bulkNote') && noteText != null) $('bulkNote').textContent = noteText;
+  syncBulkDetectBadge();
   const valid = bulkValidRows();
   if (valid.length) selectBulkRow(list.indexOf(valid[0]));
   updateBulkQueueUi();
+}
+
+/* v3.8.0 — 투게더포스 특매표 자동 감지 배지(원가/이익율 자동 제외 안내) */
+function syncBulkDetectBadge() {
+  const b = $('bulkDetectBadge');
+  if (!b) return;
+  const on = !!(state.bulk && state.bulk.format === 'together' && (state.bulk.rows || []).length);
+  b.hidden = !on;
+  b.setAttribute('aria-hidden', String(!on));
 }
 
 async function bulkLoad(file) {
@@ -2367,8 +2392,10 @@ async function bulkLoad(file) {
     const rows = await bulk.parseFile(file, { includeInvalid: true });
     const errN = rows.filter((r) => r.errors && r.errors.length).length;
     const okN = rows.length - errN;
+    const tg = rows.format === 'together';
+    const todayTag = tg ? ' · 투게더포스 특매표 자동 변환(원가·이익율 제외)' : '';
     const msg = rows.length
-      ? `${file.name} · ${rows.length}행을 읽었습니다${errN ? ` (오류 ${errN}행 — 목록에서 바로 고칠 수 있어요)` : ' · 오류 0행'}`
+      ? `${file.name} · ${rows.length}행을 읽었습니다${todayTag}${errN ? ` (오류 ${errN}행 — 목록에서 바로 고칠 수 있어요)` : ' · 오류 0행'}`
       : `${file.name} 에서 읽을 행이 없습니다. 첫 줄이 제목인지 확인해 주세요.`;
     applyBulkRows(rows, msg);
     if (!rows.length) toast('읽을 행이 없습니다. 양식(상품명 · 규격 · 정상가 · 할인가)을 확인해 주세요.');
@@ -2388,6 +2415,8 @@ function applyRowToPop(r) {
   state.pop.orig = r.orig == null ? 0 : r.orig;
   state.pop.sale = r.sale == null ? 0 : r.sale;
   state.pop.badge = r.badge || state.bulk.baseBadge || `${state.name || '우리마트'} 특가세일!`;
+  /* v3.8.0 — 투게더포스 특매매입기간: 행 기간이 있으면 그 행의 기간, 없으면 기본 기간 */
+  state.pop.period = r.period || state.bulk.basePeriod || '';
 }
 
 function loadRowPhoto(r, rowIndex) {
@@ -2444,6 +2473,8 @@ function bulkClose() {
   Object.values(state.bulk.editTimers || {}).forEach((t) => clearTimeout(t));
   state.bulk.rows = []; state.bulk.items = []; state.bulk.a4Pages = []; state.bulk.runOpts = null;
   state.bulk.cursor = -1; state.bulk.sheetOpen = false; state.bulk.baseBadge = null;
+  state.bulk.format = 'basic'; state.bulk.basePeriod = null;
+  syncBulkDetectBadge();
   state.bulk.editTimers = {}; state.bulk.editSeq = {};
   $('bulkGalleryPanel').hidden = true; $('bulkGallery').innerHTML = '';
   $('bulkA4Panel').hidden = true; $('bulkA4Preview').innerHTML = '';
@@ -2486,9 +2517,14 @@ function updateBulkQueueUi() {
   if ($('bulkQueueRate')) {
     const bits = [];
     if (r) {
+      const won = (v) => Number(v).toLocaleString('ko-KR');
+      if (r.orig != null && r.sale != null && Number(r.orig) > Number(r.sale)) bits.push(`${won(r.orig)}원 → ${won(r.sale)}원`);
+      else if (r.sale != null) bits.push(`${won(r.sale)}원`);
       if (r.rate > 0) bits.push(`${r.rate}% 할인`);
-      if (r.sale != null) bits.push(`${Number(r.sale).toLocaleString('ko-KR')}원`);
-      if (r.spec) bits.push(r.spec);
+      /* v3.8.0 — 투게더포스 묶음(단위>1): 「4개 묶음 · 개당 2,475원」 */
+      if (r.bundleNote) bits.push(r.bundleNote);
+      else if (r.spec) bits.push(r.spec);
+      if (r.period) bits.push(`기간 ${r.period}`);
     }
     $('bulkQueueRate').textContent = bits.join(' · ');
   }
@@ -2522,7 +2558,8 @@ function syncStudioEditToRow(key) {
   else if (key === 'orig') { r.orig = state.pop.orig ? state.pop.orig : null; r.origRaw = r.orig == null ? '' : String(r.orig); }
   else if (key === 'sale') { r.sale = state.pop.sale == null ? null : state.pop.sale; r.saleRaw = r.sale == null ? '' : String(r.sale); }
   else if (key === 'badge') { r.badge = ''; state.bulk.baseBadge = state.pop.badge || ''; }
-  else return;      /* 판매 기간·한 줄 문구는 전체 디자인 설정 */
+  else if (key === 'period') { r.period = String(state.pop.period || '').slice(0, 40); state.bulk.basePeriod = state.pop.period || ''; }
+  else return;      /* 한 줄 문구는 전체 디자인 설정 */
   bulk.validateRow(r);
   refreshBulkRowCells(i);
   syncBulkRowInputs(i);
@@ -4865,7 +4902,11 @@ window.__mpstudio = {
     runStickers: state.bulk.runOpts && state.bulk.runOpts.stickers ? state.bulk.runOpts.stickers.length : 0,
     runShowPct: state.bulk.runOpts ? !!state.bulk.runOpts.showPct : null,
     a4Pages: (state.bulk.a4Pages || []).length,
+    /* v3.8.0 — 엑셀 형식(투게더포스 특매표 자동 감지) · 기본 판매기간 */
+    format: state.bulk.format || 'basic', basePeriod: state.bulk.basePeriod || '',
   }),
+  /* v3.8.0 — 화이트리스트만 통과한 불러온 행(검수용 읽기 전용) */
+  bulkRows: () => JSON.parse(JSON.stringify(state.bulk.rows || [])),
   a4Split: () => getA4SplitSpec(),
   startPreview,
   modeChipText,

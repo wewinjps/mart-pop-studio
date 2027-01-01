@@ -1257,15 +1257,19 @@ function exportLogs() {
   markTree($('adminRoot'));
 }
 
+let admToastFadeT = 0, admToastGoneT = 0;
 function toast(text) {
   const wrap = $('toastWrap');
   if (!wrap) return;
+  /* v3.8.0 — 연속 알림도 토스트 1개만: 이전 문구를 지우고 최신 문구로 교체 */
+  clearTimeout(admToastFadeT); clearTimeout(admToastGoneT);
+  wrap.textContent = '';
   const t = document.createElement('div');
   t.className = 'toast';
   t.textContent = text;
   wrap.appendChild(t);
-  setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .25s'; }, 2300);
-  setTimeout(() => t.remove(), 2600);
+  admToastFadeT = setTimeout(() => { t.style.opacity = '0'; t.style.transition = 'opacity .25s'; }, 2300);
+  admToastGoneT = setTimeout(() => { if (t.parentNode === wrap) t.remove(); }, 2600);
 }
 
 /* ── 탭 ── */

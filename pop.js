@@ -677,15 +677,16 @@ const saleText = (s) => {
 function parseAmount(text) {
   const t = String(text || '').replace(/,/g, ' ');
   if (!t) return null;
-  /* 묶음: "300g × 3", "205매 x 12롤", "500ml * 24입", "500ml × 24" */
-  const multM = t.match(/(\d+(?:\.\d+)?)\s*(?:[×xX*])\s*(\d+(?:\.\d+)?)\s*(개|입|구|매|롤|포|봉|팩|박스|캔|병|단|손|마리)?/);
+  /* 묶음: "300g × 3", "205매 x 12롤", "500ml * 24입", "500ml×4개 묶음"
+   * v3.8.0 — 용량·단위 글자가 숫자와 × 사이에 있어도 읽는다: "500ml*4개입" = 500ml × 4 = 2,000ml */
+  const multM = t.match(/(\d+(?:\.\d+)?)\s*(?:[a-zA-Z가-힣]+)?\s*[×xX*]\s*(\d+(?:\.\d+)?)\s*(개입|개|입|구|매|롤|포|봉|팩|박스|캔|병|단|손|마리)?/);
   const mult = multM ? Math.max(1, Number(multM[2]) || 1) : 1;
   let grams = 0, ml = 0, count = 0, unitWord = '';
   const kg = t.match(/(\d+(?:\.\d+)?)\s*kg/i);
   const g = !kg ? t.match(/(\d+(?:\.\d+)?)\s*g(?![a-zA-Z])/i) : null;
   const l = t.match(/(\d+(?:\.\d+)?)\s*l(?![a-zA-Z])/i);
   const mlm = !l ? t.match(/(\d+(?:\.\d+)?)\s*ml/i) : null;
-  const ea = t.match(/(\d+(?:\.\d+)?)\s*(개|입|구|매|롤|포|봉|팩|박스|캔|병|단|손|마리)/);
+  const ea = t.match(/(\d+(?:\.\d+)?)\s*(개입|개|입|구|매|롤|포|봉|팩|박스|캔|병|단|손|마리)/);
   if (kg) grams = Number(kg[1]) * 1000 * mult;
   else if (g) grams = Number(g[1]) * mult;
   if (l) ml = Number(l[1]) * 1000 * mult;
@@ -695,7 +696,7 @@ function parseAmount(text) {
     const eaText = String(ea[0]).replace(/\s+/g, '');
     const multText = multM ? String(multM[0]).replace(/\s+/g, '') : '';
     if (mult > 1 && !(multText && multText.endsWith(eaText))) count = count * mult;
-    unitWord = ea[2] || '개';
+    unitWord = (ea[2] === '개입' ? '개' : ea[2]) || '개';
   }
   if (!grams && !ml && !count) return null;
   return { grams, ml, count, unitWord: unitWord || '개', mult };

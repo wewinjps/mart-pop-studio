@@ -422,7 +422,8 @@ export async function buildBulkA4Pages(rows, ctx, splitN, onProgress, isCancelle
       template: tpl,
       badge: r.badge || ctx.badge || `${ctx.mart || '우리마트'} 특가세일!`,
       item: r.item, spec: r.spec, orig: r.orig, sale: r.sale,
-      period: ctx.period || '', note: ctx.note || '', mart: ctx.mart || '우리마트', trial: false,
+      /* v3.8.0 — 행 판매기간(투게더포스 특매매입기간)이 있으면 우선 적용 */
+      period: r.period || ctx.period || '', note: ctx.note || '', mart: ctx.mart || '우리마트', trial: false,
       showPct: ctx.showPct !== false, style: ctx.style, event: ctx.event,
       /* v3.4 — 메인 작업실 설정(스티커·무지틀 AI 배경·배경 모드)도 A4 인쇄에 그대로 */
       stickers: ctx.stickers || [], bgMode: !!ctx.bgMode, bgStyle: ctx.bgStyle || 'margin',
