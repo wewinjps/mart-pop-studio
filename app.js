@@ -2,7 +2,7 @@
 import { BRAND, ITEMS, PLANS } from './data.js';
 import {
   digits, fmtBrn, brnValid, settings, stores, saveStores, findStore, findStoreByName, requestStore,
-  log, trialState, trialConsume, marts, rememberMart, getSession, setSession, clearSession,
+  log, trialState, trialConsume, rememberMart, getSession, setSession, clearSession,
   complaints, addComplaint, updateComplaint,
   phoneDigits, fmtPhone, maskPhone, orgMatches, storePhone, phoneOk,
   works, bumpWorks, donateState, setDonateLocal, syncDonationState, syncPublishedStores,
@@ -1645,7 +1645,6 @@ function logout() {
   state.mode = null; state.name = ''; state.brn = ''; state.pop = null; state.loginCode = '';
   state.encoded = null;
   state.photo = { img: null, url: '', kind: 'bundled', label: '' };
-  renderSavedMarts();
   document.body.classList.remove('admin-mode');
   showScreen('login');
   setMsg($('loginMsg'), 'ok', '로그아웃했습니다. 이 기기의 자동 로그인이 해제되어 다음 접속 때 다시 로그인합니다.');
@@ -1746,28 +1745,9 @@ async function copyRequest() {
   }
 }
 
-/* ───────── 이 기기의 마트 ───────── */
-function renderSavedMarts() {
-  const list = marts();
-  const box = $('savedBox');
-  if (!box) return;
-  if (!list.length) { box.hidden = true; return; }
-  box.hidden = false;
-  const wrap = $('savedList');
-  wrap.innerHTML = '';
-  list.forEach((m) => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'saved-item';
-    b.textContent = m.mode === 'member' ? `${m.name} · 회원`
-      : m.mode === 'guest' ? `${m.name} · 미등록` : `${m.name} · 체험`;
-    b.addEventListener('click', () => {
-      const mn = $('martName'); if (mn) mn.value = m.name;
-      const bl = $('btnLogin'); if (bl) bl.focus();
-    });
-    wrap.appendChild(b);
-  });
-}
+/* v3.7.3 — 「이 기기에서 이용한 마트」 칩 목록(#savedBox·#savedList)은 첫 화면에서 완전 제거.
+   예전에는 renderSavedMarts() 가 localStorage 의 이전 마트 목록을 첫 화면에 칩으로 그렸다.
+   저장된 데이터(localStorage · marts() · rememberMart())는 지우지 않고 그대로 둔다. */
 
 /* 가입 전 디자인 둘러보기(미리보기 전용) — 저장·다운로드·인쇄·AI·고객관리는 회원가입 필수 */
 function startPreview() {
@@ -2710,7 +2690,6 @@ async function boot() {
   buildSeasonPicker('monthChips', 'seasonGrid', applySeasonPop);
   buildSeasonPicker('monthChips2', 'seasonGrid2', applySeasonFlyer);
   initContacts({ toast, log, getMart: () => state.name || '우리마트' });
-  renderSavedMarts();
   /* 승인 목록·기부금 모음함 공개 상태를 저장소에서 받아 로컬에 합치기 (실패해도 그대로 진행) */
   await Promise.all([
     syncPublishedStores().catch(() => {}),

@@ -1,5 +1,5 @@
 {
-  "v": "20270101c",
+  "v": "20270101d",
   "at": "2027-01-01",
-  "commercial": "2027-01-01 v3.7.2 · 3원화 분리 — ① 일반 상용화 앱(자유 아이디·비번, 큰 지인 안내 박스 제거·작은 1줄 링크만, 비번란 관리자 PIN 직행 유지) ② 지인(VIP) 전용 ?vip=1(아이디=마트이름·비번=전화번호·관리자 승인 절차 후 사용 가능 크게 안내 + 비번란 관리자 PIN 직행) ③ 관리자 전용 독립 admin.html(비번 1칸 입장 → /api/auth/passcode 인증 → 관리자 패널 바로 열기) · sw mps-v2.5.3-0101c"
+  "commercial": "2027-01-01 v3.7.3 · 첫 화면 「이 기기에서 이용한 마트」 제거 — index.html 의 #savedBox/#savedList DOM 삭제, app.js renderSavedMarts() 제거(일반·지인 어느 화면에서도 이전 마트 칩 미노출, localStorage 저장 데이터는 보존), styles.css 정리 · sw mps-v2.5.4-0101d"
 }
