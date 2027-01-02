@@ -22,7 +22,10 @@
  * 저장 형식 (pop.stickers 배열의 한 항목)
  *   { iid: 's1', id: 'bomb', x: 0.8, y: 0.12, size: 220, rot: -10, color: '' }
  *   x·y = 캔버스 대비 0~1 정규화 중심 좌표 / size = 1200px 기준 크기 / rot = 도(°) / color = '' 이면 기본색
+ *   v3.8.2 — QR·바코드 요소도 같은 stickers 배열에 { iid, id:'qr'|'barcode', fmt, text, … } 로 들어온다(qrbc.js 가 드로잉).
  * ============================================================ */
+
+import { isCodeItem, drawCodeItem, codeBoxRatio } from './qrbc.js';
 
 export const STICKER_TABS = [
   { id: 'all', name: '전체', hint: '모든 마트 스티커·아이콘' },
@@ -1522,7 +1525,11 @@ export function stickersByTab(tab) {
 /* 캔버스(내보내기 포함)에 스티커 하나 그리기 */
 export function drawSticker(ctx, item, W, H) {
   const def = item && STICKER_MAP[item.id];
-  if (!def) return null;
+  if (!def) {
+    /* v3.8.2 — QR 코드 · 바코드(EAN-13 / CODE128) 요소 */
+    if (isCodeItem(item)) return drawCodeItem(ctx, item, W, H);
+    return null;
+  }
   const unit = Math.min(W, H) / 1200;
   const size = Math.max(28, Number(item.size) || 220) * unit;
   const cx = (Number(item.x) || 0.5) * W;
@@ -1565,11 +1572,12 @@ export function drawStickerPreview(canvas, id, px = 76) {
 
 /* 스티커의 캔버스 픽셀 영역 (선택 테두리·히트테스트 공용) */
 export function stickerBoxPx(item, W, H) {
-  const def = (item && STICKER_MAP[item.id]) || { box: [1, 1] };
+  const def = (item && STICKER_MAP[item.id]) || null;
+  const box = def ? (def.box || [1, 1]) : (isCodeItem(item) ? codeBoxRatio(item) : [1, 1]);
   const unit = Math.min(W, H) / 1200;
   const size = Math.max(28, Number(item.size) || 220) * unit;
-  const bw = (def.box ? def.box[0] : 1) * size;
-  const bh = (def.box ? def.box[1] : 1) * size;
+  const bw = (box[0] || 1) * size;
+  const bh = (box[1] || 1) * size;
   return {
     cx: (Number(item.x) || 0.5) * W,
     cy: (Number(item.y) || 0.5) * H,
@@ -1580,7 +1588,7 @@ export function stickerBoxPx(item, W, H) {
 
 /* 포인터 좌표(캔버스 픽셀)가 스티커 안인가 — 회전까지 따진다 */
 export function stickerHit(item, px, py, W, H, pad = 10) {
-  if (!item || !STICKER_MAP[item.id]) return false;
+  if (!item || (!STICKER_MAP[item.id] && !isCodeItem(item))) return false;
   const b = stickerBoxPx(item, W, H);
   const dx = px - b.cx, dy = py - b.cy;
   const cos = Math.cos(-b.rot), sin = Math.sin(-b.rot);

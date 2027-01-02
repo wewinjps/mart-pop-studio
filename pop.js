@@ -5563,9 +5563,11 @@ function L_plainHeader(ctx, W, H, s, img, t) {
   drawFooterNote(ctx, s, W - 76, bot, 26, fade(t.ink || '#14161C', 0.5));
 }
 
-/* kind: notice — 매장일반 안내판 프리셋 (모두 문구 자유 편집 · 일반 POP 에디터 호환) */
+/* kind: notice — 매장일반 안내판 프리셋 (모두 문구 자유 편집 · 일반 POP 에디터 호환)
+ * v3.8.2 — 안내판 클린 기본값: 작은 마트명·판매기간을 기본 숨김(noticeExtra 를 켜면 표시). */
 function L_notice(ctx, W, H, s, img, t) {
   const v = t.variant || 'shopping';
+  const nx = !!s.noticeExtra;   /* v3.8.2 — 매장안내에 마트명·판매기간 표시(기본 OFF) */
   const hdr = t.hdr || t.accent || '#FFD400';
   const ink = t.ink || '#14161C';
   const paper = t.bg || '#FFFFFF';
@@ -5580,7 +5582,7 @@ function L_notice(ctx, W, H, s, img, t) {
     cbTitle(ctx, s, t, { cy: 200, size: 108, min: 44, maxW: W - 220, color: hdr });
     ctx.fillStyle = hdr; ctx.fillRect(W / 2 - 130, 286, 260, 8);
     if (s.handwrite) return;
-    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true }), 350, H - 130, { fill: 0.8, grow: 1.5 });
+    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, mart: nx }), 350, H - 130, { fill: 0.8, grow: 1.5 });
     return;
   }
 
@@ -5595,7 +5597,7 @@ function L_notice(ctx, W, H, s, img, t) {
     ctx.strokeStyle = hdr; ctx.lineWidth = 12;
     roundRect(ctx, 56, hh + 48, W - 112, H - hh - 190, 34); ctx.stroke();
     if (s.handwrite) return;
-    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 106 }), hh + 104, H - 200, { fill: 0.82, grow: 1.55 });
+    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 106, mart: nx }), hh + 104, H - 200, { fill: 0.82, grow: 1.55 });
     return;
   }
   if (v === 'signup') {
@@ -5621,8 +5623,8 @@ function L_notice(ctx, W, H, s, img, t) {
     /* 고대비 레드/블루 — 굵은 테두리 + 큰 안내 문구 */
     ctx.strokeStyle = hdr; ctx.lineWidth = 14; ctx.strokeRect(30, hh + 30, W - 60, H - hh - 60);
     if (s.handwrite) return;
-    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 118 }), hh + 96, H - 190, { fill: 0.84, grow: 1.55 });
-    if (String(s.period || '').trim()) { setFont(ctx, 30, 700, 0); ctx.fillStyle = fade(ink, 0.62); ctx.textAlign = 'center'; ctx.fillText(cutText(ctx, `판매기간 ${s.period}`, W - 200), W / 2, H - 96); ctx.textAlign = 'left'; }
+    cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 118, mart: nx }), hh + 96, H - 190, { fill: 0.84, grow: 1.55 });
+    if (nx && String(s.period || '').trim()) { setFont(ctx, 30, 700, 0); ctx.fillStyle = fade(ink, 0.62); ctx.textAlign = 'center'; ctx.fillText(cutText(ctx, `판매기간 ${s.period}`, W - 200), W / 2, H - 96); ctx.textAlign = 'left'; }
     return;
   }
   if (v === 'hours') {
@@ -5648,8 +5650,8 @@ function L_notice(ctx, W, H, s, img, t) {
   }
   /* shopping(기본) — 상단 노랑 헤더 + 큰 안내 문구 */
   if (s.handwrite) return;
-  cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 116 }), hh + 86, H - 170, { fill: 0.84, grow: 1.55 });
-  if (String(s.period || '').trim()) { setFont(ctx, 30, 700, 0); ctx.fillStyle = fade(ink, 0.62); ctx.textAlign = 'center'; ctx.fillText(cutText(ctx, `판매기간 ${s.period}`, W - 200), W / 2, H - 92); ctx.textAlign = 'left'; }
+  cbStack(cbBody(ctx, W, H, s, t, { ink, accent: hdr, noPrice: true, itemSize: 116, mart: nx }), hh + 86, H - 170, { fill: 0.84, grow: 1.55 });
+  if (nx && String(s.period || '').trim()) { setFont(ctx, 30, 700, 0); ctx.fillStyle = fade(ink, 0.62); ctx.textAlign = 'center'; ctx.fillText(cutText(ctx, `판매기간 ${s.period}`, W - 200), W / 2, H - 92); ctx.textAlign = 'left'; }
 }
 
 /* kind: a5 — A4 절반(A5) 전용 비율 틀 6종 (세로 1000×1419 ≈ 148:210 · 가로 1419×1000 ≈ 210:148) */
@@ -5674,7 +5676,8 @@ function L_a5(ctx, W, H, s, img, t) {
     ctx.fillStyle = t.hdr || '#FFD400'; ctx.fillRect(0, 0, W, hh);
     cbTitle(ctx, s, t, { cy: hh / 2, size: g(120), min: g(48), maxW: W - g(200), color: t.hdrInk || '#141414' });
     if (s.handwrite) return;
-    cbStack(cbBody(ctx, W, H, s, t, { ink, accent, scale: k * 0.98, itemSize: 124, noPrice: true }), hh + g(70), H - g(130), { fill: 0.84, grow: 1.55 });
+    /* v3.8.2 — 매장안내(A5)도 작은 마트명·판매기간 기본 숨김(noticeExtra 켜면 표시) */
+    cbStack(cbBody(ctx, W, H, s, t, { ink, accent, scale: k * 0.98, itemSize: 124, noPrice: true, mart: !!s.noticeExtra }), hh + g(70), H - g(130), { fill: 0.84, grow: 1.55 });
     return;
   }
   /* sale / meat — 상단 타이틀 밴드 + 클린 행사 본문 */

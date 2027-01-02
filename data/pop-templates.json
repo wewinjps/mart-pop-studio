@@ -1,7 +1,7 @@
 {
-  "version": "2027.01.02-v3.8.1",
+  "version": "2027.01.02-v3.8.2",
   "updated": "2027-01-02",
-  "note": "마트팝 프로 v3.8.1 — 기존 115종 + 상단 타이틀 클린틀 12 · 상단 무지틀 8 · 매장안내 7 · A4 절반(A5) 6 = 총 148종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain/header/plainheader/notice/a5.",
+  "note": "마트팝 프로 v3.8.2 — 기존 115종 + 상단 타이틀 클린틀 12 · 상단 무지틀 8 · 매장안내 7 · A4 절반(A5) 6 = 총 148종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain/header/plainheader/notice/a5.",
   "templates": [
     {
       "id": "clean",

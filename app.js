@@ -20,7 +20,8 @@ import { initAdmin } from './admin.js';
 import { initFlyer, openFlyer, applyExternalPhoto as applyFlyerPhoto, applySeasonBanner as applyFlyerSeason } from './flyerui.js';
 import { SEASONS, seasonsForMonth, seasonBlobUrl, seasonThumb } from './seasons.js';
 import { initContacts, openContacts as openContactsScreen } from './contacts.js';
-import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, setA4Split, getA4Split, getA4SplitSpec } from './a4.js';
+import { initA4, buildBulkA4Pages, printBlobPages, zipPagesDownload, setA4Split, getA4Split, getA4SplitSpec, getPaper, openPaperSettings } from './a4.js';
+import { isCodeItem, codeLabel, codeFmtLabel, buildCode, drawCodePreview, validateEan13, validateCode128 } from './qrbc.js';
 import { STICKERS, STICKER_MAP, STICKER_TABS, STICKER_COLORS, drawStickerPreview, stickerHit, stickerBoxPx } from './stickers.js';
 import { isVipEntry } from './commercial/vip.js';
 import { initBlankAi } from './commercial/blank-ai.js';
@@ -71,6 +72,8 @@ function showScreen(name) {
   window.scrollTo(0, 0);
   renderTopRight();
   renderDonateHub();
+  try { syncMarginGuide(); } catch (e) { /* 무시 */ }
+  try { syncSelToolBar(); } catch (e) { /* 무시 */ }
 }
 
 /* v3.7.9 — 상단 헤더(+요금 배너) 실제 높이를 --header-h 에 넣어 좌/우 패널을 딱 1뷰포트에 맞춘다 */
@@ -155,6 +158,8 @@ function ensurePopParts() {
   if (typeof state.pop.handwrite !== 'boolean') state.pop.handwrite = false;
   /* v3.7.9 — 도형/라인(사진 프레임·외곽 테두리·배너·박스·원배지·구분선) 직접 조절 값 */
   if (!state.pop.shapes || typeof state.pop.shapes !== 'object') state.pop.shapes = {};
+  /* v3.8.2 — 매장안내(notice)에 마트명·판매기간 표시(기본 false = 깔끔) */
+  if (typeof state.pop.noticeExtra !== 'boolean') state.pop.noticeExtra = false;
 }
 function makeDefaultPop(name) {
   const it = ITEMS[0];
@@ -170,6 +175,7 @@ function makeDefaultPop(name) {
     stickers: [],
     event: { name: '', when: '', note: '', show: true },
     photoOff: false, handwrite: false,
+    noticeExtra: false,
   };
 }
 
@@ -318,6 +324,19 @@ function fillFields() {
   syncBgBaseBtn();
   syncStockLinks();
   syncFramePlainUi();
+  /* v3.8.2 — 매장안내(notice) 프리셋일 때만 「마트명·판매기간 표시」 토글 노출 */
+  try {
+    const tt = templateById(p.templateId);
+    const nRow = $('noticeExtraRow');
+    if (nRow) nRow.hidden = !(tt && tt.kind === 'notice');
+    const nb = $('btnNoticeExtra');
+    if (nb) {
+      nb.classList.toggle('on', !!p.noticeExtra);
+      nb.setAttribute('aria-checked', String(!!p.noticeExtra));
+      const em = nb.querySelector('em');
+      if (em) em.textContent = p.noticeExtra ? 'ON' : 'OFF';
+    }
+  } catch (e) { /* 무시 */ }
 }
 
 /* ───────── 입력 바인딩 ───────── */
@@ -761,6 +780,7 @@ function selectTemplate(id) {
   closeInlineEditor(false);
   const t = templateById(id);
   try { applyTemplateDefaults(prevT, t); } catch (e) { /* 무시 */ }
+  try { fillFields(); } catch (e) { /* 무시 */ }
   if (t && !isFrameTemplate(t)) { state.pop.photoOff = false; state.pop.handwrite = false; }
   /* 사진 칸 숨김이 꺼진 일반 프레임으로 갈 때는 손글씨 빈 용지도 함께 해제 */
   if (t && isFrameTemplate(t) && !t.noPhoto && !state.pop.photoOff) state.pop.handwrite = false;
@@ -1945,6 +1965,7 @@ function syncQuickBar() {
   if ($('qtbFont')) $('qtbFont').value = (st.font || (state.pop.style && state.pop.style.font) || 'pretendard');
   if ($('qtbSize')) $('qtbSize').textContent = `${Math.round((Number(st.size) || 1) * 100)}%`;
   bar.hidden = false;
+  bar.classList.toggle('dock', window.innerWidth <= 640);
   const cr = canvas.getBoundingClientRect(); const W = canvas.width || 1200, H = canvas.height || 1600;
   const cl = cr.left + (b.l / W) * cr.width, crr = cr.left + (b.r / W) * cr.width;
   const ct = cr.top + (b.t / H) * cr.height, cb2 = cr.top + (b.b / H) * cr.height;
@@ -1953,15 +1974,27 @@ function syncQuickBar() {
   let left = Math.round((cl + crr) / 2 - bw / 2);
   left = Math.max(6, Math.min(vw - bw - 6, left));
   let top;
-  if (vw <= 640) { top = vh - bh - 12; }
+  if (vw <= 640) { top = Math.round(vh - bh - 12); }
   else {
-    top = Math.round(ct - bh - 12);
-    if (top < 8) top = Math.round(cb2 + 12);
-    if (top + bh > vh - 8) top = Math.max(8, Math.round(ct - bh - 12));
-    top = Math.max(8, Math.min(vh - bh - 8, top));
+    /* v3.8.2 — 선택 테두리 위의 ✏️수정 배지·↻ 손잡이까지 피해서 위/아래 자동 반전(글자 자체를 가리지 않음) */
+    const CLEAR = 36, GAPV = 10;
+    const aboveTop = Math.round(ct - CLEAR - bh - GAPV);
+    const belowTop = Math.round(cb2 + CLEAR + GAPV);
+    const fitsAbove = aboveTop >= 8;
+    const fitsBelow = belowTop + bh <= vh - 8;
+    if (fitsAbove && fitsBelow) top = (ct >= vh - cb2) ? aboveTop : belowTop;
+    else if (fitsAbove) top = aboveTop;
+    else if (fitsBelow) top = belowTop;
+    else top = Math.max(8, Math.min(vh - bh - 8, (ct > vh - cb2) ? aboveTop : belowTop));
+    /* 어떤 이유로든 바가 글자 상자를 가리면(겹치면) 반대쪽으로 */
+    const overlapY = !(top + bh <= ct - 4 || top >= cb2 + 4);
+    if (overlapY) {
+      const alt = top <= ct ? belowTop : aboveTop;
+      if (alt >= 8 && alt + bh <= vh - 8) top = alt;
+    }
   }
   bar.style.left = `${left}px`; bar.style.top = `${top}px`;
-  bar.classList.toggle('dock', vw <= 640);
+  bar.dataset.side = (top <= ct) ? 'above' : 'below';
 }
 function changeRoleSizeBy(delta) {
   const st = roleStyle();
@@ -2095,6 +2128,17 @@ function bindLayoutTools() {
     if (em) em.textContent = on ? 'ON' : 'OFF';
     renderPreview();
   });
+  /* v3.8.2 — 매장안내 프리셋: 작은 마트명·판매기간 표시 토글(기본 OFF = 깔끔) */
+  $('btnNoticeExtra')?.addEventListener('click', () => {
+    if (!state.pop) return;
+    ensurePopParts();
+    state.pop.noticeExtra = !state.pop.noticeExtra;
+    fillFields();
+    renderPreview();
+    refreshThumbs();
+    window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+    toast(state.pop.noticeExtra ? '매장안내에 마트명·판매기간을 표시합니다.' : '매장안내를 깔끔하게 — 마트명·판매기간을 숨겼습니다.');
+  });
 
   // 캔버스 끌어서 선택 항목 위치 이동 (기본은 잠금 — 켰을 때만 동작)
   document.querySelectorAll('[data-draglock]').forEach((b) => {
@@ -2106,6 +2150,7 @@ function bindLayoutTools() {
   canvas.addEventListener('pointerdown', (e) => {
     if (dragLock) return; /* 위치 고정 중에는 포인터를 잡지 않아 페이지가 정상 스크롤된다 */
     if (state.screen !== 'studio' || !state.pop) return;
+    if (roleStyle().locked) return;   /* v3.8.2 — 개별 이동 잠금(🔒) 글자는 끌지 않는다 */
     const r = canvas.getBoundingClientRect();
     drag = { x: e.clientX, y: e.clientY, sx: roleStyle().dx || 0, sy: roleStyle().dy || 0, w: r.width || 1, h: r.height || 1 };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
@@ -2170,6 +2215,8 @@ function popData() {
     stickers: Array.isArray(state.pop.stickers) ? state.pop.stickers.map((x) => ({ ...x })) : [],
     /* v3.6 — 무지·외각(사진 칸 숨김 · 글자 전용) / 손글씨 빈 용지 */
     photoOff: !!state.pop.photoOff, handwrite: !!state.pop.handwrite,
+    /* v3.8.2 — 매장안내에 마트명·판매기간 표시(기본 false) */
+    noticeExtra: !!state.pop.noticeExtra,
     /* v3.3 — 무지틀 맞춤 AI 배경(런타임 전용, 서버 작업실 JSON 에는 안 들어감) */
     blankBgImg: (state.blankBg && state.blankBg.img) || null,
     blankBgOpacity: state.blankBg ? state.blankBg.opacity : 0.7,
@@ -2182,7 +2229,7 @@ function popKey() {
   const p = state.pop;
   return JSON.stringify([p.templateId, p.badge, p.item, p.spec, p.orig, p.sale, p.period, p.note,
     state.photo.url, state.photo.label, state.mode, state.name, state.showPct, p.style, p.event, p.palette, p.stickers, p.shapes || null,
-    !!p.photoOff, !!p.handwrite,
+    !!p.photoOff, !!p.handwrite, !!p.noticeExtra,
     state.blankBg ? [state.blankBg.url, state.blankBg.opacity, state.blankBg.img ? state.blankBg.img.src : ''] : null]);
 }
 
@@ -2193,6 +2240,7 @@ function renderPreview() {
     drawPop(canvas, popData(), state.photo.img, { main: true });
     drawStickerOverlay();
     syncEditOverlay();
+    try { syncMarginGuide(); } catch (e) { /* 무시 */ }
     scheduleMeasure();
     if (state.bulk && state.bulk.rows.length) updateBulkQueueUi();
   });
@@ -2509,6 +2557,7 @@ function bulkStudioOpts() {
     stickers: Array.isArray(p.stickers) ? p.stickers.map((x) => ({ ...x })) : [],
     bgMode: !!p.bgMode, bgStyle: p.bgStyle || 'margin',
     photoOff: !!p.photoOff, handwrite: !!p.handwrite,
+    noticeExtra: !!p.noticeExtra,
     blankBgImg: state.blankBg ? state.blankBg.img : null,
     blankBgOpacity: state.blankBg ? state.blankBg.opacity : 0.7,
     fallbackImg: state.photo.img,
@@ -3478,6 +3527,7 @@ function stabSelect(tab, sub) {
     else if (t === 'tpl') tplSelect(sub);
     else if (t === 'edit') editSelect(sub);
     else if (t === 'ai') aiSelect(sub);
+    else if (t === 'sticker') { try { stkModeSelect(sub === 'code' ? 'code' : 'stk'); } catch (e) { /* 무시 */ } }
   }
   if (t === 'edit' && editTab === 'style') { try { loadAllFontCss(); } catch (e) { /* 무시 */ } }
   if (t === 'ai') { try { seedAiQuickPhotos(); } catch (e) { /* 무시 */ } }
@@ -3580,6 +3630,8 @@ async function boot() {
   bindLayoutTools();
   initCanvasEdit();   /* v3.7.6 — 캔버스 직접 편집(선택·이동·크기·회전·인라인 수정·사진 팝오버). 스티커 핸들러보다 먼저 등록 */
   initStickerUi();
+  try { initAlignLock(); } catch (e) { /* 무시 */ }
+  try { initCodeUi(); } catch (e) { /* 무시 */ }
   initFocusUi();      /* v3.7.9 — 오른쪽 대형 5탭 스튜디오 (기본 2. 틀·샘플) */
   syncStudioMetrics();
   window.addEventListener('resize', syncStudioMetrics);
@@ -3661,6 +3713,8 @@ async function boot() {
     toast,
     log,
   });
+  window.addEventListener('mps:paper-changed', () => { try { syncMarginGuide(); } catch (e) { /* 무시 */ } });
+  try { syncMarginGuide(); } catch (e) { /* 무시 */ }
 
   syncEnhanceBtn();
   initCaptain({
@@ -3807,6 +3861,7 @@ async function applyPopObject(pop) {
   if (pop.style) state.pop.style = { ...defaultStyle(), ...pop.style };
   state.pop.shapes = (pop.shapes && typeof pop.shapes === 'object') ? JSON.parse(JSON.stringify(pop.shapes)) : {};
   state.pop.event = { name: '', when: '', note: '', show: true, ...(pop.event || {}) };
+  if (typeof pop.noticeExtra !== 'boolean') state.pop.noticeExtra = false;
   ensurePopParts();
   stkSel = null;
   syncStickerUi();
@@ -3985,8 +4040,9 @@ function syncStickerUi() {
   if (canvas) canvas.classList.toggle('has-stk', list.length > 0);
   if (sel) {
     const def = STICKER_MAP[sel.id];
-    if ($('stkSelName')) $('stkSelName').textContent = def ? def.name : sel.id;
-    if ($('stkSelPos')) $('stkSelPos').textContent = `위치 ${Math.round(sel.x * 100)}% · ${Math.round(sel.y * 100)}%`;
+    const isCode = isCodeItem(sel);
+    if ($('stkSelName')) $('stkSelName').textContent = isCode ? codeLabel(sel) : (def ? def.name : sel.id);
+    if ($('stkSelPos')) $('stkSelPos').textContent = `위치 ${Math.round(sel.x * 100)}% · ${Math.round(sel.y * 100)}%${sel.locked ? ' · 🔒 잠금' : ''}`;
     if ($('stkSize')) $('stkSize').value = String(sel.size || 220);
     if ($('stkSizeVal')) $('stkSizeVal').textContent = String(sel.size || 220);
     if ($('stkRot')) $('stkRot').value = String(sel.rot || 0);
@@ -4014,6 +4070,7 @@ function syncStickerUi() {
     }
   }
   if (canvas) canvas.classList.toggle('stk-touch', !!sel);
+  try { syncSelToolBar(); } catch (e) { /* 무시 */ }
   drawStickerOverlay();
 }
 
@@ -4073,6 +4130,8 @@ function bindStickerCanvas() {
     e.preventDefault();
     stkSel = hit.iid;
     editSel = { kind: 'sticker', iid: hit.iid };
+    /* v3.8.2 — 개별 이동 잠금(🔒) 요소는 선택만 되고 끌어지지 않는다 */
+    if (hit.locked) { syncStickerUi(); syncEditOverlay(); return; }
     stkDrag = { iid: hit.iid, sx: e.clientX, sy: e.clientY, ox: hit.x, oy: hit.y, rw: p.rw, rh: p.rh, moved: false };
     try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
     canvas.classList.add('dragging');
@@ -4208,6 +4267,7 @@ function selectRoleForStyle(r) {
   document.querySelectorAll('#roleChips .chip-item').forEach((x) => x.classList.toggle('on', x.dataset.role === r));
   syncRoleControls();
   try { syncFontPickerUi(); } catch (e) { /* 무시 */ }
+  try { syncSelToolBar(); } catch (e) { /* 무시 */ }
 }
 
 function setEditSel(sel) {
@@ -4230,7 +4290,7 @@ function syncEditOverlay() {
   if (!ov || !box || !canvas) return;
   const W = canvas.width || 1200, H = canvas.height || 1600;
   ov.style.aspectRatio = `${W} / ${H}`;
-  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; syncShapeBar(); try { syncQuickBar(); } catch (e) { /* 무시 */ } return; }
+  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; syncShapeBar(); try { syncQuickBar(); } catch (e) { /* 무시 */ } try { syncSelToolBar(); } catch (e) { /* 무시 */ } return; }
   let l = 0, t = 0, w = 0, h = 0, rotDeg = 0;
   if (editSel.kind === 'sticker') {
     const st = popStickers().find((x) => x.iid === editSel.iid);
@@ -4241,7 +4301,8 @@ function syncEditOverlay() {
     w = b.w + pd * 2; h = b.h + pd * 2;
     rotDeg = Number(st.rot) || 0;
     const def = STICKER_MAP[st.id];
-    if ($('peSelTag')) $('peSelTag').textContent = `🎨 ${def ? def.name : st.id} · ${Math.round(rotDeg)}°`;
+    const nmSt = isCodeItem(st) ? codeLabel(st) : `🎨 ${def ? def.name : st.id}`;
+    if ($('peSelTag')) $('peSelTag').textContent = `${st.locked ? '🔒 ' : ''}${nmSt} · ${Math.round(rotDeg)}°`;
   } else if (editSel.kind === 'shape') {
     const m = popShapesMeta();
     const b = m[editSel.shape];
@@ -4256,7 +4317,8 @@ function syncEditOverlay() {
     const pd = 8;
     l = b.l - pd; t = b.t - pd; w = (b.r - b.l) + pd * 2; h = (b.b - b.t) + pd * 2;
     if ($('peEditBtn')) $('peEditBtn').textContent = EDIT_ROLE_LABEL[editSel.role] ? `✏️ ${EDIT_ROLE_LABEL[editSel.role]} 수정` : '✏️ 글자 수정';
-    if ($('peSelTag')) $('peSelTag').textContent = ROLE_LABEL_SEL(editSel.role);
+    const stR = state.pop.style && state.pop.style[editSel.role];
+    if ($('peSelTag')) $('peSelTag').textContent = `${stR && stR.locked ? '🔒 ' : ''}${ROLE_LABEL_SEL(editSel.role)}`;
   }
   w = Math.max(w, W * 0.04); h = Math.max(h, H * 0.03);
   box.hidden = false;
@@ -4284,10 +4346,279 @@ function syncEditOverlay() {
       }
     } catch (e) { /* 무시 */ }
   }
+  box.classList.toggle('locked', isSelLocked());
   syncShapeBar();
   try { syncQuickBar(); } catch (e) { /* 무시 */ }
+  try { syncSelToolBar(); } catch (e) { /* 무시 */ }
 }
 const ROLE_LABEL_SEL = (r) => { const x = ROLES.find((y) => y.id === r); return x ? x.label : r; };
+
+/* ════════════ v3.8.2 · 6방향 원탭 정렬 + 개별 요소 이동 잠금(🔒) ════════════ */
+function isSelLocked() {
+  if (!state.pop || !editSel) return false;
+  if (editSel.kind === 'role') { const st = state.pop.style && state.pop.style[editSel.role]; return !!(st && st.locked); }
+  if (editSel.kind === 'sticker') { const it = popStickers().find((x) => x.iid === editSel.iid); return !!(it && it.locked); }
+  return false;
+}
+function alignTarget() {
+  if (editSel && editSel.kind === 'role') return { kind: 'role', role: editSel.role };
+  if (editSel && editSel.kind === 'sticker') return { kind: 'sticker', iid: editSel.iid };
+  if (editSel) return null;
+  if (role) return { kind: 'role', role };
+  return null;
+}
+function targetLabelOf(t) {
+  if (!t) return '';
+  if (t.kind === 'role') return roleLabelOf(t.role);
+  const it = popStickers().find((x) => x.iid === t.iid);
+  if (!it) return '';
+  return isCodeItem(it) ? codeLabel(it) : ((STICKER_MAP[it.id] || {}).name || it.id);
+}
+function syncSelToolBar() {
+  const bar = $('selToolBar');
+  if (!bar) return;
+  const t = alignTarget();
+  const show = !!(state.screen === 'studio' && state.pop && editSel && t);
+  bar.hidden = !show;
+  let label = '', locked = false;
+  if (t) {
+    label = targetLabelOf(t);
+    if (t.kind === 'role') { const st = state.pop.style && state.pop.style[t.role]; locked = !!(st && st.locked); }
+    else { const it = popStickers().find((x) => x.iid === t.iid); locked = !!(it && it.locked); }
+  }
+  if ($('selToolName')) $('selToolName').textContent = t ? `${locked ? '🔒 ' : ''}${label}` : '선택한 요소';
+  if ($('alignTargetName')) $('alignTargetName').textContent = t ? `대상: ${label}${locked ? ' (🔒 이동 잠금)' : ''}` : '대상: 캔버스에서 글자·스티커·QR·바코드를 클릭'; 
+  [['btnSelLock', '🔒 이동 잠금'], ['btnSelLock2', '🔒 이 요소 이동 잠금'], ['stkLock', '🔒 잠금']].forEach(([id, base]) => {
+    const b = $(id); if (!b) return;
+    b.setAttribute('aria-pressed', String(locked));
+    b.classList.toggle('on', locked);
+    b.textContent = locked ? '🔓 잠금 해제' : base;
+    b.disabled = !t;
+  });
+  document.querySelectorAll('.sel-tool-bar [data-align], .align-tool [data-align]').forEach((b) => { b.disabled = !t; });
+}
+function toggleSelLock() {
+  if (!state.pop) return false;
+  const t = alignTarget();
+  if (!t) { toast('먼저 POP에서 글자·스티커·QR·바코드를 선택해 주세요.'); return false; }
+  ensurePopParts();
+  let nm = '', now = false;
+  if (t.kind === 'role') {
+    const st = state.pop.style[t.role] || (state.pop.style[t.role] = { size: 1, dx: 0, dy: 0, rot: 0 });
+    st.locked = !st.locked; now = !!st.locked; nm = roleLabelOf(t.role);
+  } else {
+    const it = popStickers().find((x) => x.iid === t.iid); if (!it) return false;
+    it.locked = !it.locked; now = !!it.locked; nm = isCodeItem(it) ? codeLabel(it) : ((STICKER_MAP[it.id] || {}).name || it.id);
+  }
+  if (editDrag) editDrag = null;
+  syncEditOverlay(); syncStickerUi(); syncSelToolBar();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(now ? `🔒 ${nm} 이동 잠금 — 이 요소는 따로 움직이지 않습니다. (해제: 같은 버튼)` : `🔓 ${nm} 이동 잠금을 풀었습니다.`);
+  return now;
+}
+function applyAlign(which) {
+  if (!state.pop || !canvas) return false;
+  const t = alignTarget();
+  if (!t) { toast('정렬할 글자·스티커·QR·바코드를 먼저 선택해 주세요.'); return false; }
+  const W = canvas.width || 1200, H = canvas.height || 1600;
+  const NAMES = { left: '좌', hcenter: '가로중앙', right: '우', top: '상', vcenter: '세로중앙', bottom: '하' };
+  let nm = '';
+  if (t.kind === 'role') {
+    ensurePopParts();
+    const st = state.pop.style[t.role] || (state.pop.style[t.role] = { size: 1, dx: 0, dy: 0, rot: 0 });
+    if (st.locked) { toast('🔒 이동 잠금 중인 글자입니다. 먼저 잠금을 풀어 주세요.'); return false; }
+    nm = roleLabelOf(t.role);
+    for (let k = 0; k < 5; k++) {
+      try { drawPop(canvas, popData(), state.photo.img, { main: true }); } catch (e) { break; }
+      const m = window.__POP_META; const b = m && m.roles ? m.roles[t.role] : null;
+      if (!b) { toast('이 글자는 지금 틀에 없어 정렬할 수 없습니다.'); return false; }
+      let ddx = 0, ddy = 0;
+      if (which === 'left') ddx = (0 - b.l) / W;
+      else if (which === 'right') ddx = (W - b.r) / W;
+      else if (which === 'hcenter') ddx = (W / 2 - (b.l + b.r) / 2) / W;
+      else if (which === 'top') ddy = (0 - b.t) / H;
+      else if (which === 'bottom') ddy = (H - b.b) / H;
+      else if (which === 'vcenter') ddy = (H / 2 - (b.t + b.b) / 2) / H;
+      if (Math.abs(ddx) * W < 0.5 && Math.abs(ddy) * H < 0.5) break;
+      st.dx = Math.max(-1.5, Math.min(1.5, (Number(st.dx) || 0) + ddx));
+      st.dy = Math.max(-1.5, Math.min(1.5, (Number(st.dy) || 0) + ddy));
+    }
+    syncRoleControls();
+  } else {
+    const it = popStickers().find((x) => x.iid === t.iid); if (!it) return false;
+    if (it.locked) { toast('🔒 이동 잠금 중인 요소입니다. 먼저 잠금을 풀어 주세요.'); return false; }
+    nm = isCodeItem(it) ? codeLabel(it) : ((STICKER_MAP[it.id] || {}).name || it.id);
+    const b = stickerBoxPx(it, W, H);
+    const c = Math.abs(Math.cos(b.rot || 0)), s = Math.abs(Math.sin(b.rot || 0));
+    const hw = (b.w / 2) * c + (b.h / 2) * s, hh = (b.w / 2) * s + (b.h / 2) * c;
+    if (which === 'left') it.x = hw / W;
+    else if (which === 'right') it.x = 1 - hw / W;
+    else if (which === 'hcenter') it.x = 0.5;
+    else if (which === 'top') it.y = hh / H;
+    else if (which === 'bottom') it.y = 1 - hh / H;
+    else if (which === 'vcenter') it.y = 0.5;
+    it.x = Math.max(0, Math.min(1, it.x)); it.y = Math.max(0, Math.min(1, it.y));
+    syncStickerUi();
+  }
+  renderPreview(); refreshThumbs(); syncEditOverlay(); syncSelToolBar();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(`${nm} · ${NAMES[which] || which} 정렬`);
+  return true;
+}
+function initAlignLock() {
+  document.querySelectorAll('.sel-tool-bar [data-align], .align-tool [data-align]').forEach((b) => {
+    if (b.dataset.alignBound === '1') return;
+    b.dataset.alignBound = '1';
+    b.addEventListener('click', () => applyAlign(b.dataset.align));
+  });
+  ['btnSelLock', 'btnSelLock2', 'stkLock'].forEach((id) => {
+    const b = $(id); if (!b || b.dataset.lockBound === '1') return;
+    b.dataset.lockBound = '1';
+    b.addEventListener('click', toggleSelLock);
+  });
+  syncSelToolBar();
+}
+
+/* ════════════ v3.8.2 · QR 코드 · 바코드 패널 (100% 로컬 생성 · 외부 전송 0) ════════════ */
+let stkMode = 'stk';
+let codeType = 'qr';
+function stkModeSelect(mode) {
+  stkMode = mode === 'code' ? 'code' : 'stk';
+  const host = $('stickerPanel'); if (host) host.dataset.stkMode = stkMode;
+  document.querySelectorAll('#stkModeTabs [data-stkmode]').forEach((b) => { const on = b.dataset.stkmode === stkMode; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  const ps = $('stkPaneStk'), pc = $('stkPaneCode');
+  if (ps) ps.hidden = stkMode !== 'stk';
+  if (pc) pc.hidden = stkMode !== 'code';
+  if (stkMode === 'code') { try { codeTypeSelect(codeType); } catch (e) { /* 무시 */ } }
+  return stkMode;
+}
+function codeTypeSelect(t) {
+  codeType = t === 'barcode' ? 'barcode' : 'qr';
+  document.querySelectorAll('#codeTypeTabs [data-codetype]').forEach((b) => { const on = b.dataset.codetype === codeType; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+  const pq = $('codePaneQr'), pb = $('codePaneBarcode');
+  if (pq) pq.hidden = codeType !== 'qr';
+  if (pb) pb.hidden = codeType !== 'barcode';
+  updateCodePreview();
+}
+function currentCodeDraft() {
+  if (codeType === 'qr') return { id: 'qr', kind: 'qr', text: ($('qrText') && $('qrText').value) || '' };
+  return { id: 'barcode', kind: 'barcode', fmt: ($('bcFormat') && $('bcFormat').value) || 'ean13', text: ($('bcText') && $('bcText').value) || '' };
+}
+function updateCodePreview() {
+  const cv = $('codePreview'), st = $('codeStatus'), add = $('btnAddCode');
+  if (!cv || !st) return null;
+  const draft = currentCodeDraft();
+  const raw = String(draft.text || '').trim();
+  if (!raw) {
+    const ctx = cv.getContext('2d');
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height);
+    ctx.fillStyle = '#F8FAFC'; ctx.fillRect(0, 0, cv.width, cv.height);
+    st.className = 'code-status';
+    st.textContent = codeType === 'qr' ? 'QR에 넣을 주소·전화·안내문을 입력하세요.' : '바코드 숫자·문자를 입력하세요.';
+    if (add) add.disabled = true;
+    return { ok: false };
+  }
+  const r = drawCodePreview(cv, draft);
+  if (!r.ok) {
+    st.className = 'code-status err';
+    st.textContent = '⚠ ' + (r.error || '내용을 확인해 주세요.');
+    if (add) add.disabled = true;
+    return r;
+  }
+  st.className = 'code-status ok';
+  if (draft.id === 'qr') st.textContent = `✓ QR 코드 · ${r.built.count}×${r.built.count} 모듈 · UTF-8(한글 OK) · 아래 버튼으로 POP에 넣습니다.`;
+  else if (draft.fmt === 'ean13') {
+    const v = validateEan13(draft.text);
+    st.textContent = v.ok ? `✓ ${codeFmtLabel(draft)} · ${v.digits} · 체크디지트 ${v.auto ? '자동 계산' : '확인됨'}` : '';
+  } else {
+    const v = validateCode128(draft.text);
+    st.textContent = v.ok ? `✓ CODE128 바코드 · ${v.text.length}자 · ASCII` : '';
+  }
+  if (add) add.disabled = false;
+  return r;
+}
+function addCodeFromPanel() {
+  if (!state.pop) return null;
+  ensurePopParts();
+  const draft = currentCodeDraft();
+  const raw = String(draft.text || '').trim();
+  if (!raw) { toast(codeType === 'qr' ? 'QR에 넣을 내용을 입력해 주세요.' : '바코드 값을 입력해 주세요.'); return null; }
+  let item = null;
+  if (draft.id === 'qr') {
+    const b = buildCode({ id: 'qr', text: raw });
+    if (!b.ok) { toast(b.error); updateCodePreview(); return null; }
+    item = { iid: newStickerIid(), id: 'qr', kind: 'qr', fmt: 'qr', text: raw, x: 0.5, y: 0.5, size: 230, rot: 0, color: '' };
+  } else if (draft.fmt === 'ean13') {
+    const v = validateEan13(raw);
+    if (!v.ok) { toast(v.error); updateCodePreview(); return null; }
+    item = { iid: newStickerIid(), id: 'barcode', kind: 'barcode', fmt: 'ean13', text: v.digits, x: 0.5, y: 0.5, size: 190, rot: 0, color: '' };
+  } else {
+    const v = validateCode128(raw);
+    if (!v.ok) { toast(v.error); updateCodePreview(); return null; }
+    item = { iid: newStickerIid(), id: 'barcode', kind: 'barcode', fmt: 'code128', text: v.text, x: 0.5, y: 0.5, size: 170, rot: 0, color: '' };
+  }
+  /* 캔버스 밖으로 넘치지 않게 폭 제한(최대 캔버스 폭의 78%) + 기본 위치 계단식 */
+  const W = canvas.width || 1200;
+  const ratio = item.id === 'qr' ? 1 : (item.fmt === 'ean13' ? 113 / 76 : (55 + 11 * item.text.length) / 76);
+  const maxW = W * 0.78;
+  if (ratio * item.size > maxW) item.size = Math.max(80, Math.round(maxW / ratio));
+  const n = popStickers().length;
+  item.x = 0.5 + (((n % 3) - 1) * 0.06);
+  item.y = Math.max(0.2, Math.min(0.82, 0.4 + (((n % 4) - 1.5) * 0.07)));
+  popStickers().push(item);
+  stkSel = item.iid; editSel = { kind: 'sticker', iid: item.iid };
+  syncStickerUi(); renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  toast(`${codeLabel(item)}를 POP에 넣었습니다. 캔버스에서 끌어 옮기고 크기·삭제를 조절하세요.`);
+  return item;
+}
+function initCodeUi() {
+  const tabs = $('stkModeTabs');
+  if (tabs && tabs.dataset.bound !== '1') {
+    tabs.dataset.bound = '1';
+    tabs.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('[data-stkmode]') : null; if (b) stkModeSelect(b.dataset.stkmode); });
+  }
+  const ct = $('codeTypeTabs');
+  if (ct && ct.dataset.bound !== '1') {
+    ct.dataset.bound = '1';
+    ct.addEventListener('click', (e) => { const b = e.target && e.target.closest ? e.target.closest('[data-codetype]') : null; if (b) codeTypeSelect(b.dataset.codetype); });
+  }
+  let tmr = 0;
+  const live = () => { clearTimeout(tmr); tmr = setTimeout(() => { try { updateCodePreview(); } catch (e) { /* 무시 */ } }, 110); };
+  $('qrText')?.addEventListener('input', live);
+  $('bcText')?.addEventListener('input', live);
+  $('bcFormat')?.addEventListener('change', () => { const inp = $('bcText'); if (inp) inp.setAttribute('inputmode', $('bcFormat').value === 'ean13' ? 'numeric' : 'text'); updateCodePreview(); });
+  $('btnAddCode')?.addEventListener('click', addCodeFromPanel);
+  $('qrText')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCodeFromPanel(); } });
+  $('bcText')?.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); addCodeFromPanel(); } });
+  document.querySelectorAll('#qrQuickChips [data-qrquick]').forEach((b) => b.addEventListener('click', () => {
+    const inp = $('qrText'); if (!inp) return;
+    const pre = b.dataset.qrquick || '';
+    if (!inp.value.startsWith(pre)) inp.value = pre + inp.value.replace(/^(https?:\/\/|tel:)/i, '');
+    try { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); } catch (e) { /* 무시 */ }
+    updateCodePreview();
+  }));
+  $('btnJumpCode')?.addEventListener('click', () => { try { stabSelect('sticker', 'code'); } catch (e) { /* 무시 */ } });
+  stkModeSelect('stk');
+  updateCodePreview();
+}
+function syncMarginGuide() {
+  const ov = $('marginGuideOverlay'), box = $('mgBox'), lbl = $('mgLbl');
+  if (!ov || !box) return;
+  let p = null;
+  try { p = getPaper(); } catch (e) { p = null; }
+  const show = !!(p && p.guides && state.screen === 'studio');
+  ov.hidden = !show;
+  if (!show) return;
+  box.style.left = `${(p.ml / p.w) * 100}%`;
+  box.style.top = `${(p.mt / p.h) * 100}%`;
+  box.style.right = `${(p.mr / p.w) * 100}%`;
+  box.style.bottom = `${(p.mb / p.h) * 100}%`;
+  const same = Math.abs(p.mt - p.mr) < 0.05 && Math.abs(p.mt - p.mb) < 0.05 && Math.abs(p.mt - p.ml) < 0.05;
+  if (lbl) lbl.textContent = same ? `여백 ${p.mt}mm` : `여백 상${p.mt}·하${p.mb}·좌${p.ml}·우${p.mr}mm`;
+  ov.dataset.guides = 'on';
+  ov.dataset.margin = String(p.mt);
+}
 
 function roleValue(r) {
   if (r === 'brand') return state.name || '';
@@ -4502,6 +4833,8 @@ function onCanvasPointerDownCapture(e) {
     else selectRoleForStyle(rh);
     if (!dragLock) {
       const st = roleStyle();
+      /* v3.8.2 — 개별 이동 잠금(🔒)이 걸린 글자는 끌어도 움직이지 않는다 */
+      if (st.locked) { toast('🔒 이동 잠금 중인 글자입니다. [🔓 잠금 해제]를 누르면 옮길 수 있습니다.'); return; }
       editDrag = { type: 'move', kind: 'role', role: rh, sx: e.clientX, sy: e.clientY, sdx: st.dx || 0, sdy: st.dy || 0,
                    w: p.r.width || 1, h: p.r.height || 1, moved: false };
       try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* 무시 */ }
@@ -4689,11 +5022,13 @@ function bindEditHandles() {
       let cx, cy, startSize, startRot;
       if (editSel.kind === 'sticker') {
         const st = popStickers().find((x) => x.iid === editSel.iid); if (!st) return;
+        if (st.locked) { toast('🔒 이동 잠금 중인 요소입니다. 잠금을 풀어야 크기·회전을 바꿀 수 있습니다.'); return; }
         const b = stickerBoxPx(st, W, H);
         cx = cr.left + (b.cx / W) * cr.width; cy = cr.top + (b.cy / H) * cr.height;
         startSize = Number(st.size) || 220; startRot = Number(st.rot) || 0;
       } else {
         const st = (state.pop.style[editSel.role] || (state.pop.style[editSel.role] = { size: 1, dx: 0, dy: 0, rot: 0 }));
+        if (st.locked) { toast('🔒 이동 잠금 중인 글자입니다. 잠금을 풀어야 크기·회전을 바꿀 수 있습니다.'); return; }
         const m = popMeta(); const b = m && m.roles ? m.roles[editSel.role] : null; if (!b) return;
         cx = cr.left + (((b.l + b.r) / 2) / W) * cr.width; cy = cr.top + (((b.t + b.b) / 2) / H) * cr.height;
         startSize = Number(st.size) || 1; startRot = Number(st.rot) || 0;
@@ -4790,7 +5125,8 @@ function onDocPointerDownOutside(e) {
   if (editInline && !inside('#popInlineEditor') && !inside('#peEditBtn')) closeInlineEditor(true);
   if (ppOpen && !inside('#popPhotoPopover') && tgt !== canvas) closePhotoPopover();
   const qb = $('quickTextBar');
-  if (qb && !qb.hidden && !inside('#quickTextBar') && tgt !== canvas && !inside('#popInlineEditor') && !inside('#peEditBtn')) {
+  if (qb && !qb.hidden && !inside('#quickTextBar') && tgt !== canvas && !inside('#popInlineEditor') && !inside('#peEditBtn')
+      && !inside('#selToolBar') && !inside('#alignTool') && !inside('#stkControls') && !inside('#stkPaneCode') && !inside('#paperSettingsModal')) {
     if (editSel && editSel.kind === 'role') setEditSel(null);
   }
 }
@@ -5147,6 +5483,28 @@ window.__mpstudio = {
   /* v3.8.0 — 화이트리스트만 통과한 불러온 행(검수용 읽기 전용) */
   bulkRows: () => JSON.parse(JSON.stringify(state.bulk.rows || [])),
   a4Split: () => getA4SplitSpec(),
+  /* v3.8.2 — 용지 설정 · QR·바코드 · 6방향 정렬 · 개별 이동 잠금 검수용 */
+  paper: () => getPaper(),
+  openPaper: () => openPaperSettings(),
+  align: (which) => applyAlign(which),
+  toggleLock: () => toggleSelLock(),
+  lockInfo: () => {
+    const t = alignTarget();
+    let locked = false;
+    if (t && t.kind === 'role') locked = !!(state.pop && state.pop.style && state.pop.style[t.role] && state.pop.style[t.role].locked);
+    else if (t && t.kind === 'sticker') locked = !!(popStickers().find((x) => x.iid === t.iid) || {}).locked;
+    return { target: t, locked, label: targetLabelOf(t) };
+  },
+  codeInfo: () => ({ mode: stkMode, type: codeType, items: popStickers().filter(isCodeItem).map((x) => ({ ...x, label: codeLabel(x) })) }),
+  setCodeDraft: (d) => {
+    if (!d) return false;
+    if (d.id === 'qr') { codeTypeSelect('qr'); const q = $('qrText'); if (q) q.value = d.text || ''; }
+    else { codeTypeSelect('barcode'); const f = $('bcFormat'); if (f) f.value = d.fmt || 'ean13'; const b = $('bcText'); if (b) b.value = d.text || ''; }
+    updateCodePreview();
+    return true;
+  },
+  addCode: (d) => { if (d) window.__mpstudio.setCodeDraft(d); return addCodeFromPanel(); },
+  setCodeMode: (m) => stkModeSelect(m),
   startPreview,
   modeChipText,
   /* v3.3 · 🤖 AI 에이전트 실행기 — commercial/ai-agent.js 가 호출 */

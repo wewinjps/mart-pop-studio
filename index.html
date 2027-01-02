@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jua/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nanum-myeongjo/index.css">
-<link rel="stylesheet" href="styles.css?v=20270102a">
+<link rel="stylesheet" href="styles.css?v=20270102b">
 </head>
 <body>
 
@@ -205,6 +205,8 @@
     <div class="studio-grid">
       <section class="preview-pane">
         <div class="paper" id="popPaper"><canvas id="popCanvas" width="1200" height="1600" aria-label="POP 미리보기"></canvas><canvas id="stkOverlay" width="1200" height="1600" aria-hidden="true"></canvas>
+          <!-- v3.8.2 · 여백 가이드선 (DOM 전용 — 저장 JPEG·A4 인쇄·ZIP에 절대 안 찍힘) -->
+          <div id="marginGuideOverlay" aria-hidden="true" hidden><div class="mg-box" id="mgBox"><span class="mg-lbl" id="mgLbl">여백 3.4mm</span></div></div>
           <!-- v3.7.6 · 캔버스 직접 편집 오버레이 — 선택 테두리·크기/회전 손잡이·✏️ 수정 버튼 (캔버스에 그리지 않아 저장·A4에 0건) -->
           <div id="popEditOverlay" aria-hidden="true">
             <div id="popSelBox" class="pe-box" hidden>
@@ -226,7 +228,21 @@
         </div>
         <div class="canvas-tools bottom">
           <button class="btn btn-sm btn-ghost" id="btnJumpSticker" type="button" title="꾸미기 스티커 팔레트로 이동">🎨 스티커 팔레트</button>
+          <button class="btn btn-sm btn-ghost" id="btnJumpCode" type="button" title="QR 코드·바코드 만들기로 바로 이동">🔳 QR·바코드</button>
           <span class="lock-hint" id="dragLockHint">위치 고정 중 — 캔버스를 스쳐도 글자가 움직이지 않습니다. 상단 🔒 버튼을 누르면 글자·프레임을 직접 옮기고 늘릴 수 있습니다.</span>
+        </div>
+        <!-- v3.8.2 · 선택 요소 6방향 원탭 정렬 + 개별 이동 잠금 (요소를 고르면 나타남 · DOM 전용) -->
+        <div class="sel-tool-bar" id="selToolBar" hidden aria-label="선택한 요소 정렬·이동 잠금">
+          <b class="stb-name" id="selToolName">선택한 요소</b>
+          <div class="stb-align" role="group" aria-label="6방향 정렬">
+            <button type="button" class="stb-btn" data-align="left" title="왼쪽 끝에 맞추기">⬅ 좌</button>
+            <button type="button" class="stb-btn" data-align="hcenter" title="가로 가운데에 맞추기">↔ 가로중앙</button>
+            <button type="button" class="stb-btn" data-align="right" title="오른쪽 끝에 맞추기">➡ 우</button>
+            <button type="button" class="stb-btn" data-align="top" title="위쪽 끝에 맞추기">⬆ 상</button>
+            <button type="button" class="stb-btn" data-align="vcenter" title="세로 가운데에 맞추기">↕ 세로중앙</button>
+            <button type="button" class="stb-btn" data-align="bottom" title="아래쪽 끝에 맞추기">⬇ 하</button>
+          </div>
+          <button type="button" class="stb-lock" id="btnSelLock" aria-pressed="false" title="선택한 요소만 따로 이동 잠금(🔒) — 다른 요소와 전체 위치 고정에는 영향 없음">🔒 이동 잠금</button>
         </div>
         <div class="preview-meta">
           <span class="size-pill load" id="sizePill">용량 계산 중…</span>
@@ -271,6 +287,12 @@
               <button class="dock-tab" type="button" role="tab" id="dockTabA4" data-docktab="a4" aria-selected="false" aria-controls="a4Panel">🖨️ A4 출력·분할 인쇄</button>
               <button class="dock-tab" type="button" role="tab" id="dockTabExcel" data-docktab="excel" aria-selected="false" aria-controls="excelBar">📊 엑셀 일괄넣기</button>
             </div>
+            <!-- v3.8.2 · 통합 「용지·인쇄 설정」 열기 버튼 + 현재 용지 요약 (5. 저장·인쇄·엑셀 탭 공통) -->
+            <div class="paper-quickrow" id="paperQuickRow">
+              <button class="btn btn-sm btn-dark" id="btnPaperSettings" type="button" data-paper-open title="용지 크기·인쇄 여백·칸 간격·반복 수·여백 가이드선 설정">📐 용지 설정</button>
+              <span class="paper-quick-sum" id="paperQuickSum">A4 세로 210×297mm · 여백 3.4mm · 간격 3mm · 2×2(4칸)</span>
+              <span class="paper-quick-guide" id="paperQuickGuide">여백 가이드선 ON</span>
+            </div>
             <div class="dock-panes">
               <!-- ★ 저장 드로어 -->
               <div class="dock-pane" id="savePanel" role="tabpanel" aria-labelledby="dockTabSave">
@@ -287,7 +309,7 @@
               </div>
               <!-- 🖨️ A4 출력·분할 인쇄 드로어 -->
               <div class="dock-pane" id="a4Panel" role="tabpanel" aria-labelledby="dockTabA4" hidden>
-                <p class="save-note" style="margin:0 0 6px">A4 한 장에 POP를 <b>1·2·4·6·8칸</b>으로 배치해 <b>바로 인쇄</b>하거나 JPEG로 저장합니다. 한 장에 여러 개를 뽑아 점선으로 잘라 쓰세요.</p>
+                <p class="save-note" style="margin:0 0 6px">한 장에 POP를 <b>1·2·4·6·8칸</b>(또는 아래 <b>가로×세로</b> 직접 숫자)으로 배치해 <b>바로 인쇄</b>하거나 JPEG로 저장합니다. 용지·여백·칸 간격은 <b>📐 용지 설정</b>에서 바꿉니다.</p>
                 <div class="cell-row a4-split" id="a4SplitRow"></div>
                 <div class="a4-opts">
                   <button class="seg-btn on" type="button" data-a4fill="current">현재 상품으로 N칸 채우기</button>
@@ -310,7 +332,7 @@
                 </div>
                 <p class="save-note" id="a4Progress"></p>
                 <div class="a4-preview" id="a4Preview"></div>
-                <p class="save-note" id="a4Note">인쇄 창에서 <b>용지 A4 · 여백 없음</b>을 고르면 칸이 종이에 꽉 차게 나옵니다. 저장은 장당 1MB 이하 JPEG이고, 2장 이상이면 ZIP 한 파일로 내려갑니다.</p>
+                <p class="save-note" id="a4Note">인쇄 창에서 <b>용지·여백 없음</b>을 고르면 칸이 종이에 꽉 차게 나옵니다(용지 크기는 📐 용지 설정을 따름). 저장은 장당 1MB 이하 JPEG이고, 2장 이상이면 ZIP 한 파일로 내려갑니다.</p>
               </div>
               <!-- 📊 엑셀 일괄넣기 드로어 -->
               <section class="dock-pane excel-bar" id="excelBar" aria-label="엑셀 일괄 넣기" hidden>
@@ -678,6 +700,11 @@
                   <button class="switch on" id="btnEvShow" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
                 </div>
               </div>
+              <!-- v3.8.2 · 매장안내(notice) 프리셋 깔끔 토글 — 기본 OFF면 작은 마트명·판매기간 숨김 -->
+              <div class="disc-row slim" id="noticeExtraRow" hidden>
+                <div><b>매장안내에 마트명·판매기간 표시</b><span>안내판은 기본으로 깔끔하게 — 켜면 작은 마트명과 판매기간이 함께 나옵니다.</span></div>
+                <button class="switch" id="btnNoticeExtra" type="button" role="switch" aria-checked="false"><i></i><em>OFF</em></button>
+              </div>
               <div class="theme-row" id="themeRow" hidden></div>
             </div>
             <div class="edit-pane" id="editPaneStyle" role="tabpanel" aria-labelledby="editTabStyle" hidden>
@@ -713,6 +740,19 @@
                 <button class="btn btn-sm btn-ghost" type="button" data-preset="up">위로</button>
                 <button class="btn btn-sm btn-ghost" type="button" data-preset="down">아래로</button>
                 <button class="btn btn-sm btn-ghost" id="btnRoleReset" type="button">이 항목 초기화</button>
+              </div>
+              <!-- v3.8.2 · 6방향 원탭 정렬 + 개별 이동 잠금 (선택한 글자·스티커·QR·바코드) -->
+              <div class="align-tool" id="alignTool" aria-label="선택한 요소 6방향 정렬·이동 잠금">
+                <div class="align-head"><b>↔ 6방향 정렬</b><span class="hint" id="alignTargetName">대상: 현재 선택한 글자</span></div>
+                <div class="align-grid" role="group" aria-label="6방향 원탭 정렬">
+                  <button type="button" class="align-btn" data-align="left" title="왼쪽 끝에 맞추기">⬅ 좌</button>
+                  <button type="button" class="align-btn" data-align="hcenter" title="가로 가운데에 맞추기">↔ 가로중앙</button>
+                  <button type="button" class="align-btn" data-align="right" title="오른쪽 끝에 맞추기">➡ 우</button>
+                  <button type="button" class="align-btn" data-align="top" title="위쪽 끝에 맞추기">⬆ 상</button>
+                  <button type="button" class="align-btn" data-align="vcenter" title="세로 가운데에 맞추기">↕ 세로중앙</button>
+                  <button type="button" class="align-btn" data-align="bottom" title="아래쪽 끝에 맞추기">⬇ 하</button>
+                </div>
+                <button type="button" class="btn btn-sm btn-ghost align-lock" id="btnSelLock2" aria-pressed="false" title="선택한 요소만 따로 이동 잠금(🔒) — 저장해도 유지">🔒 이 요소 이동 잠금</button>
               </div>
               <!-- v3.8.1 · 글자 색 전용 툴 (역할별 글자색 16색 · 자유 컬러피커 · 외곽선 · 형광펜 배경) -->
               <div class="text-color-tool" id="textColorTool" aria-label="글자 색 도구">
@@ -756,6 +796,12 @@
             <button class="fc-btn fc-toggle" type="button" data-fc-toggle title="펼치기 / 접기" aria-expanded="true">▾</button>
           </div>
           <div class="fc-body">
+            <!-- v3.8.2 · 스티커 카드 안 2모드: 꾸미기 스티커 97종 | QR·바코드(로컬 생성) -->
+            <div class="stk-mode-tabs" id="stkModeTabs" role="tablist" aria-label="스티커 · QR·바코드">
+              <button class="stk-mode on" type="button" role="tab" data-stkmode="stk" aria-selected="true">🎨 꾸미기 스티커 <small>(97)</small></button>
+              <button class="stk-mode" type="button" role="tab" data-stkmode="code" aria-selected="false">🔳 QR·바코드</button>
+            </div>
+            <div class="stk-pane" id="stkPaneStk">
             <p class="save-note stk-note">아이콘을 누르면 POP 위에 바로 올라갑니다. 캔버스에서 <b>끌어 옮기기</b>, 아래에서 <b>크기·회전·색·삭제</b>. 모든 스티커는 자체 벡터(저작권 0건)입니다.</p>
             <div class="stk-tabs" id="stkTabs" role="tablist" aria-label="스티커 분류">
               <button class="chip-item on" type="button" data-stktab="all" role="tab" aria-selected="true">전체</button>
@@ -765,6 +811,40 @@
               <button class="chip-item" type="button" data-stktab="deco" role="tab" aria-selected="false">장식·화살표</button>
             </div>
             <div class="stk-grid" id="stkGrid"></div>
+            </div><!-- /#stkPaneStk -->
+
+            <!-- v3.8.2 · QR 코드 · 바코드(EAN-13 / CODE128) 100% 브라우저 로컬 생성 (외부 전송 0) -->
+            <div class="stk-pane code-pane" id="stkPaneCode" hidden>
+              <p class="save-note stk-note">상품·매장 정보를 <b>외부로 보내지 않고 이 브라우저 안에서만</b> 만듭니다(서버 전송 0 · 오프라인 OK). 넣은 코드는 <b>저장 JPEG · A4 인쇄 · 엑셀 일괄 출력</b>에 그대로 찍힙니다.</p>
+              <div class="code-type-tabs" id="codeTypeTabs" role="tablist" aria-label="코드 종류">
+                <button class="code-type on" type="button" role="tab" data-codetype="qr" aria-selected="true">🔗 QR 코드</button>
+                <button class="code-type" type="button" role="tab" data-codetype="barcode" aria-selected="false">▮ 바코드 (EAN-13 / CODE128)</button>
+              </div>
+              <div class="code-pane" id="codePaneQr">
+                <label class="code-lbl" for="qrText">QR에 담을 내용 (주소 · 전화 · 안내문)</label>
+                <input id="qrText" class="in wide" type="text" maxlength="300" placeholder="예: https://... · tel:010-0000-0000 · 매장 안내 문구" autocomplete="off" enterkeyhint="done">
+                <div class="chips code-chips" id="qrQuickChips">
+                  <button type="button" class="chip-item" data-qrquick="https://">🔗 https://</button>
+                  <button type="button" class="chip-item" data-qrquick="tel:">📞 tel:</button>
+                </div>
+              </div>
+              <div class="code-pane" id="codePaneBarcode" hidden>
+                <label class="code-lbl" for="bcFormat">바코드 종류</label>
+                <select id="bcFormat" class="in wide">
+                  <option value="ean13">EAN-13 · 상품 바코드 (숫자 12~13자리)</option>
+                  <option value="code128">CODE128 · 숫자·문자 자유 (ASCII)</option>
+                </select>
+                <label class="code-lbl" for="bcText">바코드 값</label>
+                <input id="bcText" class="in wide" type="text" maxlength="48" placeholder="예: 880123456789 (12자리면 체크디지트 자동)" autocomplete="off" inputmode="numeric" enterkeyhint="done">
+              </div>
+              <div class="code-preview-wrap"><canvas id="codePreview" width="640" height="320" aria-label="QR·바코드 미리보기"></canvas></div>
+              <div class="code-status" id="codeStatus" role="status">내용을 입력하면 여기에 미리보기가 나옵니다.</div>
+              <div class="photo-row code-actions">
+                <button class="btn btn-primary" id="btnAddCode" type="button">➕ POP에 넣기</button>
+                <span class="hint">넣은 뒤 캔버스에서 끌어 옮기고, 크기·회전·삭제는 아래 조절 바에서.</span>
+              </div>
+            </div><!-- /#stkPaneCode -->
+
             <div class="stk-controls" id="stkControls" hidden>
               <div class="stk-sel">
                 <b id="stkSelName">선택한 스티커</b>
@@ -779,6 +859,7 @@
                 <button class="btn btn-sm btn-ghost" id="stkCopy" type="button">⧉ 복제</button>
                 <button class="btn btn-sm btn-ghost" id="stkCenter" type="button">가운데</button>
                 <button class="btn btn-sm btn-ghost" id="stkFront" type="button">⬆ 맨 앞으로</button>
+                <button class="btn btn-sm btn-ghost" id="stkLock" type="button" aria-pressed="false" title="선택한 스티커·QR·바코드만 따로 이동 잠금">🔒 잠금</button>
                 <button class="btn btn-sm btn-dark" id="stkDelete" type="button">🗑 삭제</button>
               </div>
             </div>
@@ -786,7 +867,7 @@
               <button class="btn btn-sm btn-ghost" id="stkClear" type="button">전체 스티커 지우기</button>
               <span class="lock-hint" id="stkCountPill">0개 배치됨</span>
             </div>
-            <p class="save-note" id="stkHint">캔버스의 스티커를 직접 끌어 옮길 수 있어요 (마우스·손가락). 저장 JPEG·A4 인쇄에도 그대로 합성됩니다.</p>
+            <p class="save-note" id="stkHint">캔버스의 스티커·QR·바코드를 직접 끌어 옮길 수 있어요 (마우스·손가락). 저장 JPEG·A4 인쇄·엑셀 일괄 출력에도 그대로 합성됩니다.</p>
           </div>
         </div>
 
@@ -1649,7 +1730,7 @@
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.8.1</span>
+    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.8.2</span>
     <span>신규 가입 3개월(90일) 무료 체험 · 이후 월 9,900원(연 108,900원) · 유료 결제는 법인 설립 후</span>
     <span data-captain-core style="display:inline-block;margin-top:6px"></span>
     <button class="foot-intro" id="btnReplayIntro" type="button">🎬 인트로 다시 보기</button>
@@ -1676,22 +1757,105 @@
   <div class="ppp-grid" id="pppGrid"></div>
 </div>
 
-<!-- v3.8.1 · 글자를 클릭/탭하면 바로 뜨는 미니 플로팅 바 — 화면(DOM)에만 있어 저장 이미지·A4 인쇄에 0건 -->
-<div id="quickTextBar" hidden role="toolbar" aria-label="글자 간단 변경">
-  <b id="qtbRole" class="qtb-role">글자</b>
-  <div class="qtb-colors" id="qtbColors" role="group" aria-label="빠른 글자색 8색"></div>
-  <label class="qtb-pick" title="자유 글자색 선택"><input type="color" id="qtbPick" value="#111111" aria-label="자유 글자색 선택"><span>🎨</span></label>
-  <div class="qtb-stroke" id="qtbStroke" role="group" aria-label="외곽선 빠른 선택">
-    <button type="button" class="qtb-s" data-stroke="" title="외곽선 없음">∅</button>
-    <button type="button" class="qtb-s" data-stroke="#FFFFFF" title="흰 외곽선">○</button>
-    <button type="button" class="qtb-s" data-stroke="#111111" title="검은 외곽선">●</button>
+<!-- v3.8.2 · 통합 「용지·인쇄 설정」 창 — 용지 프리셋(A4/A5/사용자 지정 mm) · 인쇄 여백(기본 3.4mm · 공통/개별) · 칸 간격 · 가로×세로 반복 · 여백 가이드선 · localStorage 저장(프린터명/IP 저장 없음) -->
+<div class="mp-modal paper-modal" id="paperSettingsModal" role="dialog" aria-modal="true" aria-labelledby="paperModalTitle" hidden>
+  <div class="paper-box">
+    <div class="paper-head">
+      <h3 id="paperModalTitle">📐 용지·인쇄 설정</h3>
+      <span class="hint">설정은 이 기기(브라우저)에만 저장됩니다 · 프린터 이름·IP 저장 없음</span>
+      <button class="paper-close" id="paperClose" type="button" aria-label="닫기">✕ 닫기</button>
+    </div>
+    <div class="paper-body">
+      <div class="paper-form">
+        <div class="pf-group">
+          <div class="pf-title">1. 용지 프리셋</div>
+          <div class="paper-presets" id="paperPresets" role="group" aria-label="용지 프리셋">
+            <button type="button" class="paper-preset" data-paper="a4p"><b>A4 세로</b><span>210×297mm</span></button>
+            <button type="button" class="paper-preset" data-paper="a4l"><b>A4 가로</b><span>297×210mm</span></button>
+            <button type="button" class="paper-preset" data-paper="a5l"><b>A5 가로</b><span>210×148mm</span></button>
+            <button type="button" class="paper-preset" data-paper="a5p"><b>A5 세로</b><span>148×210mm</span></button>
+            <button type="button" class="paper-preset" data-paper="custom"><b>사용자 지정</b><span>mm 직접 입력</span></button>
+          </div>
+          <div class="pf-row">
+            <label class="pf-field">가로 <input id="paperW" type="number" min="50" max="600" step="1" inputmode="decimal"> mm</label>
+            <span class="pf-x">×</span>
+            <label class="pf-field">세로 <input id="paperH" type="number" min="50" max="600" step="1" inputmode="decimal"> mm</label>
+          </div>
+        </div>
+        <div class="pf-group">
+          <div class="pf-title">2. 인쇄 여백 (mm) <small>기본 3.4mm</small></div>
+          <div class="paper-margins" id="paperMarginPresets" role="group" aria-label="여백 프리셋">
+            <button type="button" class="pm-chip" data-margin="3.4">3.4mm</button>
+            <button type="button" class="pm-chip" data-margin="5">5mm</button>
+            <button type="button" class="pm-chip" data-margin="6.8">6.8mm</button>
+            <button type="button" class="pm-chip" data-margin="10">10mm</button>
+            <button type="button" class="pm-chip" data-margin="0">0mm</button>
+          </div>
+          <div class="pf-row">
+            <label class="pf-field">여백 <input id="paperMargin" type="number" min="0" max="50" step="0.1" inputmode="decimal"> mm</label>
+            <div class="pf-switch"><b>상·하·좌·우 개별</b><button class="switch" id="paperEach" type="button" role="switch" aria-checked="false"><i></i><em>공통</em></button></div>
+          </div>
+          <div class="paper-each-row" id="paperMarginEachRow" hidden>
+            <label class="pf-field sm">상 <input id="paperMt" type="number" min="0" max="50" step="0.1"></label>
+            <label class="pf-field sm">하 <input id="paperMb" type="number" min="0" max="50" step="0.1"></label>
+            <label class="pf-field sm">좌 <input id="paperMl" type="number" min="0" max="50" step="0.1"></label>
+            <label class="pf-field sm">우 <input id="paperMr" type="number" min="0" max="50" step="0.1"></label>
+          </div>
+        </div>
+        <div class="pf-group">
+          <div class="pf-title">3. 칸 간격 · 반복 수</div>
+          <div class="pf-row">
+            <label class="pf-field">칸 간격 <input id="paperGap" type="number" min="0" max="30" step="0.5" inputmode="decimal"> mm</label>
+          </div>
+          <div class="pf-row">
+            <span class="pf-lbl">가로×세로 반복</span>
+            <div class="pf-step"><button type="button" data-paper-step="cols:-1" aria-label="가로 칸 줄이기">−</button><input id="paperCols" type="number" min="1" max="6" step="1" aria-label="가로 반복 수"><button type="button" data-paper-step="cols:1" aria-label="가로 칸 늘리기">+</button></div>
+            <span class="pf-x">×</span>
+            <div class="pf-step"><button type="button" data-paper-step="rows:-1" aria-label="세로 줄 줄이기">−</button><input id="paperRows" type="number" min="1" max="8" step="1" aria-label="세로 반복 수"><button type="button" data-paper-step="rows:1" aria-label="세로 줄 늘리기">+</button></div>
+            <span class="pf-lbl sm">칸 (가로 1~6 · 세로 1~8)</span>
+          </div>
+        </div>
+        <div class="pf-group">
+          <div class="pf-title">4. 여백 가이드선</div>
+          <div class="pf-row pf-guide-row">
+            <div><b>미리보기·캔버스에 여백·칸 가이드선 표시</b><span class="hint">점선 파랑/회색 — 화면에만 보이고 실제 인쇄·JPG/ZIP 저장에는 찍히지 않습니다.</span></div>
+            <button class="switch on" id="paperGuides" type="button" role="switch" aria-checked="true"><i></i><em>ON</em></button>
+          </div>
+        </div>
+      </div>
+      <div class="paper-side">
+        <div class="paper-diagram"><canvas id="paperDiagramCanvas" width="640" height="400" aria-label="용지·여백 미리보기 도식"></canvas></div>
+        <p class="paper-meta" id="paperMeta"></p>
+        <div class="paper-actions">
+          <button class="btn btn-primary" id="paperApply" type="button">적용 · 닫기</button>
+          <button class="btn btn-ghost" id="paperReset" type="button">기본값 (3.4mm)</button>
+        </div>
+        <p class="save-note">적용 즉시 아래 A4 미리보기·분할 카드·캔버스 가이드선에 반영됩니다. 기존 <b>A4 1/2/4/6/8분할</b>·<b>A4 절반(A5)</b> 버튼과 함께 쓰면 용지도 자동으로 맞춰집니다.</p>
+      </div>
+    </div>
   </div>
-  <button type="button" id="qtbMinus" class="qtb-btn" title="글자 작게">A−</button>
-  <span id="qtbSize" class="qtb-size">100%</span>
-  <button type="button" id="qtbPlus" class="qtb-btn" title="글자 크게">A+</button>
-  <select id="qtbFont" class="qtb-font" aria-label="필체 빠른 선택"></select>
-  <button type="button" id="qtbReset" class="qtb-btn" title="이 글자 색을 기본으로">색 초기화</button>
-  <button type="button" id="qtbClose" class="qtb-btn qtb-x" title="닫기" aria-label="미니 바 닫기">×</button>
+</div>
+
+<!-- v3.8.1+3.8.2 · 글자를 클릭/탭하면 바로 뜨는 미니 플로팅 바 — 화면(DOM)에만 있어 저장 이미지·A4 인쇄에 0건 -->
+<div id="quickTextBar" hidden role="toolbar" aria-label="글자 간단 변경">
+  <div class="qtb-g1">
+    <b id="qtbRole" class="qtb-role">글자</b>
+    <div class="qtb-colors" id="qtbColors" role="group" aria-label="빠른 글자색 8색"></div>
+    <label class="qtb-pick" title="자유 글자색 선택"><input type="color" id="qtbPick" value="#111111" aria-label="자유 글자색 선택"><span>🎨</span></label>
+    <div class="qtb-stroke" id="qtbStroke" role="group" aria-label="외곽선 빠른 선택">
+      <button type="button" class="qtb-s" data-stroke="" title="외곽선 없음">∅</button>
+      <button type="button" class="qtb-s" data-stroke="#FFFFFF" title="흰 외곽선">○</button>
+      <button type="button" class="qtb-s" data-stroke="#111111" title="검은 외곽선">●</button>
+    </div>
+  </div>
+  <div class="qtb-g2">
+    <button type="button" id="qtbMinus" class="qtb-btn" title="글자 작게">A−</button>
+    <span id="qtbSize" class="qtb-size">100%</span>
+    <button type="button" id="qtbPlus" class="qtb-btn" title="글자 크게">A+</button>
+    <select id="qtbFont" class="qtb-font" aria-label="필체 빠른 선택"></select>
+    <button type="button" id="qtbReset" class="qtb-btn" title="이 글자 색을 기본으로">색 초기화</button>
+    <button type="button" id="qtbClose" class="qtb-btn qtb-x" title="닫기" aria-label="미니 바 닫기">×</button>
+  </div>
 </div>
 
 <!-- v3.7.6 · POP 안 글자 더블클릭 → 그 글자 위 인라인 직접 수정 입력창 -->
@@ -1724,21 +1888,22 @@
   </div>
 </div>
 
-<script type="module" src="commercial/intro.js?v=20270102a"></script>
-<script type="module" src="app.js?v=20270102a"></script>
-<script src="funnel-beacon.js?v=20270102a" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20270102a"></script>
-<script type="module" src="commercial/workspace.js?v=20270102a"></script>
-<script type="module" src="commercial/samples.js?v=20270102a"></script>
-<script type="module" src="commercial/my-templates.js?v=20270102a"></script>
-<script type="module" src="commercial/ai-studio.js?v=20270102a"></script>
-<script type="module" src="commercial/fax.js?v=20270102a"></script>
-<script type="module" src="commercial/entry.js?v=20270102a"></script>
-<script type="module" src="commercial/kakao-studio.js?v=20270102a"></script>
-<script src="js/admin-hdr.js?v=20270102a"></script>
-<script src="captain-sdk.js?v=20270102a" data-app="mart-pop-studio" defer></script>
-<script src="icon-install.js?v=20270102a" defer></script>
-<script src="pwa-update.js?v=20270102a" defer></script>
-<script src="js/admin-entry.js?v=20270102a"></script>
+<script src="vendor/qrcode.js?v=20270102b"></script>
+<script type="module" src="commercial/intro.js?v=20270102b"></script>
+<script type="module" src="app.js?v=20270102b"></script>
+<script src="funnel-beacon.js?v=20270102b" data-service="martpop" data-landing="1"></script>
+<script type="module" src="commercial/account.js?v=20270102b"></script>
+<script type="module" src="commercial/workspace.js?v=20270102b"></script>
+<script type="module" src="commercial/samples.js?v=20270102b"></script>
+<script type="module" src="commercial/my-templates.js?v=20270102b"></script>
+<script type="module" src="commercial/ai-studio.js?v=20270102b"></script>
+<script type="module" src="commercial/fax.js?v=20270102b"></script>
+<script type="module" src="commercial/entry.js?v=20270102b"></script>
+<script type="module" src="commercial/kakao-studio.js?v=20270102b"></script>
+<script src="js/admin-hdr.js?v=20270102b"></script>
+<script src="captain-sdk.js?v=20270102b" data-app="mart-pop-studio" defer></script>
+<script src="icon-install.js?v=20270102b" defer></script>
+<script src="pwa-update.js?v=20270102b" defer></script>
+<script src="js/admin-entry.js?v=20270102b"></script>
 </body>
 </html>
