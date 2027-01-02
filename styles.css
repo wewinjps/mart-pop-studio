@@ -3095,3 +3095,12 @@ body.screen-studio .dhub { display: none; }
   #quickTextBar .qtb-role{max-width:76px;overflow:hidden;text-overflow:ellipsis}
   .tct-lbl{width:100%}
 }
+
+/* ══ v3.8.1 · A4 절반(A5) 원탭 버튼 ══ */
+.a4-a5-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px}
+.a4-a5-lbl{font-size:12.5px;font-weight:800;color:#3b4250}
+.a4-a5-btn{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px;padding:8px 12px;border-radius:12px;border:1.5px solid #cfd6df;background:#fff;cursor:pointer;text-align:left;line-height:1.25}
+.a4-a5-btn b{font-size:13px;color:#14161c}
+.a4-a5-btn span{font-size:11px;color:#6b7280;font-weight:600}
+.a4-a5-btn.on{border-color:#1565c0;background:#e8f1ff;box-shadow:0 0 0 2px rgba(21,101,192,.18)}
+@media (max-width:640px){ .a4-a5-btn{padding:7px 10px} .a4-a5-btn b{font-size:12.5px} }
