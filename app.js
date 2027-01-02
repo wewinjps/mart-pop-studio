@@ -799,7 +799,18 @@ function refreshThumbs() {
       const t = templateById(card.dataset.tpl);
       const cv = card.querySelector('canvas');
       if (!cv) return;
-      try { drawThumb(cv, { ...popData(), template: t }, state.photo.img, 132); } catch (e) { /* 무시 */ }
+      try {
+        /* v3.8.1 — 상단 타이틀·매장안내 틀 썸네일은 그 틀의 프리셋 문구로 미리 보여 준다 */
+        const ts = { ...popData(), template: t };
+        if (t.titleDefault) ts.badge = t.titleDefault;
+        if (t.preset) {
+          if (t.preset.badge) ts.badge = t.preset.badge;
+          if (t.preset.item) ts.item = t.preset.item;
+          if (t.preset.spec != null) ts.spec = t.preset.spec;
+          if (t.preset.note != null) ts.note = t.preset.note;
+        }
+        drawThumb(cv, ts, state.photo.img, 132);
+      } catch (e) { /* 무시 */ }
       if (box) box.dataset.thumbs = `${drawn.size}/${cards.length}`;
     };
     /* ① 지금 화면에 보이는 카드 우선 → 최소 앞 16종은 첫 프레임에 바로 */
