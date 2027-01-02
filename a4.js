@@ -7,6 +7,8 @@ import { loadScript, triggerDownload, parseTextBulk, photoFor, resolveTemplate }
 
 export const PAGE_W = 1240;
 export const PAGE_H = 1754;
+/* v3.8.1 — A4 절반(A5) 출력: A4 세로 시트(1240×1754)에 A5 가로 2장(상·하) / A4 가로 시트(1754×1240)에 A5 세로 2장(좌·우) */
+export function pageSize(land) { const l = land == null ? S.orient === 'landscape' : !!land; return l ? { w: PAGE_H, h: PAGE_W } : { w: PAGE_W, h: PAGE_H }; }
 const MARGIN = 40;   // 페이지 바깥 여백(≈6.8mm)
 const GUTTER = 18;   // 칸 사이 여백
 
@@ -52,11 +54,13 @@ export function splitMm(split) {
   if (split && typeof split === 'object') s = split;
   else if (typeof split === 'number' && split === S.cols * S.rows) s = gridSplit(S.cols, S.rows);
   else s = splitByCount(split == null ? 4 : split);
-  const iw = PAGE_W - MARGIN * 2;
-  const ih = PAGE_H - MARGIN * 2;
+  const ps = pageSize(split && typeof split === 'object' ? split.land : null);
+  const wmm = ps.w === PAGE_H ? 297 : 210, hmm = ps.w === PAGE_H ? 210 : 297;
+  const iw = ps.w - MARGIN * 2;
+  const ih = ps.h - MARGIN * 2;
   const cw = (iw - GUTTER * (s.cols - 1)) / s.cols;
   const ch = (ih - GUTTER * (s.rows - 1)) / s.rows;
-  return { w: Math.round(cw * 210 / PAGE_W), h: Math.round(ch * 297 / PAGE_H) };
+  return { w: Math.round(cw * wmm / ps.w), h: Math.round(ch * hmm / ps.h) };
 }
 
 const $ = (id) => document.getElementById(id);
@@ -66,6 +70,7 @@ const ymd = (d) => `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0'
 const S = {
   split: 4,
   cols: 2, rows: 2,      /* v3.4 — 실제 격자(자유 분할). split = cols × rows */
+  orient: 'portrait',    /* v3.8.1 — A4 절반(A5) 세로 2장은 A4 가로 시트(landscape)로 */
   fill: 'current',
   cut: true,
   pages: [],        // { blob, bytes, thumb }
@@ -94,8 +99,9 @@ function loadPhoto(src) {
 
 /* ── 칸 좌표 ── */
 function cellRects(split) {
-  const iw = PAGE_W - MARGIN * 2;
-  const ih = PAGE_H - MARGIN * 2;
+  const ps = pageSize();
+  const iw = ps.w - MARGIN * 2;
+  const ih = ps.h - MARGIN * 2;
   const cw = (iw - GUTTER * (split.cols - 1)) / split.cols;
   const ch = (ih - GUTTER * (split.rows - 1)) / split.rows;
   const out = [];
@@ -108,8 +114,9 @@ function cellRects(split) {
 }
 
 function drawCutMarks(ctx, split, used) {
-  const iw = PAGE_W - MARGIN * 2;
-  const ih = PAGE_H - MARGIN * 2;
+  const ps = pageSize();
+  const iw = ps.w - MARGIN * 2;
+  const ih = ps.h - MARGIN * 2;
   const cw = (iw - GUTTER * (split.cols - 1)) / split.cols;
   const ch = (ih - GUTTER * (split.rows - 1)) / split.rows;
   const rowsUsed = Math.max(1, Math.ceil((used || split.n) / split.cols));
@@ -120,18 +127,19 @@ function drawCutMarks(ctx, split, used) {
   ctx.setLineDash([11, 9]);
   for (let c = 1; c < split.cols; c++) {
     const x = MARGIN + c * (cw + GUTTER) - GUTTER / 2;
-    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, Math.min(bottomY, PAGE_H - 4)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x, 4); ctx.lineTo(x, Math.min(bottomY, ps.h - 4)); ctx.stroke();
   }
   for (let r = 1; r < rowsUsed; r++) {
     const y = MARGIN + r * (ch + GUTTER) - GUTTER / 2;
-    ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(PAGE_W - 4, y); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(4, y); ctx.lineTo(ps.w - 4, y); ctx.stroke();
   }
   ctx.setLineDash([]);
+  /* A4 절반(A5) 재단선은 가운데 한 줄만 — 이미 grid 로 그려지므로 추가 표시 없음 */
   // 모서리 가위 표시
   ctx.strokeStyle = '#8A909C';
   ctx.lineWidth = 2.5;
   const tick = 26;
-  [[4, 4, 1, 1], [PAGE_W - 4, 4, -1, 1], [4, PAGE_H - 4, 1, -1], [PAGE_W - 4, PAGE_H - 4, -1, -1]].forEach(([x, y, sx, sy]) => {
+  [[4, 4, 1, 1], [ps.w - 4, 4, -1, 1], [4, ps.h - 4, 1, -1], [ps.w - 4, ps.h - 4, -1, -1]].forEach(([x, y, sx, sy]) => {
     ctx.beginPath(); ctx.moveTo(x, y + sy * tick); ctx.lineTo(x, y); ctx.lineTo(x + sx * tick, y); ctx.stroke();
   });
   ctx.restore();
@@ -139,12 +147,13 @@ function drawCutMarks(ctx, split, used) {
 
 /* ── 한 장 그리기 ── */
 function renderPage(chunk, cells, cut = S.cut, split = null) {
+  const ps = pageSize();
   const canvas = document.createElement('canvas');
-  canvas.width = PAGE_W;
-  canvas.height = PAGE_H;
+  canvas.width = ps.w;
+  canvas.height = ps.h;
   const ctx = canvas.getContext('2d');
   ctx.fillStyle = '#FFFFFF';
-  ctx.fillRect(0, 0, PAGE_W, PAGE_H);
+  ctx.fillRect(0, 0, ps.w, ps.h);
   ctx.imageSmoothingQuality = 'high';
 
   chunk.forEach((entry, i) => {
@@ -178,7 +187,7 @@ function renderPage(chunk, cells, cut = S.cut, split = null) {
 function thumbOf(canvas, w = 232) {
   const c = document.createElement('canvas');
   c.width = w;
-  c.height = Math.round(w * (PAGE_H / PAGE_W));
+  c.height = Math.round(w * ((canvas.height || PAGE_H) / (canvas.width || PAGE_W)));
   const x = c.getContext('2d');
   x.imageSmoothingQuality = 'high';
   x.drawImage(canvas, 0, 0, c.width, c.height);
@@ -583,8 +592,14 @@ function clientBoxes() { return [...document.querySelectorAll('.a4-split')]; }
 
 function syncSplitUi() {
   const n = S.cols * S.rows;
-  const mm = splitMm({ cols: S.cols, rows: S.rows, n });
+  const mm = splitMm({ cols: S.cols, rows: S.rows, n, land: S.orient === 'landscape' });
+  const a5land = S.orient === 'portrait' && S.cols === 1 && S.rows === 2;
+  const a5port = S.orient === 'landscape' && S.cols === 2 && S.rows === 1;
   clientBoxes().forEach((box) => {
+    box.querySelectorAll('[data-a5half]').forEach((x) => {
+      const on = x.dataset.a5half === 'land' ? a5land : a5port;
+      x.classList.toggle('on', on); x.setAttribute('aria-pressed', String(on));
+    });
     box.querySelectorAll('button[data-a4split]').forEach((x) => {
       const on = Number(x.dataset.a4cols) === S.cols && Number(x.dataset.a4rows) === S.rows;
       x.classList.toggle('on', on);
@@ -616,26 +631,55 @@ function afterSplitChange() {
   if (hadPages && S.fill === 'current') splitTimer = setTimeout(() => { if (!S.busy) buildPages(true); }, 220);
 }
 
-function setSplitGrid(cols, rows) {
+function setSplitGrid(cols, rows, orient) {
   S.cols = Math.max(1, Math.min(SPLIT_COL_MAX, Math.round(Number(cols) || 1)));
   S.rows = Math.max(1, Math.min(SPLIT_ROW_MAX, Math.round(Number(rows) || 1)));
+  S.orient = orient === 'landscape' ? 'landscape' : (orient === 'portrait' ? 'portrait' : 'portrait');
   afterSplitChange();
 }
 
 function onSplitBoxClick(e) {
   const t = e.target && e.target.closest ? e.target.closest('button') : null;
   if (!t) return;
-  if (t.dataset && t.dataset.a4split) {
-    const s = SPLITS.find((x) => x.n === Number(t.dataset.a4split));
-    if (s) setSplitGrid(s.cols, s.rows);
+  if (t.dataset && t.dataset.a5half) {
+    if (t.dataset.a5half === 'port') setSplitGrid(2, 1, 'landscape');   /* A4 가로 시트에 A5 세로 2장 */
+    else setSplitGrid(1, 2, 'portrait');                                /* A4 세로 시트에 A5 가로 2장 */
     return;
   }
-  if (t.hasAttribute('data-a4dec')) { const g = bestGrid(S.cols * S.rows - 1); setSplitGrid(g.cols, g.rows); return; }
-  if (t.hasAttribute('data-a4inc')) { const g = bestGrid(S.cols * S.rows + 1); setSplitGrid(g.cols, g.rows); return; }
+  if (t.dataset && t.dataset.a4split) {
+    const s = SPLITS.find((x) => x.n === Number(t.dataset.a4split));
+    if (s) setSplitGrid(s.cols, s.rows, 'portrait');
+    return;
+  }
+  if (t.hasAttribute('data-a4dec')) { const g = bestGrid(S.cols * S.rows - 1); setSplitGrid(g.cols, g.rows, 'portrait'); return; }
+  if (t.hasAttribute('data-a4inc')) { const g = bestGrid(S.cols * S.rows + 1); setSplitGrid(g.cols, g.rows, 'portrait'); return; }
   if (t.hasAttribute('data-a4coldec')) { setSplitGrid(S.cols - 1, S.rows); return; }
   if (t.hasAttribute('data-a4colinc')) { setSplitGrid(S.cols + 1, S.rows); return; }
   if (t.hasAttribute('data-a4rowdec')) { setSplitGrid(S.cols, S.rows - 1); return; }
   if (t.hasAttribute('data-a4rowinc')) { setSplitGrid(S.cols, S.rows + 1); return; }
+}
+
+/* v3.8.1 — A4 절반(A5) 원탭 버튼: 가로(상·하 2칸) / 세로(좌·우 2칸, A4 가로 시트) */
+function a5HalfRow() {
+  const row = document.createElement('div');
+  row.className = 'a4-a5-row';
+  row.setAttribute('role', 'group');
+  row.setAttribute('aria-label', 'A4 절반 (A5) 출력');
+  const mk = (mode, label, sub) => {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'a4-a5-btn'; b.dataset.a5half = mode;
+    b.setAttribute('aria-pressed', 'false');
+    b.title = `A4 절반 (A5) · ${sub}`;
+    const t = document.createElement('b'); t.textContent = label;
+    const s = document.createElement('span'); s.textContent = sub;
+    b.appendChild(t); b.appendChild(s);
+    return b;
+  };
+  const lb = document.createElement('span'); lb.className = 'a4-a5-lbl'; lb.textContent = '📐 A4 절반 (A5)';
+  row.appendChild(lb);
+  row.appendChild(mk('land', 'A4 절반 가로', 'A5 210×148 · 상·하 2칸'));
+  row.appendChild(mk('port', 'A4 절반 세로', 'A5 148×210 · 좌·우 2칸'));
+  return row;
 }
 
 function buildSplitButtons() {
@@ -644,6 +688,7 @@ function buildSplitButtons() {
     const box = $(id);
     if (!box) return;
     box.innerHTML = '';
+    box.appendChild(a5HalfRow());
     const cards = document.createElement('div');
     cards.className = 'a4-cards';
     SPLITS.forEach((s) => cards.appendChild(splitCard(s)));

@@ -533,8 +533,8 @@ function bindOnce() {
 /* ───────── v3 · POP 틀 분류 탭 + 무지틀 배경색 스와치 ───────── */
 let tplCat = 'all';
 let tplMonth = 'all';
-const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일', plain: '무지·외각틀' };
-const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요', plain: '📝 무지·외각틀 26종 — 가운데 사진 칸 없이 글자·손글씨 전용 · 정중앙 센터 12종 포함' };
+const TPL_CAT_LABELS = { all: '전체', blank: '무지틀', weekly: '주간특가', warehouse: '창고형', fresh: '신선·원산지', flash: '타임·한정', bundle: '묶음·증정', industry: '업종·시즌', compare: '비교·추천', border: '테두리', season: '계절', holiday: '명절·기념일', plain: '무지·외각틀', header: '상단 타이틀', plainheader: '상단 무지틀', notice: '매장안내', a5: 'A4 절반' };
+const TPL_GROUP_SEP = { border: '🎀 테두리 프레임 10종 — 이미지를 A4 테두리로 세련되게', season: '🍃 4계절 감성 4종 — 봄·여름·가을·겨울', holiday: '🎉 1~12월 국경일·명절·기념일 23종 — 월별 필터로 골라 보세요', plain: '📝 무지·외각틀 46종 — 가운데 사진 칸 없이 글자·손글씨 전용 · 정중앙 센터 12종 포함', header: '🏷️ 상단 타이틀 클린틀 12종 — 상단에 타이틀, 아래는 깔끔한 행사 공간', plainheader: '🗒️ 상단 무지틀 8종 — 컬러 헤더 띠 + 얇은 테두리 + 순백 무지 공간', notice: '📌 매장안내 프리셋 7종 — 쇼핑안내 · 포인트 · 회원가입 · 쿠폰 · 영업시간 · 주문예약', a5: '📐 A4 절반(A5) 6종 — 가로 210×148mm · 세로 148×210mm' };
 function tplInMonth(t, m) { return m === 'all' || (tplCatsOf(t).includes('holiday') && Number(t.month) === Number(m)); }
 function tplCatsOf(t) {
   if (t && Array.isArray(t.cats) && t.cats.length) return t.cats;
@@ -623,7 +623,7 @@ function buildTemplateCards() {
       box.appendChild(sep);
     }
     if (tplCat === 'all' && Array.isArray(t.cats)) {
-      for (const gcat of ['border', 'season', 'holiday', 'plain']) {
+      for (const gcat of ['border', 'season', 'holiday', 'header', 'plainheader', 'plain', 'notice', 'a5']) {
         if (t.cats.includes(gcat) && !groupDone[gcat]) {
           groupDone[gcat] = true;
           const sep = document.createElement('div');
@@ -734,11 +734,33 @@ function toggleHandwrite() {
   toast(state.pop.handwrite ? '손글씨 빈 용지 — 외각 이미지만 남깁니다.' : '글자·가격을 다시 표시합니다.');
 }
 
+/* v3.8.1 — 상단 타이틀·무지틀·매장안내·A4 절반 프리셋: 아직 손대지 않은 기본값이면 프리셋 문구로 자동으로 채운다 */
+function applyTemplateDefaults(prevT, t) {
+  if (!state.pop || !t) return false;
+  const P = t.preset || (t.titleDefault ? { badge: t.titleDefault } : null);
+  if (!P) return false;
+  const pP = (prevT && prevT.preset) || {};
+  const dIt = ITEMS[0] || { ko: '', spec: '' };
+  let changed = false;
+  const autoBadge = !state.pop.badge || state.pop.badge === `${state.name} 특가세일!` || (prevT && prevT.titleDefault && state.pop.badge === prevT.titleDefault) || (pP.badge && state.pop.badge === pP.badge);
+  if (P.badge && autoBadge) { state.pop.badge = P.badge; changed = true; }
+  const autoItem = !state.pop.item || state.pop.item === dIt.ko || (pP.item && state.pop.item === pP.item);
+  if (P.item != null && P.item !== '' && autoItem) { state.pop.item = P.item; changed = true; }
+  const autoSpec = state.pop.spec === '' || state.pop.spec === dIt.spec || (pP.spec != null && state.pop.spec === pP.spec);
+  if (P.spec != null && autoSpec) { state.pop.spec = P.spec; changed = true; }
+  const autoNote = !state.pop.note || state.pop.note === '오늘만 이 가격' || (pP.note != null && state.pop.note === pP.note);
+  if (P.note != null && autoNote) { state.pop.note = P.note; changed = true; }
+  if (changed) { try { fillFields(); } catch (e) { /* 무시 */ } }
+  return changed;
+}
+
 function selectTemplate(id) {
+  const prevT = state.pop ? templateById(state.pop.templateId) : null;
   state.pop.templateId = id;
   closePhotoPopover();
   closeInlineEditor(false);
   const t = templateById(id);
+  try { applyTemplateDefaults(prevT, t); } catch (e) { /* 무시 */ }
   if (t && !isFrameTemplate(t)) { state.pop.photoOff = false; state.pop.handwrite = false; }
   /* 사진 칸 숨김이 꺼진 일반 프레임으로 갈 때는 손글씨 빈 용지도 함께 해제 */
   if (t && isFrameTemplate(t) && !t.noPhoto && !state.pop.photoOff) state.pop.handwrite = false;
@@ -1763,6 +1785,205 @@ function syncRoleControls() {
   if ($('rotRange')) $('rotRange').value = String(Math.max(-180, Math.min(180, rot)));
   if ($('rotVal')) $('rotVal').textContent = `${rot}°`;
   if ($('fontPick') && state.pop && state.pop.style) $('fontPick').value = state.pop.style.font || 'pretendard';
+  try { syncTextColorTool(); } catch (e) { /* 무시 */ }
+}
+
+/* ══════════ v3.8.1 · 글자 색 전용 툴 + 글자 클릭 미니 플로팅 바(#quickTextBar) ══════════ */
+const TCT_SWATCHES = [
+  { c: '#D91E18', n: '레드' }, { c: '#8B0000', n: '딥레드' }, { c: '#E91E63', n: '핫핑크' }, { c: '#F57C00', n: '오렌지' },
+  { c: '#FFB300', n: '앰버' }, { c: '#FFEA00', n: '옐로우' }, { c: '#7CB342', n: '라임' }, { c: '#1B5E20', n: '포레스트그린' },
+  { c: '#00838F', n: '시안' }, { c: '#1565C0', n: '로열블루' }, { c: '#0D2340', n: '네이비' }, { c: '#6A1B9A', n: '퍼플' },
+  { c: '#111111', n: '블랙' }, { c: '#374151', n: '차콜' }, { c: '#6B7280', n: '그레이' }, { c: '#FFFFFF', n: '화이트' },
+];
+const QT_QUICK_COLORS = ['#D91E18', '#F57C00', '#FFB300', '#1B5E20', '#1565C0', '#6A1B9A', '#111111', '#FFFFFF'];
+const TCT_STROKES = [{ c: '', n: '없음' }, { c: '#FFFFFF', n: '화이트' }, { c: '#111111', n: '블랙' }, { c: '#FFEA00', n: '옐로우' }];
+const TCT_HLS = [{ c: '', n: '없음' }, { c: '#FFEA00', n: '노랑' }, { c: '#FFCDD2', n: '연핑크' }, { c: '#C8E6C9', n: '연초록' }, { c: '#B3E5FC', n: '연하늘' }];
+
+function roleColorState() { ensurePopParts(); return roleStyle(); }
+function normHex(v) {
+  const s = String(v == null ? '' : v).trim();
+  if (!s) return '';
+  if (/^#?[0-9a-fA-F]{6}$/.test(s)) return ('#' + s.replace('#', '')).toUpperCase();
+  if (/^#?[0-9a-fA-F]{3}$/.test(s)) { const h = s.replace('#', ''); return ('#' + h[0] + h[0] + h[1] + h[1] + h[2] + h[2]).toUpperCase(); }
+  return null;
+}
+function applyTextStyleChange(msg) {
+  if (!state.pop) return;
+  syncTextColorTool(); syncQuickBar();
+  renderPreview(); refreshThumbs();
+  window.dispatchEvent(new CustomEvent('mps:pop-changed'));
+  if (msg && typeof toast === 'function') toast(msg);
+}
+function setRoleColor(color, silent) {
+  if (!state.pop) return false;
+  const st = roleColorState(); const hx = normHex(color);
+  if (hx === null) return false;
+  if (hx) st.color = hx; else delete st.color;
+  applyTextStyleChange(silent ? '' : `${roleLabelOf(role)} 글자색 ${hx || '기본'}`);
+  return true;
+}
+function setRoleStroke(color, width) {
+  if (!state.pop) return false;
+  const st = roleColorState(); const hx = normHex(color);
+  if (hx === null) return false;
+  if (hx) { st.sc = hx; if (width != null) st.sw = Math.max(1, Math.min(20, Number(width) || 6)); else if (!st.sw) st.sw = 6; }
+  else { delete st.sc; delete st.sw; }
+  applyTextStyleChange(`${roleLabelOf(role)} 외곽선 ${hx || '없음'}`);
+  return true;
+}
+function setRoleStrokeWidth(w) {
+  const st = roleColorState();
+  const v = Math.max(1, Math.min(20, Math.round(Number(w) || 6)));
+  if (st.sc) { st.sw = v; applyTextStyleChange(''); }
+  return v;
+}
+function setRoleHl(color) {
+  if (!state.pop) return false;
+  const st = roleColorState(); const hx = normHex(color);
+  if (hx === null) return false;
+  if (hx) st.hl = hx; else delete st.hl;
+  applyTextStyleChange(`${roleLabelOf(role)} 글자 배경 ${hx || '없음'}`);
+  return true;
+}
+function resetRoleColor() {
+  const st = roleColorState();
+  delete st.color; delete st.sc; delete st.sw; delete st.hl;
+  applyTextStyleChange(`${roleLabelOf(role)} 글자 색을 기본으로 되돌렸습니다.`);
+}
+function resetAllTextColors() {
+  if (!state.pop || !state.pop.style) return;
+  ROLES.forEach((r) => { const st = state.pop.style[r.id]; if (st) { delete st.color; delete st.sc; delete st.sw; delete st.hl; } });
+  applyTextStyleChange('모든 글자 색·외곽선·배경을 기본으로 되돌렸습니다.');
+}
+function buildTextColorTool() {
+  const sw = $('tctSwatches');
+  if (sw && sw.dataset.built !== '1') {
+    sw.dataset.built = '1';
+    TCT_SWATCHES.forEach((c) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'tct-sw'; b.dataset.color = c.c;
+      b.style.background = c.c; b.title = `글자색 ${c.n} ${c.c}`; b.setAttribute('aria-label', `글자색 ${c.n}`);
+      b.addEventListener('click', () => setRoleColor(c.c)); sw.appendChild(b);
+    });
+  }
+  const sb = $('tctStrokeChips');
+  if (sb && sb.dataset.built !== '1') {
+    sb.dataset.built = '1';
+    TCT_STROKES.forEach((s) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip-item tct-stroke'; b.dataset.stroke = s.c || '';
+      if (s.c) b.style.borderColor = s.c;
+      b.textContent = s.n; b.title = `외곽선 ${s.n}`;
+      b.addEventListener('click', () => setRoleStroke(s.c, s.c ? 6 : 0)); sb.appendChild(b);
+    });
+  }
+  const hb = $('tctHlChips');
+  if (hb && hb.dataset.built !== '1') {
+    hb.dataset.built = '1';
+    TCT_HLS.forEach((h) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'chip-item tct-hl'; b.dataset.hl = h.c || '';
+      if (h.c) b.style.background = h.c;
+      b.textContent = h.n; b.title = `글자 배경 ${h.n}`;
+      b.addEventListener('click', () => setRoleHl(h.c)); hb.appendChild(b);
+    });
+  }
+  const qc = $('qtbColors');
+  if (qc && qc.dataset.built !== '1') {
+    qc.dataset.built = '1';
+    QT_QUICK_COLORS.forEach((c) => {
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'qtb-c'; b.dataset.color = c;
+      b.style.background = c; b.title = `글자색 ${c}`; b.setAttribute('aria-label', `글자색 ${c}`);
+      b.addEventListener('click', () => setRoleColor(c)); qc.appendChild(b);
+    });
+  }
+  const qf = $('qtbFont');
+  if (qf && qf.dataset.built !== '1') {
+    qf.dataset.built = '1';
+    const o0 = document.createElement('option'); o0.value = ''; o0.textContent = '필체'; qf.appendChild(o0);
+    FONTS.forEach((f) => { const o = document.createElement('option'); o.value = f.id; o.textContent = f.name.split(' · ')[0].split(' (')[0]; qf.appendChild(o); });
+  }
+}
+function syncTextColorTool() {
+  const box = $('textColorTool'); if (!box || !state.pop) return;
+  buildTextColorTool();
+  const st = (state.pop.style && state.pop.style[role]) || {};
+  if ($('tctRoleName')) $('tctRoleName').textContent = `선택한 글자: ${roleLabelOf(role)}`;
+  box.querySelectorAll('.tct-sw').forEach((b) => b.classList.toggle('on', String(b.dataset.color).toUpperCase() === String(st.color || '').toUpperCase()));
+  if ($('tctColorPick')) $('tctColorPick').value = normHex(st.color) || '#111111';
+  if ($('tctHex')) $('tctHex').value = st.color || '';
+  box.querySelectorAll('.tct-stroke').forEach((b) => b.classList.toggle('on', String(b.dataset.stroke).toUpperCase() === String(st.sc || '').toUpperCase()));
+  if ($('tctStrokePick')) $('tctStrokePick').value = normHex(st.sc) || '#FFFFFF';
+  if ($('tctStrokeW')) $('tctStrokeW').value = String(st.sw || 6);
+  box.querySelectorAll('.tct-hl').forEach((b) => b.classList.toggle('on', String(b.dataset.hl).toUpperCase() === String(st.hl || '').toUpperCase()));
+  if ($('tctHlPick')) $('tctHlPick').value = normHex(st.hl) || '#FFEA00';
+}
+function syncQuickBar() {
+  const bar = $('quickTextBar'); if (!bar) return;
+  const on = !!(state.screen === 'studio' && state.pop && editSel && editSel.kind === 'role' && !editDrag && !editInline);
+  if (!on) { bar.hidden = true; return; }
+  const m = popMeta(); const b = m && m.roles ? m.roles[editSel.role] : null;
+  if (!b || !canvas) { bar.hidden = true; return; }
+  buildTextColorTool();
+  const r = editSel.role;
+  if (role !== r) { role = r; }
+  const st = (state.pop.style && state.pop.style[r]) || {};
+  if ($('qtbRole')) $('qtbRole').textContent = roleLabelOf(r);
+  bar.dataset.role = r;
+  bar.querySelectorAll('.qtb-c').forEach((x) => x.classList.toggle('on', String(x.dataset.color).toUpperCase() === String(st.color || '').toUpperCase()));
+  if ($('qtbPick')) $('qtbPick').value = normHex(st.color) || '#111111';
+  const sIss = String(st.sc || '').toUpperCase();
+  bar.querySelectorAll('.qtb-s').forEach((x) => x.classList.toggle('on', String(x.dataset.stroke || '').toUpperCase() === sIss));
+  if ($('qtbFont')) $('qtbFont').value = (st.font || (state.pop.style && state.pop.style.font) || 'pretendard');
+  if ($('qtbSize')) $('qtbSize').textContent = `${Math.round((Number(st.size) || 1) * 100)}%`;
+  bar.hidden = false;
+  const cr = canvas.getBoundingClientRect(); const W = canvas.width || 1200, H = canvas.height || 1600;
+  const cl = cr.left + (b.l / W) * cr.width, crr = cr.left + (b.r / W) * cr.width;
+  const ct = cr.top + (b.t / H) * cr.height, cb2 = cr.top + (b.b / H) * cr.height;
+  const vw = window.innerWidth, vh = window.innerHeight;
+  const bw = bar.offsetWidth || 320, bh = bar.offsetHeight || 48;
+  let left = Math.round((cl + crr) / 2 - bw / 2);
+  left = Math.max(6, Math.min(vw - bw - 6, left));
+  let top;
+  if (vw <= 640) { top = vh - bh - 12; }
+  else {
+    top = Math.round(ct - bh - 12);
+    if (top < 8) top = Math.round(cb2 + 12);
+    if (top + bh > vh - 8) top = Math.max(8, Math.round(ct - bh - 12));
+    top = Math.max(8, Math.min(vh - bh - 8, top));
+  }
+  bar.style.left = `${left}px`; bar.style.top = `${top}px`;
+  bar.classList.toggle('dock', vw <= 640);
+}
+function changeRoleSizeBy(delta) {
+  const st = roleStyle();
+  const cur = Number(st.size) || 1;
+  st.size = Math.max(0.6, Math.min(1.8, Math.round((cur + delta) * 20) / 20));
+  syncRoleControls();
+  applyTextStyleChange('');
+}
+function initTextColorTools() {
+  buildTextColorTool();
+  $('tctColorPick')?.addEventListener('input', (e) => setRoleColor(e.target.value, true));
+  $('tctColorPick')?.addEventListener('change', (e) => setRoleColor(e.target.value));
+  $('tctHex')?.addEventListener('change', (e) => { if (!setRoleColor(e.target.value)) { toast('HEX 색상 코드는 #RRGGBB 형식으로 넣어 주세요.'); syncTextColorTool(); } });
+  $('tctStrokePick')?.addEventListener('change', (e) => setRoleStroke(e.target.value, Number($('tctStrokeW')?.value) || 6));
+  $('tctStrokeW')?.addEventListener('change', (e) => { const st = roleColorState(); if (!st.sc) setRoleStroke('#FFFFFF', Number(e.target.value)); else setRoleStrokeWidth(e.target.value); syncTextColorTool(); });
+  $('tctHlPick')?.addEventListener('change', (e) => setRoleHl(e.target.value));
+  $('tctReset')?.addEventListener('click', resetRoleColor);
+  $('tctResetAll')?.addEventListener('click', resetAllTextColors);
+  $('qtbPick')?.addEventListener('input', (e) => setRoleColor(e.target.value, true));
+  $('qtbPick')?.addEventListener('change', (e) => setRoleColor(e.target.value));
+  document.querySelectorAll('#qtbStroke .qtb-s').forEach((b) => b.addEventListener('click', () => setRoleStroke(b.dataset.stroke || '', b.dataset.stroke ? 6 : 0)));
+  $('qtbMinus')?.addEventListener('click', () => changeRoleSizeBy(-0.1));
+  $('qtbPlus')?.addEventListener('click', () => changeRoleSizeBy(0.1));
+  $('qtbFont')?.addEventListener('change', async (e) => {
+    if (!state.pop || !editSel || editSel.kind !== 'role') return;
+    const st = roleStyle();
+    if (e.target.value === '') delete st.font; else { st.font = e.target.value; await loadFont(e.target.value); }
+    applyTextStyleChange('');
+  });
+  $('qtbReset')?.addEventListener('click', resetRoleColor);
+  $('qtbClose')?.addEventListener('click', () => { setEditSel(null); });
+  window.addEventListener('resize', () => syncQuickBar());
+  window.addEventListener('scroll', () => { if (!editDrag) syncQuickBar(); }, { passive: true, capture: true });
 }
 
 function syncFontAndRoles() {
@@ -3998,7 +4219,7 @@ function syncEditOverlay() {
   if (!ov || !box || !canvas) return;
   const W = canvas.width || 1200, H = canvas.height || 1600;
   ov.style.aspectRatio = `${W} / ${H}`;
-  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; syncShapeBar(); return; }
+  if (state.screen !== 'studio' || !state.pop || !editSel) { box.hidden = true; syncShapeBar(); try { syncQuickBar(); } catch (e) { /* 무시 */ } return; }
   let l = 0, t = 0, w = 0, h = 0, rotDeg = 0;
   if (editSel.kind === 'sticker') {
     const st = popStickers().find((x) => x.iid === editSel.iid);
@@ -4053,6 +4274,7 @@ function syncEditOverlay() {
     } catch (e) { /* 무시 */ }
   }
   syncShapeBar();
+  try { syncQuickBar(); } catch (e) { /* 무시 */ }
 }
 const ROLE_LABEL_SEL = (r) => { const x = ROLES.find((y) => y.id === r); return x ? x.label : r; };
 
@@ -4344,6 +4566,7 @@ function editCenterClient() {
 }
 
 function onEditPointerMove(e) {
+  if (editDrag) { const qb = $('quickTextBar'); if (qb && !qb.hidden) qb.hidden = true; }
   if (!editDrag) {
     if (e.pointerType === 'mouse' && e.target === canvas) updateEditHoverCursor(e);
     return;
@@ -4555,6 +4778,10 @@ function onDocPointerDownOutside(e) {
   const inside = (sel) => !!(tgt && tgt.closest && tgt.closest(sel));
   if (editInline && !inside('#popInlineEditor') && !inside('#peEditBtn')) closeInlineEditor(true);
   if (ppOpen && !inside('#popPhotoPopover') && tgt !== canvas) closePhotoPopover();
+  const qb = $('quickTextBar');
+  if (qb && !qb.hidden && !inside('#quickTextBar') && tgt !== canvas && !inside('#popInlineEditor') && !inside('#peEditBtn')) {
+    if (editSel && editSel.kind === 'role') setEditSel(null);
+  }
 }
 
 function initCanvasEdit() {
@@ -4568,6 +4795,7 @@ function initCanvasEdit() {
   document.addEventListener('keydown', onEditGlobalKeydown);
   document.addEventListener('pointerdown', onDocPointerDownOutside, true);
   bindEditHandles();
+  try { initTextColorTools(); } catch (e) { /* 무시 */ }
   const inp = $('popInlineInput');
   if (inp) {
     inp.addEventListener('keydown', (e) => {

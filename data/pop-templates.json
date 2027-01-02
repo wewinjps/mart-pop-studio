@@ -1,7 +1,7 @@
 {
-  "version": "2027.01.01-v3.7.9",
-  "updated": "2027-01-01",
-  "note": "마트팝 프로 v3.7.9 — 기존 103종 + v3.7.9 정중앙 센터 무지틀 12종(kind:center · cats:plain · noPhoto) = 총 115종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain.",
+  "version": "2027.01.02-v3.8.1",
+  "updated": "2027-01-02",
+  "note": "마트팝 프로 v3.8.1 — 기존 115종 + 상단 타이틀 클린틀 12 · 상단 무지틀 8 · 매장안내 7 · A4 절반(A5) 6 = 총 148종. cats: blank/weekly/warehouse/fresh/flash/bundle/industry/compare/border/season/holiday(month 1~12)/plain/header/plainheader/notice/a5.",
   "templates": [
     {
       "id": "clean",
@@ -2126,6 +2126,885 @@
       ],
       "badgeDefault": "오늘의 특가",
       "noPhoto": true
+    },
+    {
+      "id": "th_popular",
+      "name": "상단 타이틀 · 인기 특가상품",
+      "kind": "titleHeader",
+      "hd": "pop",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E11D2E",
+      "ink": "#14161C",
+      "soft": "#FFF3F3",
+      "hdr": "#E11D2E",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "인기 특가상품",
+      "note": "노랑·빨강 헤더 + 순백 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "인기 특가상품",
+      "noPhoto": true,
+      "preset": {
+        "badge": "인기 특가상품"
+      }
+    },
+    {
+      "id": "th_flyer",
+      "name": "상단 타이틀 · 전단 특가",
+      "kind": "titleHeader",
+      "hd": "ribbon",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E11D2E",
+      "ink": "#14161C",
+      "soft": "#FFF3F3",
+      "hdr": "#E11D2E",
+      "hdr2": "#FFFFFF",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "전단 특가",
+      "note": "레드·화이트 리본 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "전단 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "전단 특가"
+      }
+    },
+    {
+      "id": "th_fruit",
+      "name": "상단 타이틀 · 과일 특가",
+      "kind": "titleHeader",
+      "hd": "fruit",
+      "headerH": 410,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1B7A3A",
+      "ink": "#14241A",
+      "soft": "#EEF7EA",
+      "hdr": "#1B7A3A",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFD400",
+      "titleDefault": "과일 특가",
+      "note": "그린·옐로우 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "과일 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "과일 특가"
+      }
+    },
+    {
+      "id": "th_meat",
+      "name": "상단 타이틀 · 정육 특가",
+      "kind": "titleHeader",
+      "hd": "meat",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFBF4",
+      "accent": "#9F1239",
+      "ink": "#1C1917",
+      "soft": "#F7E9E4",
+      "hdr": "#7B1E24",
+      "hdr2": "#C9A961",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "정육 특가",
+      "note": "버건디·딥레드 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "정육 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "정육 특가"
+      }
+    },
+    {
+      "id": "th_seafood",
+      "name": "상단 타이틀 · 수산·건어물",
+      "kind": "titleHeader",
+      "hd": "sea",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FBFEFF",
+      "accent": "#0B6D92",
+      "ink": "#0B2B36",
+      "soft": "#E4F4FA",
+      "hdr": "#0E3A5E",
+      "hdr2": "#66C4D8",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "수산·건어물",
+      "note": "딥블루·시안 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "수산·건어물",
+      "noPhoto": true,
+      "preset": {
+        "badge": "수산·건어물"
+      }
+    },
+    {
+      "id": "th_egg",
+      "name": "상단 타이틀 · 계란·신선 코너",
+      "kind": "titleHeader",
+      "hd": "egg",
+      "headerH": 380,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDF3",
+      "accent": "#B45309",
+      "ink": "#14161C",
+      "soft": "#FFF3C4",
+      "hdr": "#FFC400",
+      "hdr2": "#FFC400",
+      "hdrInk": "#141414",
+      "titleDefault": "계란·신선 코너",
+      "note": "옐로우 테두리 + 심플 상단 헤더",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "계란·신선 코너",
+      "noPhoto": true,
+      "preset": {
+        "badge": "계란·신선 코너"
+      }
+    },
+    {
+      "id": "th_grain",
+      "name": "상단 타이틀 · 양곡 코너",
+      "kind": "titleHeader",
+      "hd": "grain",
+      "headerH": 410,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FDFCF5",
+      "accent": "#4B5D2A",
+      "ink": "#1F2A1A",
+      "soft": "#EEF0DC",
+      "hdr": "#556B2F",
+      "hdr2": "#D9C36A",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "양곡 코너",
+      "note": "올리브그린 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "양곡 코너",
+      "noPhoto": true,
+      "preset": {
+        "badge": "양곡 코너"
+      }
+    },
+    {
+      "id": "th_goods",
+      "name": "상단 타이틀 · 공산품 세로대",
+      "kind": "titleHeader",
+      "hd": "goods",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E65100",
+      "ink": "#14161C",
+      "soft": "#FFF3E0",
+      "hdr": "#F57C00",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "공산품 세로대",
+      "note": "오렌지·옐로우 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "공산품 세로대",
+      "noPhoto": true,
+      "preset": {
+        "badge": "공산품 세로대"
+      }
+    },
+    {
+      "id": "th_chilled",
+      "name": "상단 타이틀 · 냉장·냉동 특가",
+      "kind": "titleHeader",
+      "hd": "chill",
+      "headerH": 410,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#0E6A93",
+      "ink": "#0B2B36",
+      "soft": "#E8F7FF",
+      "hdr": "#0B3B5A",
+      "hdr2": "#FFFFFF",
+      "hdrInk": "#0B3B5A",
+      "titleDefault": "냉장·냉동 특가",
+      "note": "아이스블루 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "냉장·냉동 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "냉장·냉동 특가"
+      }
+    },
+    {
+      "id": "th_today",
+      "name": "상단 타이틀 · 오늘만 초특가",
+      "kind": "titleHeader",
+      "hd": "today",
+      "headerH": 430,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E11D2E",
+      "ink": "#14161C",
+      "soft": "#FFF3F3",
+      "hdr": "#111111",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFD400",
+      "titleDefault": "오늘만 초특가",
+      "note": "블랙·옐로우 고대비 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "오늘만 초특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "오늘만 초특가"
+      }
+    },
+    {
+      "id": "th_bogo",
+      "name": "상단 타이틀 · 1+1·묶음할인",
+      "kind": "titleHeader",
+      "hd": "bogo",
+      "headerH": 420,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#6A1B9A",
+      "ink": "#14161C",
+      "soft": "#F6EBFF",
+      "hdr": "#6A1B9A",
+      "hdr2": "#FF4F9A",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "1+1 · 묶음할인",
+      "note": "퍼플·핑크 포인트 헤더 + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "1+1 · 묶음할인",
+      "noPhoto": true,
+      "preset": {
+        "badge": "1+1 · 묶음할인"
+      }
+    },
+    {
+      "id": "th_support",
+      "name": "상단 타이틀 · 농축산물 할인지원",
+      "kind": "titleHeader",
+      "hd": "support",
+      "headerH": 400,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1B7A3A",
+      "ink": "#14241A",
+      "soft": "#EDF7E8",
+      "hdr": "#1B7A3A",
+      "hdr2": "#A3D92B",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "농축산물 할인지원",
+      "note": "그린·라임 텍스트 배너형(공식 로고 복제 0) + 클린 행사칸",
+      "cats": [
+        "header",
+        "plain"
+      ],
+      "badgeDefault": "농축산물 할인지원",
+      "noPhoto": true,
+      "preset": {
+        "badge": "농축산물 할인지원"
+      }
+    },
+    {
+      "id": "ph_yellow",
+      "name": "상단 무지틀 · 옐로우",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#141414",
+      "ink": "#141414",
+      "soft": "#FFF6C4",
+      "hdr": "#FFD400",
+      "hdrInk": "#141414",
+      "titleDefault": "오늘의 특가",
+      "note": "옐로우 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "오늘의 특가"
+      }
+    },
+    {
+      "id": "ph_red",
+      "name": "상단 무지틀 · 레드",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#D91E18",
+      "ink": "#14161C",
+      "soft": "#FDECEC",
+      "hdr": "#D91E18",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "특가 세일",
+      "note": "레드 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "특가 세일",
+      "noPhoto": true,
+      "preset": {
+        "badge": "특가 세일"
+      }
+    },
+    {
+      "id": "ph_blue",
+      "name": "상단 무지틀 · 로열블루",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1D4ED8",
+      "ink": "#14161C",
+      "soft": "#EEF2FF",
+      "hdr": "#1D4ED8",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "쇼핑안내",
+      "note": "로열블루 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "쇼핑안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "쇼핑안내"
+      }
+    },
+    {
+      "id": "ph_green",
+      "name": "상단 무지틀 · 포레스트그린",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFDF7",
+      "accent": "#1B5E20",
+      "ink": "#1F2A22",
+      "soft": "#EAF3E6",
+      "hdr": "#1B5E20",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "영업시간 안내",
+      "note": "포레스트그린 헤더 띠 + 연미 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "영업시간 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "영업시간 안내"
+      }
+    },
+    {
+      "id": "ph_orange",
+      "name": "상단 무지틀 · 오렌지",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#E65100",
+      "ink": "#14161C",
+      "soft": "#FFF3E0",
+      "hdr": "#F57C00",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "신상품 입고",
+      "note": "오렌지 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "신상품 입고",
+      "noPhoto": true,
+      "preset": {
+        "badge": "신상품 입고"
+      }
+    },
+    {
+      "id": "ph_charcoal",
+      "name": "상단 무지틀 · 차콜블랙",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#22262C",
+      "ink": "#14161C",
+      "soft": "#F2F3F5",
+      "hdr": "#22262C",
+      "hdrInk": "#FFD400",
+      "titleDefault": "품절 안내",
+      "note": "차콜블랙 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "품절 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "품절 안내"
+      }
+    },
+    {
+      "id": "ph_lime",
+      "name": "상단 무지틀 · 라임그린",
+      "kind": "plainHeader",
+      "hd": "box",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#558B2F",
+      "ink": "#14161C",
+      "soft": "#F1F8E9",
+      "hdr": "#7CB342",
+      "hdrInk": "#141414",
+      "titleDefault": "계산대 안내",
+      "note": "라임그린 헤더 띠 + 얇은 테두리 + 순백 바탕",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "계산대 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "계산대 안내"
+      }
+    },
+    {
+      "id": "ph_line",
+      "name": "상단 무지틀 · 미니멀 화이트라인",
+      "kind": "plainHeader",
+      "hd": "line",
+      "headerH": 260,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#111111",
+      "ink": "#14161C",
+      "soft": "#F5F5F5",
+      "hdr": "#FFFFFF",
+      "hdrInk": "#14161C",
+      "titleDefault": "매장 안내",
+      "note": "잉크 절약형 — 얇은 먹선 두 줄 + 흑백 타이틀",
+      "cats": [
+        "plainheader",
+        "plain"
+      ],
+      "badgeDefault": "매장 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "매장 안내"
+      }
+    },
+    {
+      "id": "nt_shopping",
+      "name": "매장안내 · 쇼핑안내",
+      "kind": "notice",
+      "variant": "shopping",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#B45309",
+      "ink": "#14161C",
+      "soft": "#FFF7D6",
+      "hdr": "#FFD400",
+      "hdrInk": "#141414",
+      "titleDefault": "쇼핑안내",
+      "note": "상단 노랑 헤더 + 1인 1판씩 한정 판매 문구",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "쇼핑안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "쇼핑안내",
+        "item": "1인 1판씩 한정 판매",
+        "spec": "",
+        "note": "조기 품절될 수 있으니 양해 부탁드립니다"
+      }
+    },
+    {
+      "id": "nt_point",
+      "name": "매장안내 · 포인트 적립",
+      "kind": "notice",
+      "variant": "point",
+      "headerH": 280,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1D4ED8",
+      "ink": "#14161C",
+      "soft": "#EEF2FF",
+      "hdr": "#1D4ED8",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "포인트 적립",
+      "note": "굵은 강조 박스형 포인트 적립 안내",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "포인트 적립",
+      "noPhoto": true,
+      "preset": {
+        "badge": "포인트 적립",
+        "item": "결제 시 회원번호를 알려주세요",
+        "spec": "1,000원당 10점 적립",
+        "note": "적립 포인트는 다음 방문 시 사용할 수 있습니다"
+      }
+    },
+    {
+      "id": "nt_signup",
+      "name": "매장안내 · 회원가입 안내",
+      "kind": "notice",
+      "variant": "signup",
+      "headerH": 280,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#00838F",
+      "ink": "#14161C",
+      "soft": "#E0F4F6",
+      "hdr": "#00838F",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "회원가입 안내",
+      "note": "깔끔한 2단형 — 위 큰 문구 + 아래 자세한 안내",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "회원가입 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "회원가입 안내",
+        "item": "간편하게 가입하고 혜택 받아 가세요",
+        "spec": "이름 · 휴대폰 번호만 입력",
+        "note": "가입 즉시 포인트 적립 · 3초 완료"
+      }
+    },
+    {
+      "id": "nt_coupon_red",
+      "name": "매장안내 · 지역화폐·쿠폰 (레드)",
+      "kind": "notice",
+      "variant": "coupon",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#D91E18",
+      "ink": "#14161C",
+      "soft": "#FDECEC",
+      "hdr": "#D91E18",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "지역화폐 · 쿠폰 사용 가능",
+      "note": "고대비 레드 — 굵은 테두리 + 큰 안내 문구",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "지역화폐 · 쿠폰 사용 가능",
+      "noPhoto": true,
+      "preset": {
+        "badge": "지역화폐 · 쿠폰 사용 가능",
+        "item": "사용 가능 매장입니다",
+        "spec": "",
+        "note": "일부 상품 · 행사 품목은 제외됩니다"
+      }
+    },
+    {
+      "id": "nt_coupon_blue",
+      "name": "매장안내 · 지역화폐·쿠폰 (블루)",
+      "kind": "notice",
+      "variant": "coupon",
+      "headerH": 300,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1565C0",
+      "ink": "#14161C",
+      "soft": "#E8F1FC",
+      "hdr": "#1565C0",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "지역화폐 · 쿠폰 사용 가능",
+      "note": "고대비 블루 — 굵은 테두리 + 큰 안내 문구",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "지역화폐 · 쿠폰 사용 가능",
+      "noPhoto": true,
+      "preset": {
+        "badge": "지역화폐 · 쿠폰 사용 가능",
+        "item": "사용 가능 매장입니다",
+        "spec": "",
+        "note": "일부 상품 · 행사 품목은 제외됩니다"
+      }
+    },
+    {
+      "id": "nt_hours",
+      "name": "매장안내 · 영업시간·휴무 안내",
+      "kind": "notice",
+      "variant": "hours",
+      "headerH": 290,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#22262C",
+      "ink": "#14161C",
+      "soft": "#F2F3F5",
+      "hdr": "#22262C",
+      "hdrInk": "#FFD400",
+      "titleDefault": "영업시간 안내",
+      "note": "표준 공지형 — 영업시간 / 휴무일 줄 구조",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "영업시간 안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "영업시간 안내",
+        "item": "매일 08:00 ~ 24:00",
+        "spec": "설 · 추석 당일 휴무",
+        "note": "매주 일요일 정상 영업"
+      }
+    },
+    {
+      "id": "nt_reserve",
+      "name": "매장안내 · 주문·예약제 실시",
+      "kind": "notice",
+      "variant": "reserve",
+      "headerH": 0,
+      "w": 1200,
+      "h": 1600,
+      "bg": "#FFFFFF",
+      "accent": "#1B7A3A",
+      "ink": "#14161C",
+      "soft": "#EAF3E6",
+      "hdr": "#1B7A3A",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "주문 · 예약제 실시",
+      "note": "깔끔한 외곽선형 주문·예약 안내",
+      "cats": [
+        "notice"
+      ],
+      "badgeDefault": "주문 · 예약제 실시",
+      "noPhoto": true,
+      "preset": {
+        "badge": "주문 · 예약제 실시",
+        "item": "원하는 상품 미리 주문하세요",
+        "spec": "",
+        "note": "전화 또는 매장 직원에게 문의해 주세요"
+      }
+    },
+    {
+      "id": "a5_sale_land",
+      "name": "A4 절반 · 상단 특가 (가로)",
+      "kind": "a5",
+      "variant": "sale",
+      "w": 1419,
+      "h": 1000,
+      "bg": "#FFFFFF",
+      "accent": "#E11D2E",
+      "ink": "#14161C",
+      "soft": "#FFF3F3",
+      "hdr": "#E11D2E",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "오늘의 특가",
+      "note": "A5 가로 210×148mm · 상단 타이틀 특가",
+      "cats": [
+        "a5"
+      ],
+      "badgeDefault": "오늘의 특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "오늘의 특가"
+      }
+    },
+    {
+      "id": "a5_sale_port",
+      "name": "A4 절반 · 상단 특가 (세로)",
+      "kind": "a5",
+      "variant": "sale",
+      "w": 1000,
+      "h": 1419,
+      "bg": "#FFFFFF",
+      "accent": "#E11D2E",
+      "ink": "#14161C",
+      "soft": "#FFF3F3",
+      "hdr": "#E11D2E",
+      "hdr2": "#FFD400",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "특가",
+      "note": "A5 세로 148×210mm · 상단 타이틀 특가",
+      "cats": [
+        "a5"
+      ],
+      "badgeDefault": "특가",
+      "noPhoto": true,
+      "preset": {
+        "badge": "특가"
+      }
+    },
+    {
+      "id": "a5_plain_land",
+      "name": "A4 절반 · 무지틀 (가로)",
+      "kind": "a5",
+      "variant": "plain",
+      "w": 1419,
+      "h": 1000,
+      "bg": "#FFFFFF",
+      "accent": "#1F4E79",
+      "ink": "#14161C",
+      "soft": "#EDF3F9",
+      "hdr": "#1F4E79",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "무지틀",
+      "note": "A5 가로 무지틀 — 상단 띠 + 빈 공간",
+      "cats": [
+        "a5"
+      ],
+      "badgeDefault": "무지틀",
+      "noPhoto": true,
+      "preset": {
+        "badge": "무지틀"
+      }
+    },
+    {
+      "id": "a5_plain_port",
+      "name": "A4 절반 · 무지틀 (세로)",
+      "kind": "a5",
+      "variant": "plain",
+      "w": 1000,
+      "h": 1419,
+      "bg": "#FFFFFF",
+      "accent": "#1F4E79",
+      "ink": "#14161C",
+      "soft": "#EDF3F9",
+      "hdr": "#1F4E79",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "무지틀",
+      "note": "A5 세로 무지틀 — 상단 띠 + 빈 공간",
+      "cats": [
+        "a5",
+        "plain"
+      ],
+      "badgeDefault": "무지틀",
+      "noPhoto": true,
+      "preset": {
+        "badge": "무지틀"
+      }
+    },
+    {
+      "id": "a5_meat_port",
+      "name": "A4 절반 · 정육·신선 코너 (세로)",
+      "kind": "a5",
+      "variant": "meat",
+      "w": 1000,
+      "h": 1419,
+      "bg": "#FFFBF4",
+      "accent": "#9F1239",
+      "ink": "#1C1917",
+      "soft": "#F7E9E4",
+      "hdr": "#7B1E24",
+      "hdr2": "#C9A961",
+      "hdrInk": "#FFFFFF",
+      "titleDefault": "정육 · 신선 코너",
+      "note": "A5 세로 정육·신선 코너",
+      "cats": [
+        "a5"
+      ],
+      "badgeDefault": "정육 · 신선 코너",
+      "noPhoto": true,
+      "preset": {
+        "badge": "정육 · 신선 코너"
+      }
+    },
+    {
+      "id": "a5_notice_land",
+      "name": "A4 절반 · 쇼핑안내 (가로)",
+      "kind": "a5",
+      "variant": "notice",
+      "w": 1419,
+      "h": 1000,
+      "bg": "#FFFFFF",
+      "accent": "#B45309",
+      "ink": "#14161C",
+      "soft": "#FFF7D6",
+      "hdr": "#FFD400",
+      "hdrInk": "#141414",
+      "titleDefault": "쇼핑안내",
+      "note": "A5 가로 쇼핑안내",
+      "cats": [
+        "a5",
+        "notice"
+      ],
+      "badgeDefault": "쇼핑안내",
+      "noPhoto": true,
+      "preset": {
+        "badge": "쇼핑안내",
+        "item": "1인 1판씩 한정 판매",
+        "note": "조기 품절될 수 있으니 양해 부탁드립니다"
+      }
     }
   ]
 }

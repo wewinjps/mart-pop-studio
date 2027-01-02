@@ -25,7 +25,7 @@
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/do-hyeon/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/jua/index.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource/nanum-myeongjo/index.css">
-<link rel="stylesheet" href="styles.css?v=20270101k">
+<link rel="stylesheet" href="styles.css?v=20270102a">
 </head>
 <body>
 
@@ -70,7 +70,7 @@
         <h1>동네 마트의 특가 POP,<br><em>1분</em>이면 붙입니다.</h1>
         <p>오늘의 특가를 싱싱한 실사 사진과 큰 글씨로 바로 뽑습니다. <b>마트팝 프로</b>는 마트 이름·제품 이름·판매가가 가장 크게 나오는 가격표 스튜디오입니다.</p>
         <ul class="hero-points">
-          <li>🎨 POP 틀 115종</li>
+          <li>🎨 POP 틀 148종</li>
           <li>🏷️ 꾸미기 스티커 97종</li>
           <li>💾 1MB 이하 초고화질 JPEG</li>
           <li>🙅 결제 정보 입력 없음</li>
@@ -103,7 +103,7 @@
 
     <!-- D. 숫자 띠 — data/pop-templates.json(103) · stickers.js(97) · a4.js(1~48) 실측 -->
     <section class="hero-stats" id="heroStats" aria-label="마트팝 프로 숫자 띠">
-      <div class="hstat"><b>115<small>종</small></b><span>POP 틀</span></div>
+      <div class="hstat"><b>148<small>종</small></b><span>POP 틀</span></div>
       <div class="hstat"><b>97<small>종</small></b><span>꾸미기 스티커</span></div>
       <div class="hstat"><b>A4<small>1~48</small></b><span>분할 인쇄</span></div>
       <div class="hstat"><b>엑셀<small>일괄</small></b><span>수백 장 한 번에</span></div>
@@ -113,7 +113,7 @@
 
     <!-- E. 핵심 기능 6칸 -->
     <section class="benefits" aria-label="핵심 기능">
-      <div class="benefit"><span class="ico">🎨</span><b>POP 틀 115종</b><span>청과·정육·수산·델리·행사·명절·계절·무지·외각틀까지 분위기별로 고르는 가격표 틀.</span></div>
+      <div class="benefit"><span class="ico">🎨</span><b>POP 틀 148종</b><span>청과·정육·수산·델리·행사·명절·계절·무지·외각틀까지 분위기별로 고르는 가격표 틀.</span></div>
       <div class="benefit"><span class="ico">📊</span><b>엑셀 일괄 넣기</b><span>엑셀 한 장을 올리면 지금 고른 틀·스티커·A4 분할 그대로 전체 POP를 한 번에.</span></div>
       <div class="benefit"><span class="ico">🖨️</span><b>A4 1~48분할 인쇄</b><span>한 장에 1개부터 48개까지 — 매장 형식에 맞춰 고르고 바로 인쇄합니다.</span></div>
       <div class="benefit"><span class="ico">🤖</span><b>AI 에이전트</b><span>“삼겹살 600g 18000→11900 정육 틀”처럼 말로 시키면 틀·가격·스티커가 바로 바뀝니다.</span></div>
@@ -321,7 +321,7 @@
                     <small>엑셀(.xlsx/.xls/.csv)을 올리면 <b>지금 고른 틀 · A4 분할 · 글자·스티커 그대로</b> 전체 POP를 만듭니다. 파일은 브라우저 안에서만 처리(서버 전송 0). <b>투게더포스 특매상품리스트</b>는 묶음·기간까지 자동 변환하고 원가·이익율은 읽지 않습니다.</small>
                   </div>
                 </div>
-                <!-- v3.8.0 · 투게더포스 특매표 자동 감지 배지 (원가/이익율 자동 제외) -->
+                <!-- v3.8.1 · 투게더포스 특매표 자동 감지 배지 (원가/이익율 자동 제외) -->
                 <div class="excel-detect" id="bulkDetectBadge" hidden role="status">✅ 투게더포스 특매표 자동 감지됨 · 원가/이익율 자동 제외</div>
                 <div class="excel-bar-actions">
                   <button class="btn btn-dark btn-sm" id="bulkPickBtn" type="button">📄 엑셀 파일 올리기</button>
@@ -552,6 +552,10 @@
                   <button class="chip-item" type="button" data-tplcat="season" role="tab" aria-selected="false">🍃 계절</button>
                   <button class="chip-item" type="button" data-tplcat="holiday" role="tab" aria-selected="false">🎉 명절·기념일</button>
                   <button class="chip-item" type="button" data-tplcat="plain" role="tab" aria-selected="false">📝 무지·외각틀</button>
+                  <button class="chip-item" type="button" data-tplcat="header" role="tab" aria-selected="false">🏷️ 상단 타이틀</button>
+                  <button class="chip-item" type="button" data-tplcat="plainheader" role="tab" aria-selected="false">🗒️ 상단 무지틀</button>
+                  <button class="chip-item" type="button" data-tplcat="notice" role="tab" aria-selected="false">📌 매장안내</button>
+                  <button class="chip-item" type="button" data-tplcat="a5" role="tab" aria-selected="false">📐 A4 절반</button>
                 </div>
               </div>
               <div class="chips tpl-cats tpl-months" id="tplMonthChips" role="tablist" aria-label="기념일 월별 필터" hidden>
@@ -709,6 +713,33 @@
                 <button class="btn btn-sm btn-ghost" type="button" data-preset="up">위로</button>
                 <button class="btn btn-sm btn-ghost" type="button" data-preset="down">아래로</button>
                 <button class="btn btn-sm btn-ghost" id="btnRoleReset" type="button">이 항목 초기화</button>
+              </div>
+              <!-- v3.8.1 · 글자 색 전용 툴 (역할별 글자색 16색 · 자유 컬러피커 · 외곽선 · 형광펜 배경) -->
+              <div class="text-color-tool" id="textColorTool" aria-label="글자 색 도구">
+                <div class="tct-head">
+                  <b>🎨 글자 색</b>
+                  <span class="hint" id="tctRoleName">선택한 글자: 상품명</span>
+                  <button class="btn btn-sm btn-ghost" id="tctResetAll" type="button" title="모든 글자의 글자색·외곽선·배경을 기본으로 되돌립니다">모든 글자 색 복원</button>
+                </div>
+                <div class="tct-row">
+                  <span class="tct-lbl">글자색</span>
+                  <div class="tct-swatches" id="tctSwatches" role="group" aria-label="글자색 프리셋 16색"></div>
+                  <label class="tct-pick" title="자유 글자색 선택"><input type="color" id="tctColorPick" value="#111111" aria-label="자유 글자색 선택"><span>🎨</span></label>
+                  <input id="tctHex" class="tct-hex" type="text" maxlength="7" placeholder="#111111" aria-label="글자색 HEX 코드" spellcheck="false">
+                  <button class="btn btn-sm btn-ghost" id="tctReset" type="button" title="선택한 글자의 색·외곽선·배경을 기본으로">↺ 이 글자 색 복원</button>
+                </div>
+                <div class="tct-row">
+                  <span class="tct-lbl">외곽선</span>
+                  <div class="chips tct-mini-chips" id="tctStrokeChips" role="group" aria-label="글자 외곽선 색"></div>
+                  <label class="tct-pick" title="자유 외곽선 색"><input type="color" id="tctStrokePick" value="#FFFFFF" aria-label="자유 외곽선 색"><span>🎨</span></label>
+                  <select id="tctStrokeW" class="tct-w" aria-label="외곽선 두께"><option value="2">두께 2</option><option value="4">두께 4</option><option value="6" selected>두께 6</option><option value="8">두께 8</option><option value="12">두께 12</option></select>
+                </div>
+                <div class="tct-row">
+                  <span class="tct-lbl">배경(형광펜)</span>
+                  <div class="chips tct-mini-chips" id="tctHlChips" role="group" aria-label="글자 배경 형광펜 색"></div>
+                  <label class="tct-pick" title="자유 배경 색"><input type="color" id="tctHlPick" value="#FFEA00" aria-label="자유 배경 색"><span>🎨</span></label>
+                </div>
+                <p class="hint tct-hint">색·외곽선·배경은 저장 JPEG·A4 인쇄·A4 절반 출력에도 그대로 나옵니다.</p>
               </div>
               <p class="save-note">기본은 <b>🔒 위치 고정</b> — 캔버스를 스쳐도 글자가 움직이지 않습니다. <b>POP 위 글자를 클릭</b>하면 파란 점선 테두리와 크기(↘)·회전(↻) 손잡이가 떠서 바로 끌어 옮기고 키울 수 있고, <b>더블클릭</b>하면 그 자리에서 글자를 고칩니다.</p>
             </div>
@@ -1618,7 +1649,7 @@
 
 <footer class="site-foot">
   <div class="wrap">
-    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.8.0</span>
+    <span>마트팝 프로 MARTPOP PRO · 스마트 마트 가격표·POP 스튜디오 · v3.8.1</span>
     <span>신규 가입 3개월(90일) 무료 체험 · 이후 월 9,900원(연 108,900원) · 유료 결제는 법인 설립 후</span>
     <span data-captain-core style="display:inline-block;margin-top:6px"></span>
     <button class="foot-intro" id="btnReplayIntro" type="button">🎬 인트로 다시 보기</button>
@@ -1643,6 +1674,24 @@
   </div>
   <div class="ppp-status" id="pppStatus" role="status">품목명으로 추천 사진을 찾아 1클릭으로 교체합니다.</div>
   <div class="ppp-grid" id="pppGrid"></div>
+</div>
+
+<!-- v3.8.1 · 글자를 클릭/탭하면 바로 뜨는 미니 플로팅 바 — 화면(DOM)에만 있어 저장 이미지·A4 인쇄에 0건 -->
+<div id="quickTextBar" hidden role="toolbar" aria-label="글자 간단 변경">
+  <b id="qtbRole" class="qtb-role">글자</b>
+  <div class="qtb-colors" id="qtbColors" role="group" aria-label="빠른 글자색 8색"></div>
+  <label class="qtb-pick" title="자유 글자색 선택"><input type="color" id="qtbPick" value="#111111" aria-label="자유 글자색 선택"><span>🎨</span></label>
+  <div class="qtb-stroke" id="qtbStroke" role="group" aria-label="외곽선 빠른 선택">
+    <button type="button" class="qtb-s" data-stroke="" title="외곽선 없음">∅</button>
+    <button type="button" class="qtb-s" data-stroke="#FFFFFF" title="흰 외곽선">○</button>
+    <button type="button" class="qtb-s" data-stroke="#111111" title="검은 외곽선">●</button>
+  </div>
+  <button type="button" id="qtbMinus" class="qtb-btn" title="글자 작게">A−</button>
+  <span id="qtbSize" class="qtb-size">100%</span>
+  <button type="button" id="qtbPlus" class="qtb-btn" title="글자 크게">A+</button>
+  <select id="qtbFont" class="qtb-font" aria-label="필체 빠른 선택"></select>
+  <button type="button" id="qtbReset" class="qtb-btn" title="이 글자 색을 기본으로">색 초기화</button>
+  <button type="button" id="qtbClose" class="qtb-btn qtb-x" title="닫기" aria-label="미니 바 닫기">×</button>
 </div>
 
 <!-- v3.7.6 · POP 안 글자 더블클릭 → 그 글자 위 인라인 직접 수정 입력창 -->
@@ -1675,21 +1724,21 @@
   </div>
 </div>
 
-<script type="module" src="commercial/intro.js?v=20270101k"></script>
-<script type="module" src="app.js?v=20270101k"></script>
-<script src="funnel-beacon.js?v=20270101k" data-service="martpop" data-landing="1"></script>
-<script type="module" src="commercial/account.js?v=20270101k"></script>
-<script type="module" src="commercial/workspace.js?v=20270101k"></script>
-<script type="module" src="commercial/samples.js?v=20270101k"></script>
-<script type="module" src="commercial/my-templates.js?v=20270101k"></script>
-<script type="module" src="commercial/ai-studio.js?v=20270101k"></script>
-<script type="module" src="commercial/fax.js?v=20270101k"></script>
-<script type="module" src="commercial/entry.js?v=20270101k"></script>
-<script type="module" src="commercial/kakao-studio.js?v=20270101k"></script>
-<script src="js/admin-hdr.js?v=20270101k"></script>
-<script src="captain-sdk.js?v=20270101k" data-app="mart-pop-studio" defer></script>
-<script src="icon-install.js?v=20270101k" defer></script>
-<script src="pwa-update.js?v=20270101k" defer></script>
-<script src="js/admin-entry.js?v=20270101k"></script>
+<script type="module" src="commercial/intro.js?v=20270102a"></script>
+<script type="module" src="app.js?v=20270102a"></script>
+<script src="funnel-beacon.js?v=20270102a" data-service="martpop" data-landing="1"></script>
+<script type="module" src="commercial/account.js?v=20270102a"></script>
+<script type="module" src="commercial/workspace.js?v=20270102a"></script>
+<script type="module" src="commercial/samples.js?v=20270102a"></script>
+<script type="module" src="commercial/my-templates.js?v=20270102a"></script>
+<script type="module" src="commercial/ai-studio.js?v=20270102a"></script>
+<script type="module" src="commercial/fax.js?v=20270102a"></script>
+<script type="module" src="commercial/entry.js?v=20270102a"></script>
+<script type="module" src="commercial/kakao-studio.js?v=20270102a"></script>
+<script src="js/admin-hdr.js?v=20270102a"></script>
+<script src="captain-sdk.js?v=20270102a" data-app="mart-pop-studio" defer></script>
+<script src="icon-install.js?v=20270102a" defer></script>
+<script src="pwa-update.js?v=20270102a" defer></script>
+<script src="js/admin-entry.js?v=20270102a"></script>
 </body>
 </html>

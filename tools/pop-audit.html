@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>POP 레이아웃 감사 | 마트팝 프로 v3.8.1</title>
+<style>
+  body{margin:0;font:15px/1.6 -apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;background:#f5f6f8;color:#14161c}
+  .wrap{max-width:1080px;margin:0 auto;padding:18px}
+  h1{font-size:20px;margin:6px 0 4px}
+  .lead{color:#5c6470;margin:0 0 14px}
+  #sum{position:sticky;top:0;background:#fff;border:1px solid #e2e7ec;border-radius:12px;padding:12px 14px;margin-bottom:14px;z-index:5;white-space:pre-wrap}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+  .card{background:#fff;border:1px solid #e2e7ec;border-radius:10px;padding:6px;display:flex;flex-direction:column;gap:4px}
+  .card canvas{width:100%;height:auto;border-radius:6px;background:#fff}
+  .card b{font-size:11.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🔎 POP 틀 레이아웃 감사 (v3.8.1)</h1>
+  <p class="lead">모든 틀을 대표 텍스트 + 샘플 이미지(있음/없음)로 캔버스에 실제 렌더한 뒤, 글자 1줄마다 실측 좌표(<code>__POP_META.texts</code>)와 사진 슬롯(<code>__POP_META.photos</code>)을 비교해 겹침·잘림·정렬을 계산합니다.</p>
+  <div id="sum">측정 중…</div>
+  <div class="grid" id="grid"></div>
+</div>
+<script type="module">
+import { TEMPLATES, drawPop } from '../pop.js';
+
+const EDGE_MIN = 16;        /* 캔버스 가장자리에서 이 px 미만이면 여백 부족 */
+const ALIGN_TOL = 24;       /* 중앙 정렬 허용 오차 px */
+const MIN_ISECT = 2.5;      /* 겹침으로 볼 최소 가로·세로 px */
+const SKIP_TEXT = ['사진 준비 중…', '사진 준비 중...'];
+const EVENT_ROLES = ['evname', 'evwhen', 'evnote'];
+
+const PHOTO_URLS = { beef: '../photos/beef.jpg', strawberry: '../photos/strawberry.jpg', apple: '../photos/apple.jpg', eggs: '../photos/eggs.jpg', mackerel: '../photos/mackerel.jpg', pork: '../photos/pork-belly.jpg' };
+const IMGS = {};
+function loadImg(src) { return new Promise((res) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => res(null); im.src = src; }); }
+
+const CASES = [
+  { id: 'std',   item: '한우 등심 100g', spec: '국산 · 냉장', orig: 12900, sale: 8900, note: '오늘만 이 가격', badge: '주말 특가', period: '12.13 ~ 12.15', img: 'beef' },
+  { id: 'long',  item: '프리미엄 대추방울토마토 750g', spec: '국산 · 설향 · 750g', orig: 19900, sale: 12900, note: '1인 2개 한정 · 선착순', badge: '주말 특가전', period: '12.13 ~ 12.15', img: 'strawberry' },
+  { id: 'fruit', item: '딸기 500g', spec: '국산 · 설향', orig: 12900, sale: 8900, note: '새벽 입고', badge: '산지직송', period: '12.13 ~ 12.15', img: 'apple' },
+  { id: 'noimg', item: '한우 등심 100g', spec: '국산 · 냉장', orig: 12900, sale: 8900, note: '오늘만 이 가격', badge: '주말 특가', period: '12.13 ~ 12.15', img: null },
+  { id: 'min',   item: '삼겹살', spec: '', orig: 0, sale: 990, note: '', badge: '', period: '', img: null },
+  { id: 'titledef', item: '한우 등심 100g', spec: '국산 · 냉장', orig: 12900, sale: 8900, note: '오늘만 이 가격', badge: '', period: '12.13 ~ 12.15', img: null, usePreset: true },
+];
+const EVENT_OFF = { name: '', when: '', note: '', show: true };
+const EVENT_ON = { name: '12월 주말 특가전', when: '12.13~12.14', note: '1인 2개 한정', show: true };
+
+const isect = (a, b) => {
+  const l = Math.max(a.l, b.l), t = Math.max(a.t, b.t), r = Math.min(a.r, b.r), b2 = Math.min(a.b, b.b);
+  if (r <= l || b2 <= t) return null;
+  return { l, t, r, b: b2, w: r - l, h: b2 - t, area: (r - l) * (b2 - t) };
+};
+const area = (a) => Math.max(0, (a.r - a.l)) * Math.max(0, (a.b - a.t));
+
+function scanOne(canvas, s, img) {
+  drawPop(canvas, s, img, { main: true });
+  const meta = window.__POP_META || {};
+  const texts = (meta.texts || []).map((t) => ({ role: t.role, text: String(t.text || ''), l: t.l, t: t.t, r: t.r, b: t.b }))
+    .filter((t) => t.text.trim() && !SKIP_TEXT.includes(t.text.trim()));
+  const photos = (meta.photos || []).map((p) => ({ l: p.x, t: p.y, r: p.x + p.w, b: p.y + p.h }));
+  const W = canvas.width, H = canvas.height;
+  const out = [];
+  /* dedupe: 같은 역할·같은 글자·거의 같은 상자(외곽선 stroke 재그리기 등)는 하나로 */
+  const uniq = [];
+  texts.forEach((t) => {
+    const dup = uniq.some((u) => u.role === t.role && u.text === t.text && Math.abs(u.l - t.l) < 3 && Math.abs(u.t - t.t) < 3 && Math.abs(u.r - t.r) < 3 && Math.abs(u.b - t.b) < 3);
+    if (!dup) uniq.push(t);
+  });
+
+  /* a. 글자 ↔ 글자 */
+  for (let i = 0; i < uniq.length; i++) {
+    for (let j = i + 1; j < uniq.length; j++) {
+      const a = uniq[i], b = uniq[j];
+      if (EVENT_ROLES.includes(a.role) || EVENT_ROLES.includes(b.role)) continue;
+      const x = isect(a, b);
+      if (x && x.w >= MIN_ISECT && x.h >= MIN_ISECT) {
+        out.push({ type: 'tt', a: { role: a.role, text: a.text }, b: { role: b.role, text: b.text }, w: +x.w.toFixed(1), h: +x.h.toFixed(1), area: +x.area.toFixed(0), box: { l: +x.l.toFixed(0), t: +x.t.toFixed(0), r: +x.r.toFixed(0), b: +x.b.toFixed(0) } });
+      }
+    }
+  }
+  /* b. 글자 ↔ 사진 슬롯 */
+  uniq.forEach((a) => {
+    photos.forEach((p, pi) => {
+      const x = isect(a, p);
+      if (x && x.w >= MIN_ISECT && x.h >= MIN_ISECT) {
+        const ta = area(a);
+        out.push({ type: 'tp', role: a.role, text: a.text, photo: pi, frac: ta ? +(x.area / ta).toFixed(2) : 1, area: +x.area.toFixed(0) });
+      }
+    });
+  });
+  /* c. 경계·여백 */
+  uniq.forEach((a) => {
+    if (EVENT_ROLES.includes(a.role)) return;
+    const gaps = { l: a.l, t: a.t, r: W - a.r, b: H - a.b };
+    const side = Object.keys(gaps).sort((x, y) => gaps[x] - gaps[y])[0];
+    const g = gaps[side];
+    if (g < EDGE_MIN) out.push({ type: 'edge', role: a.role, text: a.text, side, gap: +g.toFixed(1) });
+  });
+  /* d. 하단 행사 배너와 겹침 (배너가 켜진 경우) */
+  if (s.event && s.event.show !== false && (String(s.event.name || '').trim() || String(s.event.when || '').trim() || String(s.event.note || '').trim())) {
+    const bh = String(s.event.note || '').trim() ? 128 : 88;
+    const br = { l: 0, t: H - bh, r: W, b: H };
+    uniq.forEach((a) => {
+      if (a.role === 'evname' || a.role === 'evwhen' || a.role === 'evnote') return;
+      const x = isect(a, br);
+      if (x && x.h >= MIN_ISECT) out.push({ type: 'banner', role: a.role, text: a.text, overlapH: +x.h.toFixed(1) });
+    });
+  }
+  /* e. 중앙 정렬 (센터 계열 틀만) — 역할별 합친 상자(meta.roles) 기준 */
+  const centerKind = s.template && (s.template.kind === 'center' || s.template.center || s.template.alignCheck === 'center');
+  if (centerKind) {
+    const roles = meta.roles || {};
+    Object.keys(roles).forEach((rr) => {
+      if (EVENT_ROLES.includes(rr)) return;
+      const b = roles[rr];
+      const w2 = b.r - b.l;
+      if (w2 < W * 0.12) return;              /* 짧은 장식 글자(예: '원')는 제외 — 숫자와 한 덩어리로 그린다 */
+      const mid = (b.l + b.r) / 2;
+      const off = Math.abs(mid - W / 2);
+      if (off > ALIGN_TOL) out.push({ type: 'align', role: rr, mid: +mid.toFixed(0), off: +off.toFixed(0), w: +w2.toFixed(0) });
+    });
+  }
+  const rolesOut = {};
+  Object.keys(meta.roles || {}).forEach((k) => { const b = meta.roles[k]; rolesOut[k] = { l: +b.l.toFixed(0), t: +b.t.toFixed(0), r: +b.r.toFixed(0), b: +b.b.toFixed(0) }; });
+  return { issues: out, nTexts: uniq.length, nPhotos: photos.length, W, H, roles: rolesOut, photos }; 
+}
+
+async function runAudit(onlyIds) {
+  const keys = Object.keys(PHOTO_URLS);
+  for (const k of keys) IMGS[k] = await loadImg(PHOTO_URLS[k]);
+  const canvas = document.createElement('canvas');
+  const tpls = TEMPLATES.filter((t) => !onlyIds || onlyIds.includes(t.id));
+  const results = [];
+  for (const t of tpls) {
+    for (const c of CASES) {
+      for (const ev of [EVENT_OFF, EVENT_ON]) {
+        const img = c.img ? IMGS[c.img] : null;
+        const s = {
+          template: t, mart: '행복마트', item: c.item, spec: c.spec, orig: c.orig, sale: c.sale, note: c.note,
+          badge: c.badge, period: c.period, trial: false, showPct: true,
+          style: { font: 'pretendard', item: { size: 1, dx: 0, dy: 0 }, sale: { size: 1, dx: 0, dy: 0 }, pct: { size: 1, dx: 0, dy: 0 }, badge: { size: 1, dx: 0, dy: 0 }, spec: { size: 1, dx: 0, dy: 0 }, orig: { size: 1, dx: 0, dy: 0 }, note: { size: 1, dx: 0, dy: 0 } },
+          event: ev, bgMode: false, bgStyle: 'margin', bgImg: null,
+        };
+        let r;
+        try { r = scanOne(canvas, s, img); }
+        catch (e) { r = { issues: [{ type: 'error', message: String(e && e.message || e) }], nTexts: 0, nPhotos: 0 }; }
+        results.push({ tpl: t.id, name: t.name, kind: t.kind, caseId: c.id, event: ev === EVENT_ON ? 'on' : 'off', ...r });
+      }
+    }
+  }
+  return { templates: tpls.length, cases: CASES.length, results };
+}
+window.__runAudit = runAudit;
+window.__dumpTemplates = () => JSON.stringify(TEMPLATES);
+
+/* 선택한 틀만 모아 시각 확인용 시트 그리기 — items: [{tpl, caseId, event, width}] */
+window.__sheet = async (items, cols) => {
+  const keys = Object.keys(PHOTO_URLS);
+  for (const k of keys) if (!IMGS[k]) IMGS[k] = await loadImg(PHOTO_URLS[k]);
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  grid.style.gridTemplateColumns = `repeat(${cols || 3}, 1fr)`;
+  const sum = document.getElementById('sum');
+  sum.textContent = `시트 ${items.length}장`;
+  for (const it of items) {
+    const t = TEMPLATES.find((x) => x.id === it.tpl);
+    if (!t) continue;
+    const c = CASES.find((x) => x.id === (it.caseId || 'std')) || CASES[0];
+    const P = (c.usePreset && t.preset) ? t.preset : {};
+    const s = {
+      template: t, mart: '행복마트', item: P.item || c.item, spec: P.spec != null ? P.spec : c.spec, orig: c.orig, sale: c.sale, note: P.note != null ? P.note : c.note,
+      badge: P.badge || c.badge || t.titleDefault || '', period: c.period, trial: false, showPct: true, style: { font: 'pretendard' },
+      event: it.event === 'on' ? EVENT_ON : EVENT_OFF, bgMode: false, bgStyle: 'margin', bgImg: null,
+    };
+    const card = document.createElement('div');
+    card.className = 'card'; card.dataset.tpl = t.id;
+    const cv = document.createElement('canvas'); cv.style.width = '100%';
+    drawPop(cv, s, c.img ? IMGS[c.img] : null);
+    const b = document.createElement('b'); b.textContent = `${t.name} · ${t.id} · ${c.id}${it.event === 'on' ? ' · 배너' : ''}`;
+    card.appendChild(cv); card.appendChild(b);
+    grid.appendChild(card);
+  }
+  document.body.dataset.sheet = '1';
+};
+window.__SCHEET_CASES = CASES.map((c) => c.id);
+
+const params = new URLSearchParams(location.search);
+if (params.get('auto') === '1') {
+  (async () => {
+    const sum = document.getElementById('sum');
+    try {
+      const res = await runAudit(null);
+      window.__AUDIT_RESULT = res;
+      const bad = new Map();
+      res.results.forEach((r) => { if (r.issues.length) bad.set(r.tpl, (bad.get(r.tpl) || 0) + r.issues.length); });
+      sum.textContent = `틀 ${res.templates}종 × 케이스 ${res.cases} × 배너 2 = ${res.results.length}렌더 · 감지 ${[...bad.values()].reduce((a, b) => a + b, 0)}건 · 해당 틀 ${bad.size}종`;
+      document.body.dataset.done = '1';
+    } catch (e) {
+      sum.textContent = '감사 실패: ' + (e && e.stack || e);
+      window.__AUDIT_RESULT = { error: String(e && e.message || e) };
+      document.body.dataset.done = '1';
+    }
+  })();
+}
+</script>
+</body>
+</html>
